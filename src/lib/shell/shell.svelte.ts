@@ -29,6 +29,8 @@ export function announceSignal() {
 	shell.signals += 1;
 }
 
+// Source of truth; teardowns see the state from before the current flush, so they must not read-modify-write `commandLayers`.
+const boundCommandLayers: Suggestion[][] = [];
 let commandLayers = $state.raw<Suggestion[][]>([]);
 
 /**
@@ -38,9 +40,14 @@ let commandLayers = $state.raw<Suggestion[][]>([]);
  */
 export function bindCommands(suggestions: Suggestion[]): () => void {
 	// untracked: an effect that binds must not depend on the layers it changes, or it reruns forever
-	untrack(() => (commandLayers = [...commandLayers, suggestions]));
-	return () =>
-		untrack(() => (commandLayers = commandLayers.filter((layer) => layer !== suggestions)));
+	boundCommandLayers.push(suggestions);
+	untrack(() => (commandLayers = [...boundCommandLayers]));
+	return () => {
+		const index = boundCommandLayers.indexOf(suggestions);
+		if (index < 0) return;
+		boundCommandLayers.splice(index, 1);
+		untrack(() => (commandLayers = [...boundCommandLayers]));
+	};
 }
 
 /** Every bound command once, most recently bound layer first; it wins over an older layer's suggestion of the same id. */

@@ -43,14 +43,22 @@ export function restoreSingleKeys(): void {
 	}
 }
 
+// Source of truth; teardowns see the state from before the current flush, so they must not read-modify-write `layers`.
+const bound: KeyHandlers[] = [];
 let layers = $state.raw<KeyHandlers[]>([]);
 const actions = Object.keys(keymap) as KeyAction[];
 
 /** Binds handlers to keymap actions until the returned function unbinds them; return it from an `$effect`. */
 export function bindKeys(handlers: KeyHandlers): () => void {
 	// untracked: an effect that binds must not depend on the layers it changes, or it reruns forever
-	untrack(() => (layers = [...layers, handlers]));
-	return () => untrack(() => (layers = layers.filter((layer) => layer !== handlers)));
+	bound.push(handlers);
+	untrack(() => (layers = [...bound]));
+	return () => {
+		const index = bound.indexOf(handlers);
+		if (index < 0) return;
+		bound.splice(index, 1);
+		untrack(() => (layers = [...bound]));
+	};
 }
 
 function handlerFor(action: KeyAction): KeyHandler | undefined {

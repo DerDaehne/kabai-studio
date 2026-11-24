@@ -22,6 +22,26 @@ export default defineConfig({
 	// Scoped to src so `vitest run` never picks up tests/browser/ (Playwright) or
 	// stray *.test.ts files under .direnv's flake-input source copies.
 	test: {
-		include: ['src/**/*.test.ts']
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: 'unit',
+					include: ['src/**/*.test.ts'],
+					exclude: ['src/**/*.client.test.svelte.ts']
+				}
+			},
+			{
+				// Effects only run under the client runtime; the default server runtime ignores them.
+				extends: true,
+				resolve: { conditions: ['browser'] },
+				test: {
+					name: 'client',
+					include: ['src/**/*.client.test.svelte.ts'],
+					environment: './src/test/client-environment.ts',
+					server: { deps: { inline: [/svelte/] } }
+				}
+			}
+		]
 	}
 });
