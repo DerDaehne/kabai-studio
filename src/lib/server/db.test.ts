@@ -315,18 +315,16 @@ describe('migrate', () => {
 		const db = openDb(':memory:');
 		migrate(
 			db,
-			Object.fromEntries(
-				Object.entries(bundled).filter(([path]) => !path.endsWith('/005_notes.sql'))
-			)
+			Object.fromEntries(Object.entries(bundled).filter(([path]) => path < '/migrations/005'))
 		);
 		db.exec(`
 			INSERT INTO projects (id, key, name) VALUES (1, 'STU', 'Studio');
-			INSERT INTO columns (id, project_id, step, name) VALUES (10, 1, 'plan', 'Planen');
+			INSERT INTO columns (id, project_id, name) VALUES (10, 1, 'Planen');
 			INSERT INTO tickets (id, project_id, number, column_id, title, type, docs_required) VALUES
 				(100, 1, 1, 10, 'Altes Epic', 'epic', 0),
 				(101, 1, 2, 10, 'Altes Ticket', 'ticket', 0);
 		`);
-		expect(migrate(db)).toEqual(['005_notes.sql']);
+		expect(migrate(db)[0]).toBe('005_notes.sql');
 		expect(db.prepare('SELECT id, docs_required FROM tickets ORDER BY id').all()).toEqual([
 			{ id: 100, docs_required: 1 }, // existing epic updated
 			{ id: 101, docs_required: 0 } // ordinary ticket untouched
@@ -1293,6 +1291,39 @@ describe('migrate with foreign keys', () => {
 			'Migration 002_bad.sql fehlgeschlagen'
 		);
 		expect(foreignKeys(db)).toBe(1);
+	});
+});
+
+describe('migration order', () => {
+	const table = (name: string) => ({
+		[`/m/${name}.sql`]: `CREATE TABLE t${name.slice(0, 3)} (id INTEGER)`
+	});
+
+	it('refuses a pending migration that sorts before the newest applied one, before writing anything', () => {
+		const db = openDb(':memory:');
+		migrate(db, { ...table('020_a'), ...table('022_c') });
+		const beforeUpgrade = vi.fn();
+
+		expect(() =>
+			migrate(db, { ...table('020_a'), ...table('021_b'), ...table('022_c') }, beforeUpgrade)
+		).toThrowError(
+			expect.objectContaining({
+				code: 'migration_out_of_order',
+				message: expect.stringContaining('021_b.sql'),
+				hint: expect.stringContaining('022_c.sql')
+			})
+		);
+		expect(names(db)).toEqual(['020_a.sql', '022_c.sql']);
+		expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 't021'").get()).toBeUndefined();
+		expect(beforeUpgrade).not.toHaveBeenCalled();
+	});
+
+	it('applies all migrations of a fresh database in name order', () => {
+		const db = openDb(':memory:');
+
+		const ran = migrate(db, { ...table('022_c'), ...table('020_a'), ...table('021_b') });
+
+		expect(ran).toEqual(['020_a.sql', '021_b.sql', '022_c.sql']);
 	});
 });
 

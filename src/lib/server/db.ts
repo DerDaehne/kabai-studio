@@ -27,6 +27,17 @@ export function assertKnownMigrations(applied: Iterable<string>, known: Readonly
 		);
 }
 
+/** A pending migration sorting before the newest applied one would run in a different order on fresh and existing DBs. */
+function assertInOrder(pending: string[], newestApplied: string | null): void {
+	const outOfOrder = newestApplied && pending.find((name) => name < newestApplied);
+	if (!outOfOrder) return;
+	throw new DomainError(
+		'migration_out_of_order',
+		`Migration ${outOfOrder} is pending but sorts before the already applied ${newestApplied}. No migration was applied.`,
+		`Rename ${outOfOrder} with a number that sorts after ${newestApplied}.`
+	);
+}
+
 // This process's locks per lock file — on globalThis so that a reloaded db.ts (Vite HMR) recognises its own lock
 // instead of failing on it.
 const locks: Map<string, DatabaseSync> = ((
@@ -87,6 +98,10 @@ export function migrate(
 		.map(([path, sql]) => [path.split('/').pop()!, sql] as const)
 		.filter(([name]) => !isApplied(db, name))
 		.sort(([a], [b]) => (a < b ? -1 : 1));
+	assertInOrder(
+		pending.map(([name]) => name),
+		latestMigration(db)
+	);
 	if (pending.length && db.prepare('SELECT 1 FROM schema_migrations LIMIT 1').get())
 		beforeUpgrade?.();
 
