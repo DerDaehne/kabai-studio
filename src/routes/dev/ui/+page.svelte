@@ -14,7 +14,7 @@
 	import ProjectTag, { type ProjectPalette } from '$lib/ui/ProjectTag.svelte';
 	import Spinner from '$lib/ui/Spinner.svelte';
 	import { toast } from '$lib/ui/toast.svelte';
-	import { agentChips, live } from '$lib/shell/live.svelte';
+	import { currentAgentChips } from '$lib/shell/live.svelte';
 	import { bindKeys } from '$lib/shell/router.svelte';
 	import { announceSignal, shell, type AgentChip } from '$lib/shell/shell.svelte';
 	import { undoStack } from '$lib/shell/undo.svelte';
@@ -238,7 +238,7 @@
 			href: '#h-glass'
 		}));
 		return () => {
-			shell.agents = agentChips(live.runs);
+			shell.agents = currentAgentChips();
 			shell.viewItems = [];
 			shell.focus = null;
 			shell.pendingKeys = '';

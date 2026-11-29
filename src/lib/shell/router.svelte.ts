@@ -1,4 +1,3 @@
-import { untrack } from 'svelte';
 import { anyLetter, keymap, splitPending, type KeyAction } from './keys';
 import { shell } from './shell.svelte';
 
@@ -50,14 +49,13 @@ const actions = Object.keys(keymap) as KeyAction[];
 
 /** Binds handlers to keymap actions until the returned function unbinds them; return it from an `$effect`. */
 export function bindKeys(handlers: KeyHandlers): () => void {
-	// untracked: an effect that binds must not depend on the layers it changes, or it reruns forever
 	bound.push(handlers);
-	untrack(() => (layers = [...bound]));
+	layers = [...bound];
 	return () => {
 		const index = bound.indexOf(handlers);
 		if (index < 0) return;
 		bound.splice(index, 1);
-		untrack(() => (layers = [...bound]));
+		layers = [...bound];
 	};
 }
 

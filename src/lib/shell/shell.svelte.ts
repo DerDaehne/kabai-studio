@@ -1,4 +1,3 @@
-import { untrack } from 'svelte';
 import type { ProjectRef } from '$lib/live';
 import type { Suggestion } from './commands';
 
@@ -39,14 +38,13 @@ let commandLayers = $state.raw<Suggestion[][]>([]);
  * binding unmounting never clobbers another that is still bound.
  */
 export function bindCommands(suggestions: Suggestion[]): () => void {
-	// untracked: an effect that binds must not depend on the layers it changes, or it reruns forever
 	boundCommandLayers.push(suggestions);
-	untrack(() => (commandLayers = [...boundCommandLayers]));
+	commandLayers = [...boundCommandLayers];
 	return () => {
 		const index = boundCommandLayers.indexOf(suggestions);
 		if (index < 0) return;
 		boundCommandLayers.splice(index, 1);
-		untrack(() => (commandLayers = [...boundCommandLayers]));
+		commandLayers = [...boundCommandLayers];
 	};
 }
 

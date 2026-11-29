@@ -169,7 +169,7 @@ nix develop --command npm run build    # production build into build/
 nix develop --command node server.ts   # server on http://127.0.0.1:3000; ORIGIN defaults for a loopback HOST, else set it explicitly
 nix develop --command npm run reset-password   # set a new owner password, ends all sessions
 nix develop --command npm run restore -- <backup-file>   # server stopped: backs up the current DB, restores the backup
-nix develop --command npm test         # vitest (src/**/*.test.ts)
+nix develop --command npm test         # vitest: unit project src/**/*.test.ts (server runtime); client project src/**/*.client.test.svelte.ts (client runtime, effects run)
 nix develop --command npm run test:browser   # Playwright (tests/browser/*.test.ts) against build/ — run npm run build first (CI)
 nix develop --command npm run scenario -- scenarios/columns.json <output-dir>   # headless run against a real OpenAI-compatible model; needs STUDIO_SCENARIO_BASE_URL + STUDIO_SCENARIO_MODEL, not run in CI (its fake-model self-test in npm test is)
 nix develop --command npm run format   # Prettier (with the Svelte plugin) rewrites all files

@@ -107,7 +107,11 @@ export const live: LiveState = $state({
 
 const listeners = new Set<(event: LiveEvent) => void>();
 
+// Non-reactive twin of `live.runs`: a teardown sees `live` from before the current flush, this is always current.
+let latestRuns: LiveRun[] = [];
+
 export function showLive(state: LiveState) {
+	latestRuns = state.runs;
 	Object.assign(live, state);
 	shell.agents = agentChips(state.runs);
 }
@@ -119,6 +123,8 @@ export const agentChips = (runs: LiveRun[]): AgentChip[] =>
 			? [{ id, name: profile, location, project, state }]
 			: []
 	);
+
+export const currentAgentChips = (): AgentChip[] => agentChips(latestRuns);
 
 export const openQuestionsLabel = (count: number) =>
 	`${count} offene ${count === 1 ? 'Frage' : 'Fragen'}`;

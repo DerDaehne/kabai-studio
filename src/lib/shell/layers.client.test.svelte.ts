@@ -1,8 +1,13 @@
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Suggestion } from './commands';
 import { boundActions, bindKeys } from './router.svelte';
-import { bindCommands, boundCommands } from './shell.svelte';
+import { currentAgentChips, showLive } from './live.svelte';
+import { bindCommands, boundCommands, shell } from './shell.svelte';
+
+// live.svelte imports SvelteKit's browser-only navigation modules
+vi.mock('$app/navigation', () => ({}));
+vi.mock('$app/state', () => ({}));
 
 const stops: (() => void)[] = [];
 afterEach(() => stops.splice(0).forEach((stop) => stop()));
@@ -41,7 +46,7 @@ describe('bindKeys in effects', () => {
 
 	it('unbinds idempotently, so a second call removes no other layer', () => {
 		const unbindFirst = bindKeys({ answer() {} });
-		bindKeys({ later() {} });
+		stops.push(bindKeys({ later() {} }));
 		unbindFirst();
 		unbindFirst();
 		expect([...boundActions()]).toEqual(['later']);
@@ -62,9 +67,41 @@ describe('bindCommands in effects', () => {
 
 	it('unbinds idempotently, so a second call removes no other layer', () => {
 		const unbindFirst = bindCommands(command('first'));
-		bindCommands(command('second'));
+		stops.push(bindCommands(command('second')));
 		unbindFirst();
 		unbindFirst();
 		expect(boundCommands().map((c) => c.id)).toEqual(['second']);
+	});
+});
+
+describe('agent chips restored by an effect teardown', () => {
+	const run = {
+		id: 7,
+		profile: 'coder',
+		location: 'lokal',
+		project: { id: 1, code: 'STU', palette: 1, name: 'studio' },
+		ticket: 'STU-1',
+		state: 'running'
+	} as const;
+
+	it('shows the chips of live data that arrives in the same flush as the teardown', () => {
+		let runs = $state.raw<(typeof run)[]>([]);
+		let onPage = $state(true);
+		stops.push(
+			$effect.root(() => {
+				$effect.pre(() =>
+					showLive({ projects: [], runs, openQuestions: 0, halt: null, activeRuns: 0 })
+				);
+				$effect(() => {
+					if (!onPage) return;
+					return () => (shell.agents = currentAgentChips());
+				});
+			})
+		);
+		flushSync();
+		runs = [run];
+		onPage = false;
+		flushSync();
+		expect(shell.agents.map((agent) => agent.id)).toEqual([7]);
 	});
 });

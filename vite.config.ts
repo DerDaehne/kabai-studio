@@ -27,8 +27,7 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: 'unit',
-					include: ['src/**/*.test.ts'],
-					exclude: ['src/**/*.client.test.svelte.ts']
+					include: ['src/**/*.test.ts']
 				}
 			},
 			{
@@ -38,8 +37,7 @@ export default defineConfig({
 				test: {
 					name: 'client',
 					include: ['src/**/*.client.test.svelte.ts'],
-					environment: './src/test/client-environment.ts',
-					server: { deps: { inline: [/svelte/] } }
+					environment: './src/test/client-environment.ts'
 				}
 			}
 		]
