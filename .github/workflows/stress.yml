@@ -67,9 +67,14 @@ jobs:
 
   # Needs the network, so it stays out of the per-push CI: the pinned Rekta Design commit must still build the
   # vendored Rekta files, and Rekta's newest release tag must not have moved them on since.
+  # A new release alone is a hint, not a failure: the job stays green, annotates the run and hands the hint to
+  # announce-rekta-release. Any other problem (broken pin, hand-edited file, no release tag) still fails the job.
   rekta-drift:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      message: ${{ steps.check.outputs.message }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,14 +84,65 @@ jobs:
           node-version: '24.22.1'
       # Fails on an older runtime (CVE-2026-111497, Brotli decoder); independent of package.json "engines".
       - run: node -e "const [a,b,c]=process.versions.node.split('.').map(Number);if(a<24||(a===24&&(b<22||(b===22&&c<1)))){console.error(process.version+' < v24.22.1');process.exit(1)}"
-      - run: node scripts/sync-rekta.ts --check
+      - id: check
+        run: |
+          set +e
+          node scripts/sync-rekta.ts --check 2> "$RUNNER_TEMP/check.err"
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/check.err" >&2
+          [ "$status" -eq 0 ] && exit 0
+          # Only the check's own drift line counts as a hint; matching it whole keeps text from the upstream clone
+          # out of the workflow command and the job output.
+          drift_line='^Rekta Design (v[0-9]+\.[0-9]+\.[0-9]+) \([0-9a-f]{40}\) changed [A-Za-z.]+( and [A-Za-z.]+)* against the pinned [^ ]+; read its CHANGELOG section, then run .node scripts/sync-rekta.ts --ref v[0-9.]+.\.$'
+          if [ "$(wc -l < "$RUNNER_TEMP/check.err")" -ne 1 ] || ! grep -qE "$drift_line" "$RUNNER_TEMP/check.err"; then
+            exit "$status"
+          fi
+          message=$(cat "$RUNNER_TEMP/check.err")
+          [[ "$message" =~ ^Rekta\ Design\ (v[0-9.]+) ]]
+          echo "::warning title=New Rekta Design release::$message"
+          {
+            echo "tag=${BASH_REMATCH[1]}"
+            echo "message=$message"
+          } >> "$GITHUB_OUTPUT"
+
+  # Own job so only this one needs issues: write. Not the stress issue: a release is not a stress failure.
+  announce-rekta-release:
+    needs: rekta-drift
+    if: ${{ needs.rekta-drift.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TAG: ${{ needs.rekta-drift.outputs.tag }}
+          MESSAGE: ${{ needs.rekta-drift.outputs.message }}
+        run: |
+          set -euo pipefail
+          title="Rekta Design: neues Release verfügbar"
+          body="$MESSAGE"$'\n\n'"Nightly run: $RUN_URL"
+          existing=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number,title \
+            | jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+            exit 0
+          fi
+          # One comment per release, not one per night.
+          if gh issue view "$existing" --repo "$REPO" --json body,comments --jq '[.body, .comments[].body] | join("\n")' | grep -qF "$TAG"; then
+            exit 0
+          fi
+          gh issue comment "$existing" --repo "$REPO" --body "$body"
 
   # Separate job so only this one needs issues: write, scoped to the single step that uses it.
   report-failure:
-    needs: [stress, rekta-drift]
+    needs: stress
     # A leg that hits timeout-minutes ends as cancelled, not failed. cancelled() is true only when the whole run was
     # cancelled, so a timed-out leg is reported and a run that someone cancelled is not.
-    if: ${{ !cancelled() && (needs.stress.result == 'failure' || needs.stress.result == 'cancelled' || needs.rekta-drift.result == 'failure') }}
+    if: ${{ !cancelled() && (needs.stress.result == 'failure' || needs.stress.result == 'cancelled') }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -95,18 +151,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          STRESS_RESULT: ${{ needs.stress.result }}
-          REKTA_DRIFT_RESULT: ${{ needs.rekta-drift.result }}
         run: |
           set -euo pipefail
-          report() {
-            local title="$1" body="The nightly workflow failed: $RUN_URL"
-            existing=$(gh issue list --repo "$REPO" --state open --search "$title in:title" --json number --jq '.[0].number // empty')
-            if [ -n "$existing" ]; then
-              gh issue comment "$existing" --repo "$REPO" --body "$body"
-            else
-              gh issue create --repo "$REPO" --title "$title" --body "$body"
-            fi
-          }
-          if [ "$STRESS_RESULT" = failure ] || [ "$STRESS_RESULT" = cancelled ]; then report "Nightly stress run failing"; fi
-          if [ "$REKTA_DRIFT_RESULT" = failure ]; then report "Rekta Design tokens drifted from upstream"; fi
+          title="Nightly stress run failing"
+          body="The nightly workflow failed: $RUN_URL"
+          existing=$(gh issue list --repo "$REPO" --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi
