@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { createProject, createTicket, deleteTicket } from '../../src/lib/server/domain/board.ts';
 import { haltRuns, releaseHalt } from '../../src/lib/server/domain/halt.ts';
-import { latestOpenQuestion } from '../../src/lib/server/domain/questions.ts';
+import { latestOpenQuestion, requestHuman } from '../../src/lib/server/domain/questions.ts';
 import {
 	appendEvent,
 	createProfile,
@@ -227,17 +227,13 @@ test.describe('at 1440 px', () => {
 	test('answering a question lifts the tile out and the tile behind it glides into its place', async ({
 		page,
 		db,
-		seedTicket,
-		fakeModel
+		seedTicket
 	}) => {
-		fakeModel.reply({
-			call: { name: 'request_human', args: { question: 'Glide?', options: [{ label: 'Ja' }] } }
-		});
 		const behind = seedTicket('A failed run behind the question');
 		finishedRun(db, behind.id, { state: 'failed', error: 'boom' });
-		const asking = seedTicket('A run that asks');
+		const asking = seedTicket('A ticket with a question');
+		requestHuman(db, HUMAN, asking.id, { question: 'Glide?', options: [{ label: 'Ja' }] });
 		await open(page, '/');
-		await queueRun(db, page, asking.id, fakeModel);
 		await expect(tileOf(page, asking.ref).filter({ hasText: 'Glide?' })).toBeVisible();
 		const moving = tileOf(page, behind.ref);
 		const positionOf = () => moving.evaluate((el) => el.getBoundingClientRect().left);
