@@ -344,7 +344,7 @@ function cancelFollowUp(
 ): number[] {
 	finishRun(db, actor, followUp.id, { state: 'cancelled' });
 	reopen(db, emit, actor, q);
-	if (followUp.state !== 'queued' || q.collected_at) {
+	if (followUp.state !== 'queued') {
 		const options = JSON.parse(q.options) as QuestionOption[];
 		const retracted = answerText(options, JSON.parse(q.answer!) as Answer);
 		appendComment(
@@ -377,7 +377,8 @@ const answerText = (options: QuestionOption[], answer: Answer) =>
 
 /**
  * The newest question of a ticket, so an answer to an older question never passes for the answer to an open one.
- * If it is answered, collecting makes the answer final: the human can no longer retract it, and it enters the ticket's history.
+ * If it is answered, collecting enters it into the ticket's history; the human can still retract it while the follow-up run
+ * works, and it becomes final once that run has reported its step or ended.
  */
 export function collectAnswer(
 	db: DatabaseSync,
@@ -431,8 +432,7 @@ export function uncollectedAnswer(db: DatabaseSync, ticketId: number) {
 
 /**
  * Collects the answer the run's prompt showed (`uncollectedAnswer`), once the run has shown a first sign of life or ended:
- * until then the human can still retract it, and a run that fails before that leaves it to the next one. Collecting twice
- * changes nothing.
+ * a run that fails before that leaves it to the next one. Collecting twice changes nothing.
  */
 export function collectShownAnswer(db: DatabaseSync, runId: number) {
 	const run = db.prepare('SELECT ticket_id FROM runs WHERE id = ?').get(runId) as {
