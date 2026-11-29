@@ -6,11 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { db } from '$lib/server/db';
 import * as board from '$lib/server/domain/board';
 import type { Actor } from '$lib/server/domain/core';
-import {
-	ANSWER_UNDO_WINDOW_MS,
-	requestHuman,
-	type QuestionOption
-} from '$lib/server/domain/questions';
+import { requestHuman, retractAnswer, type QuestionOption } from '$lib/server/domain/questions';
 import * as runs from '$lib/server/domain/runs';
 import { LIVE_DEPENDENCY } from '$lib/live';
 import { shell } from '$lib/shell/shell.svelte';
@@ -20,6 +16,12 @@ import type { QueuedQuestion } from './queue';
 
 const pageData = vi.hoisted(() => ({ locale: 'de' }));
 vi.mock('$app/state', () => ({ page: { data: pageData } }));
+// the runner handle only adds the abort of an executor, which no run has here
+vi.mock('$lib/server/runner', () => ({
+	runner: () => ({
+		retractAnswer: (questionId: number, actor: Actor) => retractAnswer(db(), actor, questionId)
+	})
+}));
 
 const dir = mkdtempSync(join(tmpdir(), 'studio-takt-route-'));
 process.env.STUDIO_DATA_DIR = dir;
@@ -70,7 +72,6 @@ async function loaded() {
 	const dependencies: string[] = [];
 	const data = (await load({ depends: (d: string) => dependencies.push(d) } as never)) as {
 		questions: QueuedQuestion[];
-		undoWindowMs: number;
 		tracks: unknown[];
 		finished: unknown[];
 	};
@@ -117,7 +118,6 @@ describe('the Takt queue', () => {
 			options: [{ label: 'Blau', effect: 'ruhig' }, { label: 'Rot' }]
 		});
 		expect(new Date(data.questions[0].askedAt).toISOString()).toBe(data.questions[0].askedAt);
-		expect(data.undoWindowMs).toBe(ANSWER_UNDO_WINDOW_MS);
 		expect(dependencies).toContain(LIVE_DEPENDENCY);
 	});
 
@@ -143,7 +143,7 @@ describe('the Takt queue', () => {
 });
 
 describe('answering in Takt', () => {
-	it('answers with the chosen option, and the paused run continues after the undo window', async () => {
+	it('answers with the chosen option, and the paused run continues with a queued follow-up', async () => {
 		const p = project('Studio');
 		const q = asks(p, 'A oder B?', [{ label: 'A' }, { label: 'B' }]);
 
@@ -185,18 +185,31 @@ describe('taking an answer back in Takt', () => {
 		expect((await loaded()).data.questions.map((open) => open.id)).toContain(q.id);
 	});
 
-	it('refuses once the follow-up run has started, with the message and way out of the domain', async () => {
-		const q = asks(project('Studio'), 'Zu spät?');
+	it('cancels a follow-up run that has started and restores the open question', async () => {
+		const q = asks(project('Studio'), 'Schon gestartet?');
 		await post('answer', { question: q.id, option: 1 });
 		const started = db().prepare('SELECT id FROM runs WHERE resumed_from_run_id = ?').get(q.runId)!
 			.id as number;
 		runs.startRun(db(), system, started);
 
+		expect(await post('retract', { question: q.id })).toEqual({});
+		expect(followUp(q.runId)).toBe('cancelled');
+		expect((await loaded()).data.questions.map((open) => open.id)).toContain(q.id);
+	});
+
+	it('refuses once the follow-up run has reported its step finished, with the way out of the domain', async () => {
+		const q = asks(project('Studio'), 'Zu spät?');
+		await post('answer', { question: q.id, option: 1 });
+		const started = db().prepare('SELECT id FROM runs WHERE resumed_from_run_id = ?').get(q.runId)!
+			.id as number;
+		runs.startRun(db(), system, started);
+		db().prepare("UPDATE runs SET step_result = 'done' WHERE id = ?").run(started);
+
 		const result = await post('retract', { question: q.id });
 		expect(result.status).toBe(409);
 		const { message } = result.data as { message: string };
-		expect(message).toContain(`Run ${started} arbeitet schon mit der Antwort`);
-		expect(message).toContain('Korrektur schreibst du als Kommentar');
+		expect(message).toContain(`Run ${started} hat die Antwort`);
+		expect(message).toContain('zurück (r)');
 	});
 });
 

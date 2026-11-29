@@ -15,7 +15,6 @@ import {
 	loadScenario,
 	modelConfig,
 	runScenario,
-	skipAnswerUndoWindow,
 	type Instance,
 	type Scenario,
 	type TicketResult
@@ -258,8 +257,6 @@ describe('runScenario with a resumed run', () => {
 			});
 			const startedAt = Date.now();
 			const [result] = await runScenario(file, outDir, dataRoot);
-			// The product path holds the follow-up run back for ANSWER_UNDO_WINDOW_MS (10s); the harness
-			// scripts its own answer, so it must not pay that wait.
 			expect(Date.now() - startedAt).toBeLessThan(5000);
 			expect(result.runState).toBe('succeeded');
 			const resumed = model.requests[2].messages as { role: string; content: string }[];
@@ -297,58 +294,6 @@ function seededInstance() {
 	}).id;
 	return { db, projectId, profileId };
 }
-
-describe('skipAnswerUndoWindow', () => {
-	it('wakes the runner without resuming a human-paused run or lifting the halt', () => {
-		const { db, projectId, profileId } = seededInstance();
-
-		// A ticket whose run the human paused with `:anhalten`, unrelated to the scripted answer below. `pauseRuns`
-		// also sets the halt (kind 'pause') that holds the queue.
-		const pausedTicketId = board.createTicket(db, SYSTEM, projectId, {
-			title: 'paused',
-			column_id: board.columns(db, projectId).find((c) => c.step === 'implement')!.id
-		}).id;
-		const pausedRunId = runs.createRun(db, SYSTEM, { ticketId: pausedTicketId, profileId }).id;
-		runs.startRun(db, SYSTEM, pausedRunId);
-		pauseRuns(db, { kind: 'user' });
-		expect(haltedSince(db)).not.toBeNull();
-
-		// The asking run of a scripted question, paused (not halted) the way `request_human` leaves it, with the
-		// follow-up run its answer already queued — the state `skipAnswerUndoWindow` is meant to release.
-		const askingTicketId = board.createTicket(db, SYSTEM, projectId, {
-			title: 'asked',
-			column_id: board.columns(db, projectId).find((c) => c.step === 'implement')!.id
-		}).id;
-		const askingRunId = runs.createRun(db, SYSTEM, { ticketId: askingTicketId, profileId }).id;
-		db.prepare(
-			"UPDATE runs SET state = 'paused', finished_at = CURRENT_TIMESTAMP WHERE id = ?"
-		).run(askingRunId);
-		const followUpId = runs.createRun(db, SYSTEM, {
-			ticketId: askingTicketId,
-			profileId,
-			resumedFromRunId: askingRunId,
-			notBefore: new Date(Date.now() + 10_000).toISOString()
-		}).id;
-
-		const wake = vi.fn();
-		const instance = { db, projectId, profileId, runner: { wake } } as unknown as Instance;
-		skipAnswerUndoWindow(instance, askingRunId);
-
-		expect(wake).toHaveBeenCalledTimes(1);
-		expect(db.prepare('SELECT state, not_before FROM runs WHERE id = ?').get(followUpId)).toEqual({
-			state: 'queued',
-			not_before: null
-		});
-		expect(db.prepare('SELECT state, halted FROM runs WHERE id = ?').get(pausedRunId)).toEqual({
-			state: 'paused',
-			halted: 1
-		});
-		expect(
-			db.prepare('SELECT id FROM runs WHERE resumed_from_run_id = ?').all(pausedRunId)
-		).toEqual([]);
-		expect(haltedSince(db)).not.toBeNull();
-	});
-});
 
 describe('executionClaim negation and inflection', () => {
 	it('an agent that says it did NOT compile or run the code is not flagged as an execution claim', async () => {

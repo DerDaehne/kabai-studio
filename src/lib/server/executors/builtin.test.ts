@@ -1638,7 +1638,6 @@ describe('the human answer across several runs of one ticket', () => {
 		chunks: [{ reasoning: 'Let me reconsider.\n' }],
 		finish: 'length'
 	});
-	const undoWindowMs = 12_000;
 
 	function world(
 		replies: Reply[],
@@ -1682,7 +1681,7 @@ describe('the human answer across several runs of one ticket', () => {
 		await w.endedRun(asking);
 		answerQuestion(w.db, user, w.questions()[0].id, { option: 2 });
 		const resumed = w.resumeOf(asking);
-		await w.endedRun(resumed, undoWindowMs);
+		await w.endedRun(resumed);
 		const fresh = w.start();
 		await w.endedRun(fresh);
 		expect(w.questions()[0].collected_at).toBeNull();
@@ -1704,7 +1703,7 @@ describe('the human answer across several runs of one ticket', () => {
 		await w.endedRun(asking);
 		answerQuestion(w.db, user, w.questions()[0].id, { option: 2 });
 		const resumed = w.resumeOf(asking);
-		await w.endedRun(resumed, undoWindowMs);
+		await w.endedRun(resumed);
 		expect(w.run(resumed).state).toBe('failed');
 		expect(w.questions()[0].collected_at).not.toBeNull();
 
@@ -1753,7 +1752,7 @@ describe('the human answer across several runs of one ticket', () => {
 				await w.endedRun(asking);
 				const questionId = w.questions()[0].id;
 				answerQuestion(w.db, user, questionId, { option: 2 });
-				await w.endedRun(w.resumeOf(asking), undoWindowMs);
+				await w.endedRun(w.resumeOf(asking));
 				const fresh = w.start();
 				await vi.waitFor(() => expect(w.provider.requests).toHaveLength(3));
 				await new Promise((resolve) => setTimeout(resolve, 100));

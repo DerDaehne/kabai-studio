@@ -127,6 +127,12 @@ function endParked(
 	fake.call(runId).done({ ending: 'parked' });
 }
 
+const runsOfTicket = (s: ReturnType<typeof setup>) =>
+	s.db
+		.prepare('SELECT id FROM runs WHERE ticket_id = ? ORDER BY id')
+		.all(s.ticketId)
+		.map((r) => r.id as number);
+
 const lastRunId = (s: ReturnType<typeof setup>) =>
 	s.db.prepare('SELECT max(id) AS id FROM runs').get()!.id as number;
 
@@ -1413,7 +1419,6 @@ describe('parking and resuming a run', () => {
 		const questionId = s.db.prepare('SELECT id FROM questions WHERE run_id = ?').get(fresh)!
 			.id as number;
 		answerQuestion(s.db, user, questionId, { option: 1 });
-		vi.advanceTimersByTime(10_000); // the undo window after the answer
 		await flush();
 		const resumedByHuman = lastRunId(s);
 		fake.call(resumedByHuman).done({ ending: 'stalled', stall });
@@ -1521,9 +1526,7 @@ describe('parking and resuming a run', () => {
 });
 
 describe('resuming after the human answers', () => {
-	it('continues a run that asked the human in its original role once the undo window after the answer has passed', async () => {
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-		vi.setSystemTime(new Date('2026-10-03T12:00:00.000Z'));
+	it('continues a run that asked the human in its original role at once after the answer, without waiting on the clock', async () => {
 		const s = setup();
 		const inProgress = s.db
 			.prepare("SELECT id FROM columns WHERE project_id = ? AND step = 'implement'")
@@ -1549,21 +1552,111 @@ describe('resuming after the human answers', () => {
 
 		answerQuestion(s.db, user, questionId, { option: 2 });
 		await flush();
-		const followUp = s.db.prepare('SELECT max(id) AS id FROM runs').get()!.id as number;
+		const followUp = lastRunId(s);
 		expect(s.row(followUp)).toMatchObject({
-			state: 'queued',
+			state: 'running',
+			trigger: 'resume',
+			priority: 'human',
+			not_before: null,
 			resumed_from_run_id: asking,
 			column_id: inProgress
 		});
-		vi.advanceTimersByTime(10_000 - 1);
-		await flush();
-		expect(s.state(followUp)).toBe('queued');
-
-		vi.advanceTimersByTime(1);
-		await flush();
-		expect(s.state(followUp)).toBe('running');
 		expect(fake.call(followUp).run).toMatchObject({ ticketId, profile: { id: s.local } });
 		expect(columnOf()).toBe(inProgress);
+	});
+});
+
+describe('taking an answer back while the follow-up run works', () => {
+	/** A run that asked, was answered, and whose follow-up the runner started; its first sign of life collected the answer. */
+	async function answeredAndWorking() {
+		const s = setup();
+		const fake = fakeExecutor();
+		const runner = start(s.db, { builtin: fake.executor });
+		const asking = s.queue(s.local, s.ticketId);
+		await flush();
+		const questionId = requestHuman(s.db, { kind: 'agent', runId: asking }, s.ticketId, {
+			question: 'Export all columns or only id and title?',
+			options: [{ label: 'All' }, { label: 'Only id and title' }]
+		}).id;
+		fake.call(asking).done();
+		await flush();
+		answerQuestion(s.db, user, questionId, { option: 2 });
+		await flush();
+		const followUp = lastRunId(s);
+		fake.call(followUp).io.emit({ type: 'message', payload: { text: 'Working on it.' } });
+		const question = () =>
+			s.db.prepare('SELECT answer, collected_at FROM questions WHERE id = ?').get(questionId)!;
+		return { s, fake, runner, asking, followUp, questionId, question };
+	}
+
+	it('aborts the working follow-up run: it is cancelled, its executor ending late changes nothing, a late event is refused and its pool slot is free', async () => {
+		const w = await answeredAndWorking();
+		expect(w.s.state(w.followUp)).toBe('running');
+		expect(w.question().collected_at).not.toBeNull();
+		const consoleError = vi.spyOn(console, 'error');
+		const { run, io } = w.fake.call(w.followUp);
+
+		expect(w.runner.retractAnswer(w.questionId)).toEqual([w.followUp]);
+
+		expect(w.s.row(w.followUp)).toMatchObject({ state: 'cancelled', token_hash: null });
+		expect(runs.runForToken(w.s.db, run.token)).toBeUndefined();
+		expect(io.signal.aborted).toBe(true);
+		expect(() => io.emit({ type: 'log' })).toThrow(
+			expect.objectContaining({ code: 'run_not_active' })
+		);
+		expect(w.question()).toEqual({ answer: null, collected_at: null });
+		await flush();
+		expect(w.s.state(w.followUp)).toBe('cancelled');
+		expect(w.s.comments().map((c) => c.body)).toEqual([
+			expect.stringContaining('Export all columns'),
+			'Antwort: 2. Only id and title',
+			expect.stringContaining(`Run ${w.followUp} abgebrochen`)
+		]);
+		expect(consoleError).not.toHaveBeenCalled();
+		const other = w.s.queue(w.s.local);
+		await flush();
+		expect(w.s.state(other)).toBe('running');
+	});
+
+	it('wins against an executor that finished in the same tick: the run stays cancelled and ends nothing', async () => {
+		const w = await answeredAndWorking();
+		w.fake.call(w.followUp).done();
+
+		w.runner.retractAnswer(w.questionId);
+		await flush();
+
+		expect(w.s.state(w.followUp)).toBe('cancelled');
+		expect(w.s.row(w.followUp).error).toBeNull();
+		expect(runsOfTicket(w.s)).toEqual([w.asking, w.followUp]);
+	});
+
+	it('loses against a run that ended first: the answer stands and nothing is aborted', async () => {
+		const w = await answeredAndWorking();
+		w.fake.call(w.followUp).done();
+		await flush();
+		const endedAs = w.s.state(w.followUp);
+		expect(endedAs).not.toBe('running');
+
+		expect(() => w.runner.retractAnswer(w.questionId)).toThrow(
+			expect.objectContaining({ code: 'answer_collected' })
+		);
+
+		expect(w.s.state(w.followUp)).toBe(endedAs);
+		expect(w.question().answer).toBe('{"option":2}');
+	});
+
+	it('refuses once the follow-up run reported its step finished, and leaves it running', async () => {
+		const w = await answeredAndWorking();
+		finishStep(w.s.db, { kind: 'agent', runId: w.followUp }, w.s.ticketId, {
+			result: 'done',
+			summary: 'Exported.'
+		});
+
+		expect(() => w.runner.retractAnswer(w.questionId)).toThrow(
+			expect.objectContaining({ code: 'answer_collected' })
+		);
+		expect(w.fake.call(w.followUp).io.signal.aborted).toBe(false);
+		expect(w.s.state(w.followUp)).toBe('running');
 	});
 });
 

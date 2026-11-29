@@ -4,6 +4,7 @@ import { subscribe, type StudioEvent } from '../events';
 import * as board from './board';
 import { DomainError, type Actor } from './core';
 import * as questions from './questions';
+import { failRun } from './run-end';
 import * as runs from './runs';
 import type { Step } from './variants';
 
@@ -158,7 +159,7 @@ describe('answers', () => {
 		);
 	});
 
-	it('the human can retract or change an answer until the agent collects it; afterwards it is final', () => {
+	it('the human can retract or change an answer until the agent collects it; afterwards a change is refused', () => {
 		const { db, ticketId, agent, ask } = setup();
 		const id = ask([{ label: 'A' }, { label: 'B' }]);
 		expect(questions.collectAnswer(db, agent, ticketId)?.answer).toBeNull();
@@ -177,6 +178,7 @@ describe('answers', () => {
 		const late = caught(() => questions.retractAnswer(db, user, id));
 		expect(late.code).toBe('answer_collected');
 		expect(late.message).toContain('schon übernommen');
+		expect(late.hint).toContain('zurück (r)');
 		expect(caught(() => questions.answerQuestion(db, user, id, { option: 1 })).code).toBe(
 			'answer_collected'
 		);
@@ -250,7 +252,7 @@ describe('an answer continues the paused run', () => {
 		return { ...s, id, pausedRun, followUps, answer };
 	}
 
-	it('keeps the ticket in its step and queues the follow-up with human priority behind a 10 s undo window', () => {
+	it('keeps the ticket in its step and queues the follow-up with human priority and no start time', () => {
 		const s = pausedAfterAsking();
 		const events: StudioEvent[] = [];
 		const off = subscribe((e) => events.push(e));
@@ -267,7 +269,7 @@ describe('an answer continues the paused run', () => {
 				priority: 'human',
 				resumed_from_run_id: s.pausedRun,
 				resume_reason: null,
-				not_before: '2026-10-03T12:00:10.000Z',
+				not_before: null,
 				column_id: s.columnId('implement')
 			}
 		]);
@@ -288,16 +290,15 @@ describe('an answer continues the paused run', () => {
 		).not.toEqual({ review_approved_at: null });
 	});
 
-	it('replaces the answer given before the follow-up run starts, restarts the undo window and queues no second run', () => {
+	it('replaces the answer given before the follow-up run starts and queues no second run', () => {
 		const s = pausedAfterAsking();
 		questions.answerQuestion(s.db, user, s.id, { option: 1 });
 		const [first] = s.followUps();
-		vi.setSystemTime(new Date('2026-10-03T12:00:08.000Z'));
 
 		questions.answerQuestion(s.db, user, s.id, { text: 'Weder noch, C.' });
 
 		expect(s.answer()).toBe('{"text":"Weder noch, C."}');
-		expect(s.followUps()).toEqual([{ ...first, not_before: '2026-10-03T12:00:18.000Z' }]);
+		expect(s.followUps()).toEqual([first]);
 		expect(s.column()).toBe('implement');
 	});
 
@@ -320,23 +321,135 @@ describe('an answer continues the paused run', () => {
 		expect(s.column()).toBe('implement');
 	});
 
-	it('refuses to take back or change an answer once the follow-up run has started, with a way out, and changes nothing', () => {
+	it.each(['running', 'waiting_approval'] as const)(
+		'cancels a %s follow-up run that has not collected the answer yet, reopens the question and leaves no comment',
+		(state) => {
+			const s = pausedAfterAsking();
+			questions.answerQuestion(s.db, user, s.id, { option: 1 });
+			const followUp = s.followUps()[0].id as number;
+			runs.startRun(s.db, system, followUp);
+			if (state === 'waiting_approval')
+				s.db.prepare("UPDATE runs SET state = 'waiting_approval' WHERE id = ?").run(followUp);
+			const commentsBefore = s.comments().length;
+
+			expect(questions.retractAnswer(s.db, user, s.id)).toEqual([followUp]);
+
+			expect(s.answer()).toBeNull();
+			expect(s.followUps()).toMatchObject([{ id: followUp, state: 'cancelled' }]);
+			expect(s.comments()).toHaveLength(commentsBefore + 1);
+		}
+	);
+
+	it('cancels a follow-up run that already collected the answer, reopens the question with a fresh collection and names the retracted answer on the ticket', () => {
 		const s = pausedAfterAsking();
 		questions.answerQuestion(s.db, user, s.id, { option: 1 });
 		const followUp = s.followUps()[0].id as number;
 		runs.startRun(s.db, system, followUp);
+		questions.collectShownAnswer(s.db, followUp);
+		const collectedAt = () =>
+			s.db.prepare('SELECT collected_at FROM questions WHERE id = ?').get(s.id)!.collected_at;
+		expect(collectedAt()).not.toBeNull();
 
-		const retracted = caught(() => questions.retractAnswer(s.db, user, s.id));
-		expect(retracted.code).toBe('answer_in_use');
-		expect(retracted.message).toContain(`Run ${followUp}`);
-		expect(retracted.hint).toContain('Kommentar');
-		expect(retracted.hint).toContain(`Run ${followUp}`);
-		expect(caught(() => questions.answerQuestion(s.db, user, s.id, { option: 2 })).code).toBe(
-			'answer_in_use'
-		);
+		expect(questions.retractAnswer(s.db, user, s.id)).toEqual([followUp]);
+
+		expect(s.answer()).toBeNull();
+		expect(collectedAt()).toBeNull();
+		expect(s.followUps()).toMatchObject([{ id: followUp, state: 'cancelled' }]);
+		expect(s.comments().at(-2)).toMatchObject({ body: 'Antwort: 1. A' });
+		expect(s.comments().at(-1)).toEqual({
+			author_kind: 'system',
+			author: 'system',
+			body: `Antwort „1. A“ auf Frage ${s.id} zurückgenommen, Run ${followUp} abgebrochen. Was Run ${followUp} getan hat, steht in seiner Spur.`
+		});
+	});
+
+	it('shows only the new answer to the next follow-up run, which continues the asking run and collects it once', () => {
+		const s = pausedAfterAsking();
+		questions.answerQuestion(s.db, user, s.id, { option: 1 });
+		const cancelled = s.followUps()[0].id as number;
+		runs.startRun(s.db, system, cancelled);
+		questions.collectShownAnswer(s.db, cancelled);
+		questions.retractAnswer(s.db, user, s.id);
+		expect(questions.uncollectedAnswer(s.db, s.ticketId)).toBeUndefined();
+
+		questions.answerQuestion(s.db, user, s.id, { option: 2 });
+
+		expect(questions.uncollectedAnswer(s.db, s.ticketId)).toMatchObject({ answer: { option: 2 } });
+		const next = s.followUps()[1];
+		expect(next).toMatchObject({ state: 'queued', resumed_from_run_id: s.pausedRun });
+		runs.startRun(s.db, system, next.id as number);
+		questions.collectShownAnswer(s.db, next.id as number);
+		questions.collectShownAnswer(s.db, next.id as number);
+		expect(s.comments().filter((c) => /^Antwort:/.test(c.body as string))).toEqual([
+			{ author_kind: 'user', author: 'user', body: 'Antwort: 1. A' },
+			{ author_kind: 'user', author: 'user', body: 'Antwort: 2. B' }
+		]);
+	});
+
+	it('refuses to take the answer back once the follow-up run reported its step finished, and cancels nothing', () => {
+		const s = pausedAfterAsking();
+		questions.answerQuestion(s.db, user, s.id, { option: 1 });
+		const followUp = s.followUps()[0].id as number;
+		runs.startRun(s.db, system, followUp);
+		questions.collectShownAnswer(s.db, followUp);
+		s.db.prepare("UPDATE runs SET step_result = 'done' WHERE id = ?").run(followUp);
+
+		const refused = caught(() => questions.retractAnswer(s.db, user, s.id));
+
+		expect(refused.code).toBe('answer_collected');
+		expect(refused.message).toContain(`Run ${followUp}`);
+		expect(refused.hint).toContain('zurück (r)');
 		expect(s.answer()).toBe('{"option":1}');
 		expect(s.followUps()).toMatchObject([{ id: followUp, state: 'running' }]);
-		expect(s.column()).toBe('implement');
+	});
+
+	it.each(['succeeded', 'failed', 'paused', 'cancelled'] as const)(
+		'refuses to take the answer back after a follow-up run that collected it ended %s, and changes nothing',
+		(end) => {
+			const s = pausedAfterAsking();
+			questions.answerQuestion(s.db, user, s.id, { option: 1 });
+			const followUp = s.followUps()[0].id as number;
+			runs.startRun(s.db, system, followUp);
+			questions.collectShownAnswer(s.db, followUp);
+			if (end === 'failed') failRun(s.db, followUp, s.ticketId, new Error('model_unreachable'));
+			else runs.finishRun(s.db, system, followUp, { state: end });
+			const commentsBefore = s.comments();
+
+			const refused = caught(() => questions.retractAnswer(s.db, user, s.id));
+
+			expect(refused.code).toBe('answer_collected');
+			expect(refused.message).toContain(`Run ${followUp}`);
+			expect(refused.hint).toContain('zurück (r)');
+			expect(s.answer()).toBe('{"option":1}');
+			expect(s.followUps()).toMatchObject([{ id: followUp, state: end }]);
+			expect(s.comments()).toEqual(commentsBefore);
+		}
+	);
+
+	it('does not cancel the run that asked the newest question when an older answer is taken back', () => {
+		const s = pausedAfterAsking();
+		questions.answerQuestion(s.db, user, s.id, { option: 1 });
+		const followUp = s.followUps()[0].id as number;
+		runs.startRun(s.db, system, followUp);
+		questions.collectShownAnswer(s.db, followUp);
+		questions.requestHuman(s.db, { kind: 'agent', runId: followUp }, s.ticketId, {
+			question: 'Und jetzt?'
+		});
+
+		expect(caught(() => questions.retractAnswer(s.db, user, s.id)).code).toBe('answer_collected');
+		expect(s.followUps()).toMatchObject([{ id: followUp, state: 'running' }]);
+	});
+
+	it('still refuses to change an answer a started follow-up run works with, and names the way to take it back', () => {
+		const s = pausedAfterAsking();
+		questions.answerQuestion(s.db, user, s.id, { option: 1 });
+		runs.startRun(s.db, system, s.followUps()[0].id as number);
+
+		const refused = caught(() => questions.answerQuestion(s.db, user, s.id, { option: 2 }));
+
+		expect(refused.code).toBe('answer_in_use');
+		expect(refused.hint).toContain('Antwort ändern (u)');
+		expect(s.answer()).toBe('{"option":1}');
 	});
 
 	it('writes only the final answer to the history, as a comment of the human, when the agent collects it', () => {

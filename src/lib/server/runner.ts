@@ -3,7 +3,7 @@ import { COLD_START_LIMITS, type ColdStartLimits } from '../agents/model-catalog
 import { isLocalProvider } from '../agents/profile-defaults';
 import { DomainError, tx, type Actor } from './domain/core';
 import { haltRuns, pauseRun, pauseRuns } from './domain/halt';
-import { collectShownAnswer } from './domain/questions';
+import { collectShownAnswer, retractAnswer } from './domain/questions';
 import { endExecutedRun, failRun } from './domain/run-end';
 import { queueUnblockedSuccessors } from './domain/steps';
 import {
@@ -395,6 +395,9 @@ export function startRunner(
 		},
 		/** Pauses every active run and returns them; queued runs wait until `resumeAll`. Human only. */
 		pauseAll: (actor: Actor = { kind: 'user' }) => instance.abortAfter(pauseRuns(db, actor)),
+		/** Takes an answer back and aborts the follow-up run that was working on it. Human only. */
+		retractAnswer: (questionId: number, actor: Actor = { kind: 'user' }) =>
+			instance.abortAfter(retractAnswer(db, actor, questionId)),
 		/** Re-checks queued runs now, e.g. after `not_before` changed outside the normal write path. */
 		wake: () => instance.wake(),
 		/** Stops claiming; executors already running finish on their own. */

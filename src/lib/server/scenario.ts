@@ -183,22 +183,7 @@ function pollTicket(
 	const question = latestOpenQuestion(db, ticketId);
 	if (!question) return 'settled';
 	answerQuestion(db, USER, question.id, answer);
-	skipAnswerUndoWindow(instance, newest.id);
 	return 'answered';
-}
-
-/**
- * The harness scripts the answer itself, so it has no use for `ANSWER_UNDO_WINDOW_MS` (the window a human gets to
- * take an answer back) — waiting it out would cost 10s per scripted question. Clears the one follow-up run the
- * answer just queued and wakes the runner directly, instead of `resumeAll`, which would also resume every
- * human-paused run and lift the kill switch.
- */
-export function skipAnswerUndoWindow(instance: Instance, askingRunId: number): void {
-	const changes = instance.db
-		.prepare(`UPDATE runs SET not_before = NULL WHERE resumed_from_run_id = ? AND state = 'queued'`)
-		.run(askingRunId).changes;
-	if (changes !== 1) return; // the answer only held back an already-waiting run, or queued none
-	instance.runner.wake();
 }
 
 /** Waits for the ticket's run to settle; past `maxWaitMs` it cancels the still-active run and returns true. */

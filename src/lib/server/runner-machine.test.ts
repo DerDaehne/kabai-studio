@@ -451,9 +451,6 @@ describe('the server dead-man for a lost machine', () => {
 		const collected = () =>
 			db.prepare('SELECT collected_at FROM questions WHERE id = ?').get(questionId)!.collected_at;
 		const resumed = db.prepare('SELECT max(id) AS id FROM runs').get()!.id as number;
-		// past the answer's undo window, without faking the clock the claim compares not_before against
-		db.prepare('UPDATE runs SET not_before = NULL WHERE id = ?').run(resumed);
-		runner.wake();
 		await vi.waitFor(() => expect(s.state(resumed)).toBe('running'));
 		fake.call(resumed).io.emit({ type: 'log', payload: { kind: 'prompt' } }); // no sign of life
 

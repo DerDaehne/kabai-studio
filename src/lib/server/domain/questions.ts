@@ -15,12 +15,6 @@ export type LatestQuestion = {
 	answer: Answer | null;
 };
 
-// ponytail: a fixed 10 s to take an answer back before the run it resumes starts; make it a setting once practice asks for it.
-export const ANSWER_UNDO_WINDOW_MS = 10_000;
-/** How long after the answer a held notice can still extend the window; the last extension ends one window later. */
-export const ANSWER_HOLD_CAP_MS = 120_000;
-export const ANSWER_HOLD_BEAT_MS = 5_000;
-
 const MAX_OPTIONS = 3;
 const HUMAN: Actor = { kind: 'user' };
 
@@ -43,7 +37,7 @@ type PausedRun = { id: number; profileId: number };
  */
 type Continuation =
 	| { kind: 'resume'; run: PausedRun }
-	| { kind: 'waiting'; followUpIds: number[] }
+	| { kind: 'waiting' }
 	| { kind: 'stopped'; reason: string }
 	| { kind: 'none'; reason: string; wayOut?: string };
 
@@ -126,8 +120,7 @@ export function latestOpenQuestion(db: DatabaseSync, ticketId: number): LatestQu
 	return { id: q.id, question: q.question, options: JSON.parse(q.options), answer: null };
 }
 
-/** Only the human answers, and only until the agent has collected the answer. */
-function questionOpenForHuman(db: DatabaseSync, actor: Actor, questionId: number): OpenQuestion {
+function humanQuestion(db: DatabaseSync, actor: Actor, questionId: number): OpenQuestion {
 	if (actor.kind !== 'user')
 		throw new DomainError(
 			'requires_human',
@@ -135,13 +128,31 @@ function questionOpenForHuman(db: DatabaseSync, actor: Actor, questionId: number
 			'Warte auf die Antwort; eine eigene Einschätzung gehört als Kommentar ans Ticket.'
 		);
 	const q = question(db, questionId);
-	if (q.collected_at)
-		throw new DomainError(
-			'answer_collected',
-			`Der Agent hat die Antwort auf Frage ${q.id} schon übernommen, sie gilt jetzt.`,
-			'Eine Korrektur schreibst du als Kommentar ans Ticket; der nächste Run liest sie.'
-		);
 	return { ...q, t: ticket(db, q.ticket_id) };
+}
+
+/** The run that took over the answer, if any ran after it. */
+function answeringRunId(db: DatabaseSync, q: QuestionRow): number | undefined {
+	if (q.run_id === null) return undefined;
+	const run = db
+		.prepare('SELECT max(id) AS id FROM runs WHERE resumed_from_run_id = ?')
+		.get(q.run_id) as { id: number | null };
+	return run.id ?? undefined;
+}
+
+function answerCollected(q: QuestionRow, runId: number | undefined) {
+	return new DomainError(
+		'answer_collected',
+		`${runId === undefined ? 'Der Agent' : `Run ${runId}`} hat die Antwort auf Frage ${q.id} schon übernommen, sie gilt jetzt.`,
+		'Gib das Ticket mit Kommentar zurück (r), der nächste Run liest ihn.'
+	);
+}
+
+/** Only the human answers, and only until the agent has collected the answer. */
+function questionOpenForHuman(db: DatabaseSync, actor: Actor, questionId: number): OpenQuestion {
+	const q = humanQuestion(db, actor, questionId);
+	if (q.collected_at) throw answerCollected(q, answeringRunId(db, q));
+	return q;
 }
 
 const stopsRun = (q: QuestionRow, option: number): boolean =>
@@ -170,8 +181,8 @@ function validAnswer(q: QuestionRow, answer: Answer): Answer {
 }
 
 /**
- * Sets or replaces the human's answer. If it answers a paused run, a follow-up run continues it once the undo window has
- * passed; until that run starts, the human can change or retract the answer.
+ * Sets or replaces the human's answer. If it answers a paused run, a follow-up run continues it at once; until it has
+ * collected the answer, the human can change the answer, and `retractAnswer` takes it back while that run is still working.
  */
 export function answerQuestion(
 	db: DatabaseSync,
@@ -183,10 +194,8 @@ export function answerQuestion(
 		const q = questionOpenForHuman(db, actor, questionId);
 		const stored = validAnswer(q, answer);
 		const continuation = continuationOf(db, q, stored);
-		// the app clock, not the database's, so the hold cap and the undo window share one clock
-		db.prepare('UPDATE questions SET answer = ?, answered_at = ? WHERE id = ?').run(
+		db.prepare('UPDATE questions SET answer = ?, answered_at = CURRENT_TIMESTAMP WHERE id = ?').run(
 			JSON.stringify(stored),
-			new Date().toISOString(),
 			q.id
 		);
 		emit({
@@ -224,8 +233,15 @@ function continuationOf(db: DatabaseSync, q: OpenQuestion, answer: Answer): Cont
 		.all(run.id) as { id: number; state: string }[];
 	const started = followUps.find((f) => f.state !== 'queued');
 	if (started) throw answerInUse(q.id, started.id);
-	if (followUps.length) return { kind: 'waiting', followUpIds: followUps.map((f) => f.id) };
+	if (followUps.length) return { kind: 'waiting' };
 	return { kind: 'resume', run: { id: run.id, profileId: run.profileId } };
+}
+
+function isNewestQuestion(db: DatabaseSync, q: QuestionRow): boolean {
+	const newest = db
+		.prepare('SELECT max(id) AS id FROM questions WHERE ticket_id = ?')
+		.get(q.ticket_id) as { id: number };
+	return newest.id === q.id;
 }
 
 /** Any started run of the ticket other than the asking run began after the answer and shows it, if it is the newest question's and not a stop answer. */
@@ -233,12 +249,7 @@ function throwIfShownByStartedRun(db: DatabaseSync, q: OpenQuestion) {
 	if (q.answer === null) return;
 	const current = JSON.parse(q.answer) as Answer;
 	if ('option' in current && stopsRun(q, current.option)) return;
-	const newest = db
-		.prepare('SELECT max(id) AS id FROM questions WHERE ticket_id = ?')
-		.get(q.t.id) as {
-		id: number;
-	};
-	if (newest.id !== q.id) return;
+	if (!isNewestQuestion(db, q)) return;
 	const started = db
 		.prepare(
 			"SELECT id FROM runs WHERE ticket_id = ? AND id IS NOT ? AND state IN ('running', 'waiting_approval') ORDER BY id LIMIT 1"
@@ -251,7 +262,7 @@ function answerInUse(questionId: number, runId: number) {
 	return new DomainError(
 		'answer_in_use',
 		`Run ${runId} arbeitet schon mit der Antwort auf Frage ${questionId}.`,
-		`Eine Korrektur schreibst du als Kommentar ans Ticket, der nächste Run liest sie — oder du stoppst Run ${runId}.`
+		`Mit „Antwort ändern (u)“ nimmst du die Antwort zurück und Run ${runId} bricht ab — oder schreib eine Korrektur als Kommentar ans Ticket, der nächste Run liest sie.`
 	);
 }
 
@@ -262,10 +273,8 @@ function continueAfterAnswer(
 	q: OpenQuestion,
 	planned: Continuation
 ): Continuation {
-	const notBefore = new Date(Date.now() + ANSWER_UNDO_WINDOW_MS).toISOString();
-	if (planned.kind === 'waiting') holdBack(db, planned.followUpIds, notBefore);
 	const continuation =
-		planned.kind === 'resume' ? resumeOrNone(db, actor, q.t, planned.run, notBefore) : planned;
+		planned.kind === 'resume' ? resumeOrNone(db, actor, q.t, planned.run) : planned;
 	if (continuation.kind !== 'none') return continuation;
 	if (q.answer !== null) return continuation; // only a changed answer: the way out is already on the ticket
 	const wayOut = `Die Antwort auf Frage ${q.id} setzt keinen Run fort: ${continuation.reason}.\nAusweg: ${continuation.wayOut ?? 'Starte einen Run für das Ticket, er liest die Antwort.'}`;
@@ -273,26 +282,13 @@ function continueAfterAnswer(
 	return continuation;
 }
 
-/** A changed answer gets its own undo window. */
-function holdBack(db: DatabaseSync, runIds: number[], notBefore: string) {
-	const update = db.prepare('UPDATE runs SET not_before = ? WHERE id = ?');
-	for (const id of runIds) update.run(notBefore, id);
-}
-
 /** A run of the ticket that is already pending turns the answer into a plain stored answer with a way out. */
-function resumeOrNone(
-	db: DatabaseSync,
-	actor: Actor,
-	t: Ticket,
-	run: PausedRun,
-	notBefore: string
-): Continuation {
+function resumeOrNone(db: DatabaseSync, actor: Actor, t: Ticket, run: PausedRun): Continuation {
 	try {
 		const { id } = createRun(db, actor, {
 			ticketId: t.id,
 			profileId: run.profileId,
-			resumedFromRunId: run.id,
-			notBefore
+			resumedFromRunId: run.id
 		});
 		prioritizeRun(db, actor, id);
 		return { kind: 'resume', run };
@@ -303,79 +299,76 @@ function resumeOrNone(
 	}
 }
 
-export type AnswerHold = {
-	/** The window was extended. */
-	held: boolean;
-	/** Milliseconds until the follow-up run may start. */
-	closesInMs: number;
-	/** The cap is reached: the window only runs out from here. */
-	capped: boolean;
-};
+type FollowUp = { id: number; state: string; stepResult: string | null };
 
-/** Rows written before the app clock took over hold SQLite's UTC form without a zone. */
-function answeredAtMs(answeredAt: string | null): number {
-	if (!answeredAt) return NaN;
-	return Date.parse(answeredAt.includes('T') ? answeredAt : `${answeredAt.replace(' ', 'T')}Z`);
+/** The run that continues the question's asking run, if it is still working or waiting. */
+function activeFollowUp(db: DatabaseSync, q: QuestionRow): FollowUp | undefined {
+	if (q.run_id === null) return undefined;
+	return db
+		.prepare(
+			"SELECT id, state, step_result AS stepResult FROM runs WHERE resumed_from_run_id = ? AND state IN ('queued', 'running', 'waiting_approval')"
+		)
+		.get(q.run_id) as FollowUp | undefined;
 }
 
 /**
- * Keeps the undo window of an answer open for another window length while the human holds the notice that offers
- * the undo. The waiting follow-up runs' `not_before` only ever moves later, so a lost beat leaves the window to run out.
+ * Takes the answer back and opens the question again. A follow-up run that is still working on it is cancelled; the
+ * returned run ids are those the runner has to abort. Once that run has reported its step finished, or has ended after
+ * collecting the answer, the answer stands.
  */
-export function holdAnswerWindow(
-	db: DatabaseSync,
-	actor: Actor,
-	questionId: number,
-	now: Date = new Date()
-): AnswerHold {
-	return tx(db, () => {
-		const q = questionOpenForHuman(db, actor, questionId);
-		if (q.answer === null)
-			throw new DomainError(
-				'not_answered',
-				`Frage ${q.id} ist noch nicht beantwortet.`,
-				'Halten lässt sich nur das Fenster einer gegebenen Antwort.'
-			);
-		const continuation = continuationOf(db, q, JSON.parse(q.answer) as Answer);
-		if (continuation.kind !== 'waiting') return { held: false, closesInMs: 0, capped: false };
-		// a missing or unparsable answer time counts as capped
-		const capped = !(now.getTime() < answeredAtMs(q.answered_at) + ANSWER_HOLD_CAP_MS);
-		const extendedTo = now.getTime() + ANSWER_UNDO_WINDOW_MS;
-		const select = db.prepare('SELECT not_before FROM runs WHERE id = ?');
-		const update = db.prepare('UPDATE runs SET not_before = ? WHERE id = ?');
-		let closesAt = now.getTime();
-		for (const id of continuation.followUpIds) {
-			const { not_before } = select.get(id) as { not_before: string | null };
-			const current = not_before ? Date.parse(not_before) : 0;
-			const next = capped ? current : Math.max(current, extendedTo);
-			if (next !== current) update.run(new Date(next).toISOString(), id);
-			closesAt = Math.max(closesAt, next);
-		}
-		return { held: !capped, closesInMs: closesAt - now.getTime(), capped };
-	});
-}
-
-/** Takes the answer back while the run it would resume still waits: that run is cancelled and the question is open again. */
-export function retractAnswer(db: DatabaseSync, actor: Actor, questionId: number) {
-	tx(db, (emit) => {
-		const q = questionOpenForHuman(db, actor, questionId);
+export function retractAnswer(db: DatabaseSync, actor: Actor, questionId: number): number[] {
+	return tx(db, (emit) => {
+		const q = humanQuestion(db, actor, questionId);
 		if (q.answer === null)
 			throw new DomainError(
 				'not_answered',
 				`Frage ${q.id} ist noch nicht beantwortet.`,
 				'Zurücknehmen lässt sich nur eine gegebene Antwort.'
 			);
-		const continuation = continuationOf(db, q, JSON.parse(q.answer) as Answer);
-		if (continuation.kind === 'waiting')
-			continuation.followUpIds.forEach((id) => finishRun(db, actor, id, { state: 'cancelled' }));
-		db.prepare('UPDATE questions SET answer = NULL, answered_at = NULL WHERE id = ?').run(q.id);
-		emit({
-			type: 'question.retracted',
-			projectId: q.t.project_id,
-			ticketId: q.t.id,
+		const followUp = isNewestQuestion(db, q) ? activeFollowUp(db, q) : undefined;
+		if (followUp?.stepResult) throw answerCollected(q, followUp.id);
+		if (followUp) return cancelFollowUp(db, emit, actor, q, followUp);
+		if (q.collected_at) throw answerCollected(q, answeringRunId(db, q));
+		throwIfShownByStartedRun(db, q);
+		reopen(db, emit, actor, q);
+		return [];
+	});
+}
+
+function cancelFollowUp(
+	db: DatabaseSync,
+	emit: Emit,
+	actor: Actor,
+	q: OpenQuestion,
+	followUp: FollowUp
+): number[] {
+	finishRun(db, actor, followUp.id, { state: 'cancelled' });
+	reopen(db, emit, actor, q);
+	if (followUp.state !== 'queued' || q.collected_at) {
+		const options = JSON.parse(q.options) as QuestionOption[];
+		const retracted = answerText(options, JSON.parse(q.answer!) as Answer);
+		appendComment(
+			db,
+			emit,
 			actor,
-			questionId: q.id
-		});
+			q.t,
+			`Antwort „${retracted}“ auf Frage ${q.id} zurückgenommen, Run ${followUp.id} abgebrochen. Was Run ${followUp.id} getan hat, steht in seiner Spur.`,
+			true
+		);
+	}
+	return [followUp.id];
+}
+
+function reopen(db: DatabaseSync, emit: Emit, actor: Actor, q: OpenQuestion) {
+	db.prepare(
+		'UPDATE questions SET answer = NULL, answered_at = NULL, collected_at = NULL WHERE id = ?'
+	).run(q.id);
+	emit({
+		type: 'question.retracted',
+		projectId: q.t.project_id,
+		ticketId: q.t.id,
+		actor,
+		questionId: q.id
 	});
 }
 

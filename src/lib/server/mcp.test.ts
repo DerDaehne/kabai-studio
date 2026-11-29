@@ -1103,7 +1103,7 @@ describe('request_human', () => {
 		expect(columnOf(own)).toBe('Umsetzen');
 	});
 
-	it('hands the chosen option back to the resumed run; the human can retract it until then', async () => {
+	it('hands the chosen option back to the resumed run; the human can retract it while that run works', async () => {
 		const { db, call, startRun, ticket, columnOf } = setup();
 		const own = ticket();
 		const first = startRun(own);
@@ -1128,7 +1128,7 @@ describe('request_human', () => {
 			options: [{ label: 'A', effect: 'schnell' }, { label: 'B' }],
 			answer: { option: 2 }
 		});
-		expect(() => questions.retractAnswer(db, user, questionId)).toThrow(/schon übernommen/);
+		expect(questions.retractAnswer(db, user, questionId)).toEqual([resumed.runId]);
 	});
 });
 
