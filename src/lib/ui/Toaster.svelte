@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { connection } from '$lib/shell/connection.svelte';
-	import { connectionLost, dismiss, hold, runAction, toasts, type Toast } from './toast.svelte';
+	import { dismiss, hold, runAction, toasts, type Toast } from './toast.svelte';
 
 	let region: HTMLElement;
 
@@ -10,10 +9,6 @@
 		void toasts.length;
 		if (region.matches(':popover-open')) region.hidePopover();
 		region.showPopover();
-	});
-
-	$effect(() => {
-		if (connection.lost) connectionLost();
 	});
 
 	const seconds = (toast: Toast) => Math.ceil(toast.left / 1000);

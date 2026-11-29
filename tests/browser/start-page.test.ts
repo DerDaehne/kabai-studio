@@ -97,7 +97,7 @@ test('without an active run the status line says no agent is at work and leads t
 test.describe('at 1440 px', () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 
-	test('a question is a 2×2 tile, answered with 1 in place, taken back with u, and arrives live in a second tab too', async ({
+	test('a question is a 2×2 tile, answered with 1 in place, taken back with u while the resumed run works, and arrives live in a second tab too', async ({
 		page,
 		context,
 		db,
@@ -105,12 +105,15 @@ test.describe('at 1440 px', () => {
 		fakeModel
 	}) => {
 		const question = 'Ship it now or after the review?';
-		fakeModel.reply({
-			call: {
-				name: 'request_human',
-				args: { question, options: [{ label: 'Jetzt' }, { label: 'Später' }] }
-			}
-		});
+		fakeModel.reply(
+			{
+				call: {
+					name: 'request_human',
+					args: { question, options: [{ label: 'Jetzt' }, { label: 'Später' }] }
+				}
+			},
+			'hang'
+		);
 		const ticket = seedTicket('Decide in a tile');
 		const second = await context.newPage();
 		await open(second, '/');
@@ -129,23 +132,20 @@ test.describe('at 1440 px', () => {
 		await page.keyboard.press('1');
 		await expect(page.getByText(`Antwort gesendet · ${ticket.ref}`)).toBeVisible();
 		await expect(tile).toBeHidden();
+		await expect.poll(() => fakeModel.requests.length).toBe(2); // the resumed run waits on the model
 		await page.keyboard.press('u');
 		await expect(tile).toContainText(question);
 		expect(latestOpenQuestion(db, ticket.id)).toMatchObject({ question, answer: null });
+		const lastRunState = () =>
+			db
+				.prepare('SELECT state FROM runs WHERE ticket_id = ? ORDER BY id DESC LIMIT 1')
+				.get(ticket.id)?.state;
+		await expect.poll(lastRunState).toBe('cancelled');
 
 		fakeModel.reply({ text: 'Erledigt.' });
 		await tile.getByRole('button', { name: 'Antwort 2: Später' }).click();
 		await expect(tileOf(second, ticket.ref).filter({ hasText: question })).toBeHidden();
 		const finished = section(page, 'betrieb').getByRole('listitem').filter({ hasText: ticket.ref });
-		await expect(finished.filter({ hasText: 'wartet' })).toBeVisible(); // the follow-up run waits out the undo window
-		// the real window is 10 s; waiting it out would eat the test's budget, so the follow-up is released here
-		const released = db
-			.prepare(
-				"UPDATE runs SET not_before = NULL WHERE ticket_id = ? AND state = 'queued' AND not_before IS NOT NULL"
-			)
-			.run(ticket.id).changes;
-		expect(released).toBe(1);
-		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
 		await expect(finished.filter({ hasText: 'fertig' })).toBeVisible({ timeout: 15_000 });
 		await second.close();
 	});

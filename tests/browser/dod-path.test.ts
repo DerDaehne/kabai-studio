@@ -100,19 +100,6 @@ async function focusAndEnter(page: Page, locator: Locator): Promise<void> {
 	await page.keyboard.press('Enter');
 }
 
-/**
- * Clears the undo window the run an answered question queues would otherwise wait out, and wakes the runner. Scoped
- * to the one row resumed from `askingRunId` and still `queued`: the card hides optimistically before the answer's
- * POST resolves, so reading "the newest run" here instead would race that request.
- */
-async function resumeAnsweredRun(page: Page, db: DatabaseSync, askingRunId: number) {
-	const changes = db
-		.prepare(`UPDATE runs SET not_before = NULL WHERE resumed_from_run_id = ? AND state = 'queued'`)
-		.run(askingRunId).changes;
-	expect(changes).toBe(1);
-	expect((await page.request.delete('/api/halt')).ok()).toBe(true);
-}
-
 test('the whole product works keyboard-only end to end: a new project and ticket, a stuck run that recovers on its own, a question answered in the queue, and the kill switch', async ({
 	page,
 	db,
@@ -145,7 +132,6 @@ test('the whole product works keyboard-only end to end: a new project and ticket
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=spur`);
 	await expect(tabsOf(page).first()).toContainText('Fortsetzung nach deiner Antwort', LIVE);
-	await resumeAnsweredRun(page, db, askingRunId);
 	await expect(tabsOf(page).first()).toContainText('läuft', LIVE);
 
 	await exerciseKillSwitch(page, fakeModel);
@@ -249,10 +235,10 @@ async function askAndAnswerQuestion(
 
 	const card = page.getByRole('heading', { name: QUESTION });
 	await expect(card).toBeVisible(LIVE);
-	model.reply('hang'); // the run the answer resumes, once the undo window is skipped
+	model.reply('hang'); // the run the answer resumes
 	await page.keyboard.press('1');
 	await expect(card).toBeHidden();
-	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt in 10 s fort`)).toBeVisible();
+	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt fort`)).toBeVisible();
 	return askingRunId;
 }
 
@@ -341,7 +327,6 @@ test.describe('on a phone', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(`${ticket.path}?facet=spur`);
 		await expect(tabsOf(page).first()).toContainText('Fortsetzung nach deiner Antwort', LIVE);
-		await resumeAnsweredRun(page, db, askingRunId);
 		await expect(tabsOf(page).first()).toContainText('läuft', LIVE);
 
 		await exerciseKillSwitchByTap(page, fakeModel);
@@ -382,7 +367,7 @@ async function askAndAnswerQuestionByTap(
 		page.getByRole('group', { name: 'Antworten' }).getByRole('button', { name: /Jetzt/ })
 	);
 	await expect(card).toBeHidden();
-	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt in 10 s fort`)).toBeVisible();
+	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt fort`)).toBeVisible();
 	return askingRunId;
 }
 

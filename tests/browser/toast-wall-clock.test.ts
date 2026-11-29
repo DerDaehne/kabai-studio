@@ -1,27 +1,10 @@
-import type { DatabaseSync } from 'node:sqlite';
 import type { Page } from '@playwright/test';
-import { latestOpenQuestion } from '../../src/lib/server/domain/questions.ts';
-import { expect, open, queueRun, test, type SeededTicket } from './fixtures.ts';
-import type { FakeModel } from './fake-model.ts';
+import { expect, open, test } from './fixtures.ts';
 
-const notice = (page: Page) => page.locator('.rk-toast', { hasText: 'Antwort gesendet' });
+const notice = (page: Page) => page.locator('.rk-toast');
 const count = (page: Page) => notice(page).locator('.rk-toast-count');
-
-/** A real run asks on /takt; the browser clock is left to the caller. */
-async function asked(db: DatabaseSync, page: Page, fakeModel: FakeModel, ticket: SeededTicket) {
-	fakeModel.reply(
-		{
-			call: {
-				name: 'request_human',
-				args: { question: 'Clock?', options: [{ label: 'Go' }, { label: 'Stop' }] }
-			}
-		},
-		'hang'
-	);
-	await queueRun(db, page, ticket.id, fakeModel);
-	await expect.poll(() => latestOpenQuestion(db, ticket.id)?.question).toBe('Clock?');
-	await open(page, '/takt');
-}
+const showUndoNotice = (page: Page) =>
+	page.getByRole('button', { name: 'Rückgängig-Meldung' }).click();
 
 const blockMainThread = (page: Page, ms: number) =>
 	page.evaluate((ms) => {
@@ -31,13 +14,10 @@ const blockMainThread = (page: Page, ms: number) =>
 
 test.describe('the countdown of a toast follows the wall clock', () => {
 	test('a main thread blocked for 2.5 s costs the toast 2.5 s of its window, not one step', async ({
-		page,
-		db,
-		seedTicket,
-		fakeModel
+		page
 	}) => {
-		await asked(db, page, fakeModel, seedTicket('Stalled main thread'));
-		await page.keyboard.press('1');
+		await open(page, '/dev/ui');
+		await showUndoNotice(page);
 		await expect(count(page)).toHaveText('10');
 
 		await blockMainThread(page, 2500);
@@ -47,16 +27,13 @@ test.describe('the countdown of a toast follows the wall clock', () => {
 	});
 
 	test('timers that fire late after a long throttle close the toast at once, with no undo left', async ({
-		page,
-		db,
-		seedTicket,
-		fakeModel
+		page
 	}) => {
 		await page.clock.install();
-		await asked(db, page, fakeModel, seedTicket('Throttled timers'));
+		await open(page, '/dev/ui');
 		await page.clock.pauseAt(new Date(Date.now() + 1000));
-		await page.keyboard.press('1');
-		await expect(notice(page).getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+		await showUndoNotice(page);
+		await expect(notice(page).getByRole('button', { name: /Rückgängig/ })).toBeVisible();
 
 		await page.clock.fastForward(12_000); // fires each due timer once, as a throttled tab does
 

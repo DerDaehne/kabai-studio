@@ -4,7 +4,6 @@
 	import { tick } from 'svelte';
 	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import { leadText, plainText, splitLead } from '$lib/markdown';
-	import { answerHold } from '$lib/answer-hold';
 	import { failureOf, postAction } from '$lib/form-action';
 	import type { MessageKey } from '$lib/i18n';
 	import { t } from '$lib/i18n/t';
@@ -20,7 +19,7 @@
 	import Pivot, { type Facet } from '$lib/ui/Pivot.svelte';
 	import ProjectTag from '$lib/ui/ProjectTag.svelte';
 	import Tag from '$lib/ui/rekta/Tag.svelte';
-	import { dismiss, toast } from '$lib/ui/toast.svelte';
+	import { dismiss, toast, toastMs } from '$lib/ui/toast.svelte';
 	import type { PageProps } from './$types';
 	import FinishedRuns from './FinishedRuns.svelte';
 	import LiveRuns from './LiveRuns.svelte';
@@ -99,9 +98,7 @@
 
 	function sentNotice(question: QueuedQuestion, resumesRun: boolean) {
 		const ref = question.ticket.ref;
-		return resumesRun
-			? t('takt.sent', { ref, seconds: data.undoWindowMs / 1000 })
-			: t('takt.sentNoRun', { ref });
+		return resumesRun ? t('takt.sent', { ref }) : t('takt.sentNoRun', { ref });
 	}
 
 	/** Moves on to the next card at once; returns the notice that offers to take the answer back. */
@@ -117,13 +114,10 @@
 			return undefined;
 		}
 		const resumesRun = result.type === 'success' && result.data?.resumesRun === true;
-		const action = {
+		return toast(sentNotice(question, resumesRun), 'success', toastMs(), {
 			label: t('takt.undo'),
-			run: undo,
-			countdown: true,
-			hold: resumesRun ? answerHold(question.id, data.holdBeatMs) : undefined
-		};
-		return toast(sentNotice(question, resumesRun), 'success', data.undoWindowMs, action);
+			run: undo
+		});
 	}
 
 	async function takeBack(question: QueuedQuestion) {

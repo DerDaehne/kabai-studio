@@ -292,7 +292,7 @@ test('on a phone one decision stands alone: tap to answer, undo from the notice,
 	expect(await pageOverflowX(page)).toBeLessThanOrEqual(0);
 	expect(await sidewaysScrollers(page)).toEqual([]);
 
-	await notice.getByRole('button', { name: 'Rückgängig' }).click();
+	await notice.getByRole('button', { name: 'Antwort ändern' }).click();
 	await expect(decision(page)).toContainText('Phone first?');
 
 	await page.getByRole('button', { name: 'zurück' }).click();

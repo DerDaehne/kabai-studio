@@ -1,19 +1,30 @@
 import { latestOpenQuestion } from '../../src/lib/server/domain/questions.ts';
+import type { DatabaseSync } from 'node:sqlite';
 import { expect, open, queueRun, test } from './fixtures.ts';
 
-test('an agent question arrives live in Takt, 1 answers it and u takes the answer back', async ({
+const lastRunState = (db: DatabaseSync, ticketId: number) =>
+	(
+		db
+			.prepare('SELECT state FROM runs WHERE ticket_id = ? ORDER BY id DESC LIMIT 1')
+			.get(ticketId) as { state: string }
+	).state;
+
+test('an agent question arrives live in Takt, 1 answers it and u takes the answer back while the resumed run works, which cancels that run', async ({
 	page,
 	db,
 	seedTicket,
 	fakeModel
 }) => {
 	const question = 'Should the export write CSV or JSON?';
-	fakeModel.reply({
-		call: {
-			name: 'request_human',
-			args: { question, options: [{ label: 'CSV' }, { label: 'JSON' }] }
-		}
-	});
+	fakeModel.reply(
+		{
+			call: {
+				name: 'request_human',
+				args: { question, options: [{ label: 'CSV' }, { label: 'JSON' }] }
+			}
+		},
+		'hang'
+	);
 	const ticket = seedTicket('Choose the export format');
 	await open(page, '/takt');
 
@@ -22,12 +33,51 @@ test('an agent question arrives live in Takt, 1 answers it and u takes the answe
 	await expect(card).toBeVisible();
 
 	await page.keyboard.press('1');
-	await expect(page.getByText(`Antwort gesendet · ${ticket.ref}`)).toBeVisible();
+	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt fort`)).toBeVisible();
 	await expect(card).toBeHidden();
+	await expect.poll(() => fakeModel.requests.length).toBe(2); // the resumed run waits on the model
 
 	await page.keyboard.press('u');
 	await expect(card).toBeVisible();
 	expect(latestOpenQuestion(db, ticket.id)).toMatchObject({ question, answer: null });
+	await expect.poll(() => lastRunState(db, ticket.id)).toBe('cancelled');
+});
+
+test('the answer notice is a plain status notice: no countdown, a button that changes the answer, and resting on it asks the server for nothing', async ({
+	page,
+	db,
+	seedTicket,
+	fakeModel
+}) => {
+	const question = 'Plain notice?';
+	fakeModel.reply(
+		{
+			call: {
+				name: 'request_human',
+				args: { question, options: [{ label: 'Yes' }, { label: 'No' }] }
+			}
+		},
+		'hang'
+	);
+	const ticket = seedTicket('Answer notice');
+	await open(page, '/takt');
+	await queueRun(db, page, ticket.id, fakeModel);
+	await expect(page.getByRole('heading', { name: question })).toBeVisible();
+	await page.keyboard.press('1');
+	const notice = page.locator('.rk-toast', { hasText: 'Antwort gesendet' });
+	await expect(notice).toContainText(`Antwort gesendet · ${ticket.ref} setzt fort`);
+	await expect(notice.locator('.rk-toast-count')).toHaveCount(0);
+	await expect(notice.locator('.rk-toast-sr')).toHaveCount(0);
+
+	const posts: string[] = [];
+	page.on('request', (request) => request.method() === 'POST' && posts.push(request.url()));
+	await notice.hover();
+	await notice.getByRole('button', { name: 'Antwort ändern' }).focus();
+	await page.waitForTimeout(6_000); // longer than the five-second beat the old hold sent
+	expect(posts).toEqual([]);
+
+	await notice.getByRole('button', { name: 'Antwort ändern' }).click();
+	await expect(page.getByRole('heading', { name: question })).toBeVisible();
 });
 
 test("the loop-guard escalation's three fixed options answer with 1, and its Run-Akte link opens the asking run's own trace", async ({

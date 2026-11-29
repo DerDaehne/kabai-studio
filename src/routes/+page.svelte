@@ -6,7 +6,6 @@
 	import { flip } from 'svelte/animate';
 	import { SvelteSet } from 'svelte/reactivity';
 	import NoProject from '$lib/components/NoProject.svelte';
-	import { answerHold } from '$lib/answer-hold';
 	import { failureOf, postAction } from '$lib/form-action';
 	import type { MessageKey } from '$lib/i18n';
 	import { t } from '$lib/i18n/t';
@@ -39,7 +38,7 @@
 	import Tag from '$lib/ui/rekta/Tag.svelte';
 	import Tile from '$lib/ui/rekta/Tile.svelte';
 	import { SIDEWAYS_MIN_WIDTH, sideways } from '$lib/ui/sideways';
-	import { dismiss, toast } from '$lib/ui/toast.svelte';
+	import { dismiss, toast, toastMs } from '$lib/ui/toast.svelte';
 	import type { PageProps } from './$types';
 	import { ticketHref } from '$lib/links';
 	import { nowTiles, type NowTile } from './start';
@@ -206,19 +205,8 @@
 			toast(failure, 'error');
 			return undefined;
 		}
-		const sent = t('start.answer.sent', {
-			ref: question.ticket.ref,
-			seconds: data.undoWindowMs / 1000
-		});
-		return toast(sent, 'success', data.undoWindowMs, {
-			label: t('start.answer.undo'),
-			run: undo,
-			countdown: true,
-			hold:
-				result.type === 'success' && result.data?.resumesRun === true
-					? answerHold(question.id, data.holdBeatMs)
-					: undefined
-		});
+		const sent = t('start.answer.sent', { ref: question.ticket.ref });
+		return toast(sent, 'success', toastMs(), { label: t('start.answer.undo'), run: undo });
 	}
 
 	async function takeBack(question: QueuedQuestion) {
