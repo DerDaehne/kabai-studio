@@ -16,6 +16,8 @@ export type FakeModel = {
 	reply(...replies: ScriptedReply[]): void;
 	/** The bodies of the chat completion requests so far, in order. */
 	requests: Record<string, unknown>[];
+	/** Hanging requests the studio has closed, e.g. by aborting its run. */
+	hangsClosed: () => number;
 	close(): Promise<void>;
 };
 
@@ -23,10 +25,12 @@ export type FakeModel = {
 export async function startFakeModel(): Promise<FakeModel> {
 	const replies: ScriptedReply[] = [];
 	const requests: Record<string, unknown>[] = [];
+	let closed = 0;
 	const server = createServer(async (request, response) => {
 		const reply = replies.shift(); // taken on arrival, so concurrent requests get the replies in the order they came
 		const body = await bodyOf(request);
 		if (request.url?.endsWith('/chat/completions')) requests.push(JSON.parse(body));
+		if (reply === 'hang') response.on('close', () => (closed += 1));
 		answer(request, response, reply);
 	});
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -35,6 +39,7 @@ export async function startFakeModel(): Promise<FakeModel> {
 		baseUrl: `http://127.0.0.1:${port}/v1`,
 		reply: (...next) => void replies.push(...next),
 		requests,
+		hangsClosed: () => closed,
 		close: () => {
 			server.closeAllConnections(); // the studio's HTTP client keeps its connection alive
 			return new Promise((resolve) => server.close(() => resolve()));

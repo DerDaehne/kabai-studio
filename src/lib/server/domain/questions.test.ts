@@ -321,24 +321,18 @@ describe('an answer continues the paused run', () => {
 		expect(s.column()).toBe('implement');
 	});
 
-	it.each(['running', 'waiting_approval'] as const)(
-		'cancels a %s follow-up run that has not collected the answer yet, reopens the question and leaves no comment',
-		(state) => {
-			const s = pausedAfterAsking();
-			questions.answerQuestion(s.db, user, s.id, { option: 1 });
-			const followUp = s.followUps()[0].id as number;
-			runs.startRun(s.db, system, followUp);
-			if (state === 'waiting_approval')
-				s.db.prepare("UPDATE runs SET state = 'waiting_approval' WHERE id = ?").run(followUp);
-			const commentsBefore = s.comments().length;
+	it('cancels a running follow-up run that has not collected the answer yet, reopens the question and names the retracted answer on the ticket', () => {
+		const s = pausedAfterAsking();
+		questions.answerQuestion(s.db, user, s.id, { option: 1 });
+		const followUp = s.followUps()[0].id as number;
+		runs.startRun(s.db, system, followUp);
 
-			expect(questions.retractAnswer(s.db, user, s.id)).toEqual([followUp]);
+		expect(questions.retractAnswer(s.db, user, s.id)).toEqual([followUp]);
 
-			expect(s.answer()).toBeNull();
-			expect(s.followUps()).toMatchObject([{ id: followUp, state: 'cancelled' }]);
-			expect(s.comments()).toHaveLength(commentsBefore + 1);
-		}
-	);
+		expect(s.answer()).toBeNull();
+		expect(s.followUps()).toMatchObject([{ id: followUp, state: 'cancelled' }]);
+		expect(s.comments().at(-1)?.body).toContain(`Run ${followUp} abgebrochen`);
+	});
 
 	it('cancels a follow-up run that already collected the answer, reopens the question with a fresh collection and names the retracted answer on the ticket', () => {
 		const s = pausedAfterAsking();

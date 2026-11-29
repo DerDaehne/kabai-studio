@@ -41,6 +41,7 @@ test('an agent question arrives live in Takt, 1 answers it and u takes the answe
 	await expect(card).toBeVisible();
 	expect(latestOpenQuestion(db, ticket.id)).toMatchObject({ question, answer: null });
 	await expect.poll(() => lastRunState(db, ticket.id)).toBe('cancelled');
+	await expect.poll(() => fakeModel.hangsClosed()).toBe(1); // the server aborted the working run, not only its row
 });
 
 test('the answer notice is a plain status notice: no countdown, a button that changes the answer, and resting on it asks the server for nothing', async ({
@@ -73,7 +74,7 @@ test('the answer notice is a plain status notice: no countdown, a button that ch
 	page.on('request', (request) => request.method() === 'POST' && posts.push(request.url()));
 	await notice.hover();
 	await notice.getByRole('button', { name: 'Antwort ändern' }).focus();
-	await page.waitForTimeout(6_000); // longer than the five-second beat the old hold sent
+	await page.waitForTimeout(6_000); // long enough for any periodic request to show
 	expect(posts).toEqual([]);
 
 	await notice.getByRole('button', { name: 'Antwort ändern' }).click();

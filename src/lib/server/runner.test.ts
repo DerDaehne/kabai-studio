@@ -2776,3 +2776,120 @@ describe('the chain across a blocks predecessor after a restart', () => {
 		expect(g.followUps(good)).toBe(1);
 	});
 });
+
+describe('taking an answer back through the real runner', () => {
+	async function asked(approve?: ApprovalPolicy) {
+		const s = setup();
+		const fake = fakeExecutor();
+		const runner = start(s.db, { builtin: fake.executor }, undefined, undefined, { approve });
+		const asking = s.queue(s.local, s.ticketId);
+		await flush();
+		const questionId = requestHuman(s.db, { kind: 'agent', runId: asking }, s.ticketId, {
+			question: 'Export all columns or only id and title?',
+			options: [{ label: 'All' }, { label: 'Only id and title' }]
+		}).id;
+		fake.call(asking).done();
+		await flush();
+		const answerComments = () =>
+			s
+				.comments()
+				.map((c) => c.body as string)
+				.filter((body) => body.startsWith('Antwort'));
+		const promptOf = (runId: number) =>
+			assemblePrompt(s.db, {
+				id: runId,
+				ticketId: s.ticketId,
+				profile: runs.getProfile(s.db, s.local)
+			}).user;
+		return { s, fake, runner, asking, questionId, answerComments, promptOf };
+	}
+
+	it('retract in the same tick as the answer, before the claim: the queued run is cancelled, never executed, and no comment is written', async () => {
+		const a = await asked();
+		answerQuestion(a.s.db, user, a.questionId, { option: 2 });
+		const followUp = lastRunId(a.s);
+		expect(a.s.state(followUp)).toBe('queued');
+
+		expect(a.runner.retractAnswer(a.questionId)).toEqual([followUp]);
+		await flush();
+
+		expect(a.s.state(followUp)).toBe('cancelled');
+		expect(a.fake.calls.map((c) => c.run.id)).toEqual([a.asking]);
+		expect(a.answerComments()).toEqual([]);
+	});
+
+	it('retract while the claimed run has shown no sign of life: aborted, answer never collected, the comment names the run', async () => {
+		const a = await asked();
+		answerQuestion(a.s.db, user, a.questionId, { option: 2 });
+		await flush();
+		const followUp = lastRunId(a.s);
+		expect(a.s.state(followUp)).toBe('running');
+		const { io } = a.fake.call(followUp);
+
+		a.runner.retractAnswer(a.questionId);
+
+		expect(io.signal.aborted).toBe(true);
+		expect(a.answerComments()).toEqual([
+			`Antwort „2. Only id and title“ auf Frage ${a.questionId} zurückgenommen, Run ${followUp} abgebrochen. Was Run ${followUp} getan hat, steht in seiner Spur.`
+		]);
+	});
+
+	it('a new answer after the retract: the next follow-up shows only it, the cancelled run cannot collect it, it is collected once', async () => {
+		const a = await asked();
+		answerQuestion(a.s.db, user, a.questionId, { option: 2 });
+		await flush();
+		const cancelled = lastRunId(a.s);
+		const old = a.fake.call(cancelled).io;
+		old.emit({ type: 'message', payload: { text: 'Working on it.' } });
+		a.runner.retractAnswer(a.questionId);
+
+		answerQuestion(a.s.db, user, a.questionId, { option: 1 });
+		await flush();
+		const next = lastRunId(a.s);
+		expect(next).not.toBe(cancelled);
+		expect(a.s.row(next)).toMatchObject({ state: 'running', resumed_from_run_id: a.asking });
+		const prompt = a.promptOf(next);
+		expect(prompt).toContain('Answer: 1. All');
+		expect(prompt).not.toContain('Answer: 2.');
+
+		expect(() => old.emit({ type: 'message', payload: { text: 'late' } })).toThrow(
+			expect.objectContaining({ code: 'run_not_active' })
+		);
+		expect(await old.approval(toolCallRequest)).toBe('cancelled');
+		old.phase({ name: 'writing', step: 1 });
+		expect(
+			a.s.db.prepare('SELECT collected_at FROM questions WHERE id = ?').get(a.questionId)!
+				.collected_at
+		).toBeNull();
+
+		a.fake.call(next).io.emit({ type: 'message', payload: { text: 'On it.' } });
+		a.fake.call(next).io.emit({ type: 'message', payload: { text: 'Still on it.' } });
+		expect(a.answerComments()).toEqual([
+			'Antwort: 2. Only id and title',
+			`Antwort „2. Only id and title“ auf Frage ${a.questionId} zurückgenommen, Run ${cancelled} abgebrochen. Was Run ${cancelled} getan hat, steht in seiner Spur.`,
+			'Antwort: 1. All'
+		]);
+	});
+
+	it('retract while the follow-up waits for an approval it really asked for: cancelled, the approval resolves cancelled, no decision is written', async () => {
+		const policy = heldPolicy();
+		const a = await asked(policy.approve);
+		answerQuestion(a.s.db, user, a.questionId, { option: 2 });
+		await flush();
+		const followUp = lastRunId(a.s);
+		const decision = a.fake.call(followUp).io.approval(toolCallRequest);
+		expect(a.s.state(followUp)).toBe('waiting_approval');
+
+		expect(a.runner.retractAnswer(a.questionId)).toEqual([followUp]);
+
+		expect(await decision).toBe('cancelled');
+		policy.asked[0].decide({ decision: 'allow_once' } as Approval);
+		await flush();
+		expect(a.s.state(followUp)).toBe('cancelled');
+		expect(approvalEvents(a.s.db, followUp).map((e) => e.type)).toEqual(['permission_request']);
+		expect(a.answerComments()).toEqual([
+			'Antwort: 2. Only id and title',
+			expect.stringContaining(`Run ${followUp} abgebrochen`)
+		]);
+	});
+});

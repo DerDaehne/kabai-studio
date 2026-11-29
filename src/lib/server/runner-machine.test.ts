@@ -469,3 +469,34 @@ describe('the server dead-man for a lost machine', () => {
 		expect(prompt).toContain('Answer: 2. Only id and title');
 	});
 });
+
+describe('taking an answer back on a paired machine', () => {
+	it('cancels the follow-up run working on the machine: its token is gone before its executor sees the abort, and its slot frees', async () => {
+		const s = setup();
+		const { credential } = pair();
+		const fake = hangingExecutor();
+		const runner = start(fake.executor);
+		const ticketId = s.newTicket();
+		await connect(credential, 1);
+		const asking = s.queue(s.machinePool, ticketId);
+		await vi.waitFor(() => expect(fake.calls).toHaveLength(1));
+		const questionId = requestHuman(db, { kind: 'agent', runId: asking }, ticketId, {
+			question: 'Export all columns or only id and title?',
+			options: [{ label: 'All' }, { label: 'Only id and title' }]
+		}).id;
+		fake.call(asking).done();
+		await vi.waitFor(() => expect(s.state(asking)).toBe('paused'));
+		answerQuestion(db, user, questionId, { option: 2 });
+		const resumed = db.prepare('SELECT max(id) AS id FROM runs').get()!.id as number;
+		await vi.waitFor(() => expect(s.state(resumed)).toBe('running'));
+		fake.call(resumed).io.emit({ type: 'message', payload: { text: 'Working on it.' } });
+
+		expect(runner.retractAnswer(questionId)).toEqual([resumed]);
+
+		expect(s.state(resumed)).toBe('cancelled');
+		expect(fake.call(resumed).io.signal.aborted).toBe(true);
+		expect(fake.call(resumed).abortedWithToken).toBe(false);
+		const other = s.queue(s.machinePool);
+		await vi.waitFor(() => expect(s.state(other)).toBe('running'));
+	});
+});

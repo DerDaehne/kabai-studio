@@ -130,7 +130,10 @@ test.describe('at 1440 px', () => {
 		await expect(page.getByRole('status').filter({ hasText: ticket.ref })).toBeVisible();
 
 		await page.keyboard.press('1');
-		await expect(page.getByText(`Antwort gesendet · ${ticket.ref}`)).toBeVisible();
+		const notice = page.locator('.rk-toast', { hasText: 'Antwort gesendet' });
+		await expect(notice).toContainText(`Antwort gesendet · ${ticket.ref} setzt fort`);
+		await expect(notice.locator('.rk-toast-count')).toHaveCount(0);
+		await expect(notice.getByRole('button', { name: 'Antwort ändern' })).toBeVisible();
 		await expect(tile).toBeHidden();
 		await expect.poll(() => fakeModel.requests.length).toBe(2); // the resumed run waits on the model
 		await page.keyboard.press('u');
@@ -141,6 +144,7 @@ test.describe('at 1440 px', () => {
 				.prepare('SELECT state FROM runs WHERE ticket_id = ? ORDER BY id DESC LIMIT 1')
 				.get(ticket.id)?.state;
 		await expect.poll(lastRunState).toBe('cancelled');
+		await expect.poll(() => fakeModel.hangsClosed()).toBe(1);
 
 		fakeModel.reply({ text: 'Erledigt.' });
 		await tile.getByRole('button', { name: 'Antwort 2: Später' }).click();
