@@ -93,11 +93,11 @@ async function runStart(): Promise<void> {
 	// build` (svelte-check runs before it in CI), and a literal specifier would make it resolve the
 	// module for types right now and fail.
 	const entry = './build/index.js';
-	const { server } = (await import(entry)) as { server: { server: Server } };
+	const { server } = (await import(entry)) as { server: Server };
 	// adapter-node runs the init hook while handler.js loads, before index.js creates the HTTP server, so the hook leaves
 	// the upgrade handler on globalThis for this line.
 	const { studioRunnerUpgrade } = globalThis as { studioRunnerUpgrade?: UpgradeHandler };
-	if (studioRunnerUpgrade) server.server.on('upgrade', studioRunnerUpgrade);
+	if (studioRunnerUpgrade) server.on('upgrade', studioRunnerUpgrade);
 }
 
 /** `entryPath` is this same file's own path: whatever path started this process is the right one to
