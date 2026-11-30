@@ -462,7 +462,7 @@ export async function runScenario(
 
 /**
  * The CLI entry: reads `<scenario-file> <output-dir>` from argv. Called through `scripts/scenario.ts`, a thin
- * loader that resolves this module's extensionless, `$lib`-free imports through Vite — the same way vitest
+ * loader that resolves this module's extensionless imports through Vite — the same way vitest
  * already does for this file's own self-test, and the reason there is no plain `node` entry point here.
  */
 export async function main(): Promise<void> {

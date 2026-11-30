@@ -103,7 +103,7 @@ catalogue in `src/lib/i18n/`; studio ships English (`en.ts`, the reference) and 
 agents (role prompts, MCP tool descriptions, agent error codes) stay English and are not localized.
 
 - **Add a text:** add the key to `en.ts` and every other catalogue, with the same `{placeholders}`. In a
-  component use `t('area.key', { name })` from `$lib/i18n/t`; on the server use
+  component use `t('area.key', { name })` from `#lib/i18n/t.ts` (always with the file extension); on the server use
   `translate(locals.locale, 'area.key')`; in the CLI `translate(localeFromEnv(process.env), …)` from
   `src/lib/i18n/index.ts`. Numbers, dates and plurals go through `Intl`, never hand-made formatting.
 - **Add a language:** copy `de.ts` to `<code>.ts`, translate it and register it in `CATALOGUES` in
