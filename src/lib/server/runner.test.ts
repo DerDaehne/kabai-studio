@@ -41,6 +41,13 @@ const system: Actor = { kind: 'system' };
 const tmp = mkdtempSync(join(tmpdir(), 'studio-runner-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
+/** No fsync per commit: under CPU and disk contention it made these tests 30 times slower, and nothing here tests durability. */
+function openFileDb(file: string) {
+	const db = openDb(file);
+	db.exec('PRAGMA synchronous = OFF');
+	return db;
+}
+
 function setup(db = openDb(':memory:')) {
 	migrate(db);
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
@@ -177,7 +184,7 @@ function claimRoundRobin(
 
 /** A second connection that never waits for the write lock: a claim it cannot take right now just does not happen. */
 function rivalClaimer(file: string, limits: runs.Limits) {
-	const rival = openDb(file);
+	const rival = openFileDb(file);
 	rival.exec('PRAGMA busy_timeout = 0');
 	const claimed: number[] = [];
 	const tryClaim = () => {
@@ -241,8 +248,8 @@ const approvalEvents = (db: ReturnType<typeof openDb>, runId: number) =>
 describe('claimRun', () => {
 	it('gives a queued run to exactly one of two connections, and a waiting run keeps its pool slot', () => {
 		const file = join(tmp, 'claim.db');
-		const { db, local, queue, row } = setup(openDb(file));
-		const other = openDb(file);
+		const { db, local, queue, row } = setup(openFileDb(file));
+		const other = openFileDb(file);
 		const [first, second] = [queue(local), queue(local)];
 		const limits = { global: 5, pools: {} }; // pool "local" has no entry, so its limit is 1
 
@@ -260,8 +267,8 @@ describe('claimRun', () => {
 
 	it('claims every run exactly once across two connections, oldest first and within the pool limits', () => {
 		const file = join(tmp, 'parallel.db');
-		const { db, local, cloud, queue } = setup(openDb(file));
-		const other = openDb(file);
+		const { db, local, cloud, queue } = setup(openFileDb(file));
+		const other = openFileDb(file);
 		for (let i = 0; i < 50; i++) queue(i % 7 ? cloud : local); // 42 cloud runs, 8 local runs
 
 		const limits = { global: 1000, pools: { cloud: 1000, local: 3 } };
@@ -284,7 +291,7 @@ describe('claimRun', () => {
 
 	it('claims every run exactly once, whichever statement of the claim another connection claims between', () => {
 		const file = join(tmp, 'claim-interleaved.db');
-		const { db, cloud, queue } = setup(openDb(file));
+		const { db, cloud, queue } = setup(openFileDb(file));
 		for (let i = 0; i < 50; i++) queue(cloud);
 		const limits = { global: 1000, pools: { cloud: 1000 } };
 		const rival = rivalClaimer(file, limits);
@@ -1932,7 +1939,7 @@ describe('stop (kill switch)', () => {
 
 	it('keeps the halt across a server restart: a runner on the reopened database file starts nothing until the human releases it', async () => {
 		const file = join(tmp, 'halt-restart.db');
-		const s = setup(openDb(file));
+		const s = setup(openFileDb(file));
 		const fake = fakeExecutor();
 		const before = start(s.db, { builtin: fake.executor });
 		const cancelled = s.queue(s.local);
@@ -1942,7 +1949,7 @@ describe('stop (kill switch)', () => {
 		before.stop();
 		s.db.close();
 
-		const db = openDb(file);
+		const db = openFileDb(file);
 		migrate(db);
 		const state = (id: number) => db.prepare('SELECT state FROM runs WHERE id = ?').get(id)!.state;
 		const after = fakeExecutor();
@@ -2008,7 +2015,7 @@ describe('stop (kill switch)', () => {
 
 	it('starts no run that outlives a halt, whichever statement of the halt a claim lands between', () => {
 		const file = join(tmp, 'halt-interleaved.db');
-		const { db, cloud, queue } = setup(openDb(file));
+		const { db, cloud, queue } = setup(openFileDb(file));
 		for (let i = 0; i < 50; i++) queue(cloud);
 		const limits = { global: 1000, pools: { cloud: 1000 } };
 		const rival = rivalClaimer(file, limits);

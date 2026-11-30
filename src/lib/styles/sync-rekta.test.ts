@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	buildAt,
 	buildRelease,
@@ -25,6 +25,10 @@ import {
 } from '../../../scripts/sync-rekta.ts';
 
 // Builds throwaway git repos that imitate Rekta Design layouts, so the drift check runs without a network.
+
+// Most tests here start about 17 git and node processes: 0.2 s on a free core, 2.7 s on one shared with four busy loops,
+// up to 8 s in a slow nightly run, so the default 5 s limit is no safe margin.
+vi.setConfig({ testTimeout: 30_000 });
 
 const scratchDirs: string[] = [];
 afterEach(() => {
