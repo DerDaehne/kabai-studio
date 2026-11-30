@@ -3,7 +3,7 @@
 	secret field with its own forms can sit right below the key reference without nesting forms.
 -->
 <script lang="ts">
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { MODEL_ROLES } from '#lib/agents/model-catalog.ts';

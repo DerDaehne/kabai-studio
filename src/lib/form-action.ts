@@ -1,5 +1,4 @@
-import type { ActionResult } from '@sveltejs/kit';
-import { deserialize } from '$app/forms';
+import { deserialize, type ActionResult } from '$app/forms';
 
 /** Calls a form action (`/takt?/answer`) from a key press, the same way a submitted form would. */
 export async function postAction(
@@ -13,7 +12,8 @@ export async function postAction(
 		const response = await fetch(url, { method: 'POST', body, headers });
 		return deserialize(await response.text());
 	} catch (error) {
-		return { type: 'error', error };
+		const message = error instanceof Error ? error.message : String(error);
+		return { type: 'error', error: { status: 500, message } };
 	}
 }
 

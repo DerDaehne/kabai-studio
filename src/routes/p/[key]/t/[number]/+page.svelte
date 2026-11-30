@@ -31,7 +31,7 @@
 	import type { Tone } from '#lib/ui/rekta/tone.ts';
 	import StepTrack from '#lib/ui/StepTrack.svelte';
 	import { toast } from '#lib/ui/toast.svelte.ts';
-	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -127,9 +127,8 @@
 	function rememberFacet(id: string) {
 		const run = Number(searchParams.get('run')) || undefined;
 		void goto(ticketHref(address.key, address.number, { run, facet: id as TicketFacet }), {
-			replaceState: true,
-			noScroll: true,
-			keepFocus: true
+			replace: true,
+			reset: false
 		});
 	}
 

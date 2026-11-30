@@ -1,4 +1,4 @@
-import type { AfterNavigate } from '@sveltejs/kit';
+import type { AfterNavigate } from '$app/navigation';
 
 /** The places this tab has been through, in history order, so a crumb knows whether its parent is the one below. */
 let places: string[] = [];
@@ -9,7 +9,7 @@ export function recordNavigation({
 	type,
 	delta,
 	to
-}: Pick<AfterNavigate, 'type' | 'delta' | 'to'>) {
+}: Pick<AfterNavigate, 'type' | 'to'> & { delta?: number }) {
 	const path = to?.url.pathname;
 	if (!path) return;
 	if (type === 'popstate' && delta !== undefined && places[at + delta] === path) {

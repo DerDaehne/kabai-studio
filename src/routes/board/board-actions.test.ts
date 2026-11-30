@@ -11,6 +11,7 @@ const post = vi.mocked(postAction);
 const refusal = {
 	type: 'failure',
 	status: 400,
+	location: '/board',
 	data: { message: 'Nicht jetzt. Zieh es erst nach Bereit.' }
 } as const;
 
@@ -27,18 +28,23 @@ describe('board actions', () => {
 	});
 
 	it('turns a transport error into advice to reload', async () => {
-		post.mockResolvedValue({ type: 'error', error: new Error('offline') });
+		post.mockResolvedValue({ type: 'error', error: { status: 500, message: 'offline' } });
 		expect(await moveTo(7, 3)).toMatch(/Lade die Seite neu/);
 	});
 
 	it('posts the ticket and column of a move', async () => {
-		post.mockResolvedValue({ type: 'success', status: 200, data: {} });
+		post.mockResolvedValue({ type: 'success', status: 200, location: '/board', data: {} });
 		expect(await moveTo(7, 3)).toBeUndefined();
 		expect(post).toHaveBeenCalledWith('/board?/move', { ticketId: '7', columnId: '3' });
 	});
 
 	it('returns the ref of a created ticket and names the column only when given', async () => {
-		post.mockResolvedValue({ type: 'success', status: 200, data: { ref: 'STU-9' } });
+		post.mockResolvedValue({
+			type: 'success',
+			status: 200,
+			location: '/board',
+			data: { ref: 'STU-9' }
+		});
 		expect(await create(1, 'New', 4)).toEqual({ ref: 'STU-9' });
 		expect(post).toHaveBeenCalledWith('/board?/create', {
 			projectId: '1',
@@ -50,7 +56,12 @@ describe('board actions', () => {
 	});
 
 	it('hands back the result of an intent with its extra fields', async () => {
-		const result = { type: 'success', status: 200, data: { predecessors: [] } } as const;
+		const result = {
+			type: 'success',
+			status: 200,
+			location: '/board',
+			data: { predecessors: [] }
+		} as const;
 		post.mockResolvedValue(result);
 		expect(await intend(7, 'giveBack', { comment: 'why' })).toEqual({ result });
 		expect(post).toHaveBeenCalledWith('/board?/giveBack', { ticketId: '7', comment: 'why' });

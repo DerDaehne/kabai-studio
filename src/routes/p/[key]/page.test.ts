@@ -50,7 +50,7 @@ describe('the project page', () => {
 		expect(() => loaded('NOPE')).toThrow(
 			expect.objectContaining({
 				status: 404,
-				body: { message: 'Ein Projekt NOPE gibt es nicht.' }
+				body: { status: 404, message: 'Ein Projekt NOPE gibt es nicht.' }
 			})
 		);
 	});

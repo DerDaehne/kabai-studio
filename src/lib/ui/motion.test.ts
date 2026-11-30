@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { OnNavigate } from '@sveltejs/kit';
+import type { OnNavigate } from '$app/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	cubicBezier,
