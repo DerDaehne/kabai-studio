@@ -53,6 +53,8 @@ const proxiedTest = test.extend<{ streams: LiveStreamCounter }>({
 proxiedTest(
 	'ten full navigations leave exactly one live connection open, also after a page returns from the back/forward cache',
 	async ({ page, streams }) => {
+		// The page lives on the proxy's origin, so the suite-wide Origin of the real server would be a foreign one.
+		await page.context().setExtraHTTPHeaders({});
 		await page.addInitScript(() =>
 			addEventListener('pageshow', (event) => {
 				document.documentElement.dataset.restoredFromCache = String(event.persisted);

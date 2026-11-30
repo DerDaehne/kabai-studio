@@ -149,7 +149,7 @@ test('a live event on the open ticket does not abort a navigation away from its 
 	await navigateToTaktDuringLiveEvent(page, db, ticket.id);
 });
 
-test('a live event still reloads the ticket after its own form submit aborted a navigation in flight', async ({
+test('a keyboard navigation in flight still arrives after a form submit, and a live event reloads the page it lands on', async ({
 	page,
 	seedTicket,
 	db
@@ -186,20 +186,17 @@ test('a live event still reloads the ticket after its own form submit aborted a 
 	await page.keyboard.press('t');
 	await taktRequested;
 
-	// The form action's own invalidateAll() wins the token race and aborts the g-t navigation, same as on main.
-	const invalidatedAll = page.waitForResponse(
-		(response) => pathOf(response.url()) === `${ticket.path}/__data.json`
-	);
 	releaseAction();
-	await invalidatedAll;
 	releaseTakt();
-	await page.waitForTimeout(500);
-	await expect(page).toHaveURL(ticket.path);
+	await expect(page).toHaveURL('/takt', { timeout: 5000 });
+	const created = db
+		.prepare('SELECT COUNT(*) AS n FROM tasks WHERE ticket_id = ? AND title = ?')
+		.get(ticket.id, 'Elsewhere task');
+	expect(created).toEqual({ n: 1 });
 
-	const reloaded = page.waitForRequest(
-		(request) => pathOf(request.url()) === `${ticket.path}/__data.json`,
-		{ timeout: 5000 }
-	);
+	const reloaded = page.waitForRequest((request) => pathOf(request.url()) === '/takt/__data.json', {
+		timeout: 5000
+	});
 	await moveTicketLive(page, db, ticket.id, 'Präzisieren');
 	await reloaded;
 });

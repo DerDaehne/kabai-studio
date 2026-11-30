@@ -126,8 +126,9 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
 };
 
 /**
- * CSRF protection beyond SvelteKit's form check, which only covers form content types (e.g. not a bodyless
- * POST /logout): browsers send an Origin with every non-GET request. No Origin means no browser (CLI, agent).
+ * Second layer behind SvelteKit's own check, which rejects a write without or with a foreign Origin. A request
+ * that carries a body of its own content type (JSON from a CLI or an agent) reaches this hook without an Origin:
+ * no Origin means no browser, so only a foreign one is refused.
  */
 function isCrossOriginWrite(event: RequestEvent): boolean {
 	const origin = event.request.headers.get('origin');
