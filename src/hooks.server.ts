@@ -1,14 +1,7 @@
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { randomBytes } from 'node:crypto';
-import {
-	json,
-	redirect,
-	text,
-	type Handle,
-	type HandleServerError,
-	type RequestEvent,
-	type ServerInit
-} from '@sveltejs/kit';
+import { json, redirect, text, type RequestEvent } from '@sveltejs/kit';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { LOCALE_COOKIE, resolveLocale, setHtmlLang } from '#lib/i18n/index.ts';
 import {
 	SESSION_COOKIE,
@@ -120,13 +113,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 };
 
 /**
- * This hook sees every error, including SvelteKit's own (an unmatched route's 404, a wrong method's 405),
- * whose `message` is already user-facing and whose status it logs itself without a stack. Only a genuine
- * server error (status 500) gets a short ID, logged with its stack so the report in the log can be matched
- * to the one the error page shows.
+ * This hook sees every error, including SvelteKit's own (an unmatched route's 404, a wrong method's 405) and
+ * those thrown with `error()`, whose status and message are already user-facing: it returns nothing for them
+ * so SvelteKit keeps both. Only an unknown error gets a short ID, logged with its stack so the report in the
+ * log can be matched to the one the error page shows.
  */
-export const handleError: HandleServerError = ({ error, event, status, message }) => {
-	if (status < 500) return { message };
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	if (kind !== 'unknown') return;
 	const id = randomBytes(4).toString('hex');
 	console.error(`kabai studio: unerwarteter Fehler ${id} auf ${event.url.pathname}`, error);
 	return { message: 'Unerwarteter Fehler.', id };

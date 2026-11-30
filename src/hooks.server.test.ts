@@ -31,7 +31,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'studio-auth-'));
 process.env.STUDIO_DATA_DIR = tmp; // db() reads the directory on its first call
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-type CookieOptions = Parameters<Cookies['set']>[2];
+type CookieOptions = NonNullable<Parameters<Cookies['set']>[2]>;
 
 const PW = 'test-passwort-123';
 
@@ -88,7 +88,7 @@ async function run(fn: () => unknown) {
 }
 
 const guard = (path: string, cookies = jar(), init: Init = {}) =>
-	run(() => handle({ event: event(path, cookies, init), resolve: () => new Response('ok') }));
+	run(() => handle({ event: event(path, cookies, init), resolve: async () => new Response('ok') }));
 const setup = (form: Record<string, string>, ip = '10.0.0.1', cookies = jar()) =>
 	run(() => setupActions.default(event('/setup', cookies, { form, ip })));
 const login = (
@@ -236,7 +236,9 @@ describe('auth flow', () => {
 			maxAge: 30 * 86_400
 		});
 		const ev = event('/', cookies);
-		expect(await handle({ event: ev, resolve: () => new Response('ok') })).toBeInstanceOf(Response);
+		expect(await handle({ event: ev, resolve: async () => new Response('ok') })).toBeInstanceOf(
+			Response
+		);
 		expect(ev.locals.user).toEqual({ id: 1, name: 'owner' });
 	});
 
@@ -486,6 +488,7 @@ describe('handleError', () => {
 		try {
 			const cause = new Error('etwas Unerwartetes');
 			const result = handleError({
+				kind: 'unknown',
 				error: cause,
 				event: { url: new URL('http://localhost/board') }
 			} as never);
@@ -503,27 +506,42 @@ describe('handleError', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		try {
 			const event = { url: new URL('http://localhost/board') };
-			const first = handleError({ error: new Error('a'), event } as never) as { id: string };
-			const second = handleError({ error: new Error('b'), event } as never) as { id: string };
+			const first = handleError({ kind: 'unknown', error: new Error('a'), event } as never) as {
+				id: string;
+			};
+			const second = handleError({ kind: 'unknown', error: new Error('b'), event } as never) as {
+				id: string;
+			};
 			expect(first.id).not.toBe(second.id);
 		} finally {
 			error.mockRestore();
 		}
 	});
 
-	it('a 404 for an address no route matches is not an unexpected error: no error id, no stack in the log', () => {
+	it('a 404 for an address no route matches is not an unexpected error: nothing returned, no stack in the log', () => {
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 		try {
-			const notFound = Object.assign(new Error('Not found: /this-view-was-never-built'), {
-				status: 404
-			});
 			const result = handleError({
-				error: notFound,
-				event: { url: new URL('http://localhost/this-view-was-never-built') },
-				status: 404,
-				message: 'Not Found'
-			} as never) as App.Error;
-			expect(result).toEqual({ message: 'Not Found' });
+				kind: 'framework',
+				error: { status: 404, message: 'Not Found' },
+				event: { url: new URL('http://localhost/this-view-was-never-built') }
+			} as never);
+			expect(result).toBeUndefined();
+			expect(logged).not.toHaveBeenCalled();
+		} finally {
+			logged.mockRestore();
+		}
+	});
+
+	it('an error thrown with error() keeps its own status and message: nothing returned, nothing logged', () => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			const result = handleError({
+				kind: 'app',
+				error: { status: 403, message: 'Nicht erlaubt.' },
+				event: { url: new URL('http://localhost/board') }
+			} as never);
+			expect(result).toBeUndefined();
 			expect(logged).not.toHaveBeenCalled();
 		} finally {
 			logged.mockRestore();
@@ -535,6 +553,7 @@ describe('handleError', () => {
 		try {
 			const sqlError = new Error('SQLITE_CONSTRAINT: INSERT INTO secrets (name) VALUES (?)');
 			const result = handleError({
+				kind: 'unknown',
 				error: sqlError,
 				event: { url: new URL('http://localhost/board') }
 			} as never) as App.Error;
@@ -556,6 +575,7 @@ describe('handleError', () => {
 		maskConsole(console);
 		try {
 			const result = handleError({
+				kind: 'unknown',
 				error: new Error(`provider rejected key ${value}`),
 				event: { url: new URL('http://localhost/settings/profiles/1') }
 			} as never) as App.Error;
