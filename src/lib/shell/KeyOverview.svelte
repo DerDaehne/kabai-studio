@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import Kbd from '$lib/ui/Kbd.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
 	import { focusKeys } from './focus';
 	import KeyHints from './KeyHints.svelte';
 	import { anyLetter, contextLabels, keymap, validKeys, type KeyContext } from './keys';

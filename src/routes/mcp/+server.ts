@@ -1,5 +1,5 @@
-import { db } from '$lib/server/db';
-import { mcpEndpoint } from '$lib/server/mcp';
+import { db } from '#lib/server/db.ts';
+import { mcpEndpoint } from '#lib/server/mcp.ts';
 import type { RequestHandler } from './$types';
 
 let serve: ((request: Request) => Promise<Response>) | undefined;

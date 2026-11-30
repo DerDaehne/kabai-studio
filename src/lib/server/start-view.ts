@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { ProjectRef } from '$lib/live';
-import type { SeriesPoint } from '$lib/trace/step-series';
-import type { TraceEvent } from '$lib/trace/trace';
+import type { ProjectRef } from '#lib/live.ts';
+import type { SeriesPoint } from '#lib/trace/step-series.ts';
+import type { TraceEvent } from '#lib/trace/trace.ts';
 import { rank, waitReason } from './domain/runs';
 import { projectRef, recentFinishedRuns, type FinishedRun } from './live';
 import { limits } from './runner';

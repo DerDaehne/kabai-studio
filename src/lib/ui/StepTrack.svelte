@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/t';
-	import type { Progress } from '$lib/lage';
+	import { t } from '#lib/i18n/t.ts';
+	import type { Progress } from '#lib/lage.ts';
 
 	/** The dots of a ticket's way through its steps, announced as "step 2 of 4". */
 	let { progress }: { progress: Progress } = $props();

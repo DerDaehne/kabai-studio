@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Kbd from '$lib/ui/Kbd.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
 	import { focusKeys } from './focus';
 	import { anyLetter, type KeyHint } from './keys';
 	import { live } from './live.svelte';

@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { pauseRun, resumeRun } from '$lib/shell/halt';
-	import { bindKeys, readKey } from '$lib/shell/router.svelte';
-	import { bindCommands } from '$lib/shell/shell.svelte';
-	import { runStateOf } from '$lib/trace/RunTrace.svelte';
-	import Badge from '$lib/ui/Badge.svelte';
-	import Button from '$lib/ui/Button.svelte';
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import EmptyState from '$lib/ui/EmptyState.svelte';
-	import FormField from '$lib/ui/FormField.svelte';
-	import { toast } from '$lib/ui/toast.svelte';
+	import { pauseRun, resumeRun } from '#lib/shell/halt.ts';
+	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
+	import { bindCommands } from '#lib/shell/shell.svelte.ts';
+	import { runStateOf } from '#lib/trace/RunTrace.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import FormField from '#lib/ui/FormField.svelte';
+	import { toast } from '#lib/ui/toast.svelte.ts';
 	import {
 		durationText,
 		haltCommands,

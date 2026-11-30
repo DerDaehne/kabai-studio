@@ -1,6 +1,6 @@
-import { db } from '$lib/server/db';
-import { attempt } from '$lib/server/domain-failure';
-import { deleteProfile, getProfile, listProfiles } from '$lib/server/domain/runs';
+import { db } from '#lib/server/db.ts';
+import { attempt } from '#lib/server/domain-failure.ts';
+import { deleteProfile, getProfile, listProfiles } from '#lib/server/domain/runs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => ({

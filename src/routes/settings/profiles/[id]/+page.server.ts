@@ -1,20 +1,20 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { MODEL_ROLES } from '$lib/agents/model-catalog';
+import { MODEL_ROLES } from '#lib/agents/model-catalog.ts';
 import {
 	defaultPool,
 	NEW_PROFILE,
 	PROVIDERS,
 	type ProfileValues,
 	type ProviderId
-} from '$lib/agents/profile-defaults';
-import { db } from '$lib/server/db';
-import { domainFail } from '$lib/server/domain-failure';
-import { isDomainError } from '$lib/server/domain/error';
-import { createProfile, getProfile, updateProfile, type Profile } from '$lib/server/domain/runs';
-import { DEFAULT_MAX_STEPS } from '$lib/server/executors/builtin';
-import { listModels } from '$lib/server/model-list';
-import { limits } from '$lib/server/runner';
-import { listSecrets, setSecret } from '$lib/server/secrets';
+} from '#lib/agents/profile-defaults.ts';
+import { db } from '#lib/server/db.ts';
+import { domainFail } from '#lib/server/domain-failure.ts';
+import { isDomainError } from '#lib/server/domain/error.ts';
+import { createProfile, getProfile, updateProfile, type Profile } from '#lib/server/domain/runs.ts';
+import { DEFAULT_MAX_STEPS } from '#lib/server/executors/builtin.ts';
+import { listModels } from '#lib/server/model-list.ts';
+import { limits } from '#lib/server/runner.ts';
+import { listSecrets, setSecret } from '#lib/server/secrets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const USER = { kind: 'user' } as const;

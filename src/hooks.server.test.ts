@@ -15,12 +15,12 @@ import {
 	hasOwner,
 	hashPassword,
 	issueSetupToken
-} from '$lib/server/auth';
-import { db, migrate, openDb } from '$lib/server/db';
-import * as dbModule from '$lib/server/db';
-import { DomainError } from '$lib/server/domain/error';
-import { listenerCount, publish } from '$lib/server/events';
-import { maskConsole, setSecret } from '$lib/server/secrets';
+} from '#lib/server/auth.ts';
+import { db, migrate, openDb } from '#lib/server/db.ts';
+import * as dbModule from '#lib/server/db.ts';
+import { DomainError } from '#lib/server/domain/error.ts';
+import { listenerCount, publish } from '#lib/server/events.ts';
+import { maskConsole, setSecret } from '#lib/server/secrets.ts';
 import { handle, handleError, init } from './hooks.server';
 import { actions as loginActions } from './routes/login/+page.server';
 import { GET as events } from './routes/api/events/+server';

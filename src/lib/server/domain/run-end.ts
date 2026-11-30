@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { ticketHref } from '$lib/links';
+import { ticketHref } from '#lib/links.ts';
 import { interventionOf, RECOVERY, type Stall } from '../agents/loop-guard';
 import type { ExecutorFacts } from '../executors/contract';
 import { mask } from '../secrets';

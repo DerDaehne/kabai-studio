@@ -2,7 +2,7 @@
 // from this test (a known Vitest/Svelte-server-runtime gap) — those are covered by a headless-browser check instead.
 import { render } from 'svelte/server';
 import { expect, it, vi } from 'vitest';
-import type { TicketDetail } from '$lib/server/ticket-view';
+import type { TicketDetail } from '#lib/server/ticket-view.ts';
 import Page from './+page.svelte';
 
 vi.mock('$app/state', () => ({

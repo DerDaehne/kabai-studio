@@ -1,7 +1,7 @@
-import { t } from '$lib/i18n/t';
-import type { MessageKey } from '$lib/i18n';
-import type { Lage, LagePhase, LageReason } from '$lib/lage';
-import type { Tone } from '$lib/ui/rekta/tone';
+import { t } from '#lib/i18n/t.ts';
+import type { MessageKey } from '#lib/i18n/index.ts';
+import type { Lage, LagePhase, LageReason } from '#lib/lage.ts';
+import type { Tone } from '#lib/ui/rekta/tone.ts';
 
 export const LAGE_TONES: Record<Lage, Tone> = {
 	waiting: 'warning',

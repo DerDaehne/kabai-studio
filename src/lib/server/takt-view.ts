@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { QueuedQuestion } from '$lib/live';
+import type { QueuedQuestion } from '#lib/live.ts';
 import { openQuestions, recentFinishedRuns } from './live';
 import { runTracks, withWayOuts, type FinishedRunWithWayOut, type RunTrack } from './start-view';
 

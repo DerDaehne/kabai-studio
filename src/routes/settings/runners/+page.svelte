@@ -2,15 +2,15 @@
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { RUNNERS_DEPENDENCY } from '$lib/live';
-	import { t } from '$lib/i18n/t';
-	import { invalidateLive, onLiveEvent } from '$lib/shell/live.svelte';
-	import Button from '$lib/ui/Button.svelte';
-	import Crumb from '$lib/ui/Crumb.svelte';
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import EmptyState from '$lib/ui/EmptyState.svelte';
-	import FormField from '$lib/ui/FormField.svelte';
-	import { toast } from '$lib/ui/toast.svelte';
+	import { RUNNERS_DEPENDENCY } from '#lib/live.ts';
+	import { t } from '#lib/i18n/t.ts';
+	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Crumb from '#lib/ui/Crumb.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import FormField from '#lib/ui/FormField.svelte';
+	import { toast } from '#lib/ui/toast.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

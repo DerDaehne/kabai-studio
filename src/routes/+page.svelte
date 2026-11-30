@@ -5,18 +5,18 @@
 	import { onMount } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { SvelteSet } from 'svelte/reactivity';
-	import NoProject from '$lib/components/NoProject.svelte';
-	import { failureOf, postAction } from '$lib/form-action';
-	import type { MessageKey } from '$lib/i18n';
-	import { t } from '$lib/i18n/t';
-	import type { LiveEvent, ProjectRef, QueuedQuestion } from '$lib/live';
-	import { inFocus } from '$lib/shell/focus';
-	import { invalidateLive, onLiveEvent } from '$lib/shell/live.svelte';
-	import { plainText, splitLead } from '$lib/markdown';
-	import { bindKeys, readKey } from '$lib/shell/router.svelte';
-	import { shell } from '$lib/shell/shell.svelte';
-	import { undoStack, type Undoable } from '$lib/shell/undo.svelte';
-	import { foldLiveEvent, type SeriesPoint } from '$lib/trace/step-series';
+	import NoProject from '#lib/components/NoProject.svelte';
+	import { failureOf, postAction } from '#lib/form-action.ts';
+	import type { MessageKey } from '#lib/i18n/index.ts';
+	import { t } from '#lib/i18n/t.ts';
+	import type { LiveEvent, ProjectRef, QueuedQuestion } from '#lib/live.ts';
+	import { inFocus } from '#lib/shell/focus.ts';
+	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import { plainText, splitLead } from '#lib/markdown.ts';
+	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
+	import { shell } from '#lib/shell/shell.svelte.ts';
+	import { undoStack, type Undoable } from '#lib/shell/undo.svelte.ts';
+	import { foldLiveEvent, type SeriesPoint } from '#lib/trace/step-series.ts';
 	import {
 		buildTrace,
 		clock,
@@ -28,19 +28,19 @@
 		type LivePhase,
 		type TraceEvent,
 		type TraceStep
-	} from '$lib/trace/trace';
-	import Button from '$lib/ui/Button.svelte';
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import { glideScrollLeft, motionMode, tokenMs } from '$lib/ui/motion';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import Sparkline from '$lib/ui/rekta/Sparkline.svelte';
-	import StatPair from '$lib/ui/rekta/StatPair.svelte';
-	import Tag from '$lib/ui/rekta/Tag.svelte';
-	import Tile from '$lib/ui/rekta/Tile.svelte';
-	import { SIDEWAYS_MIN_WIDTH, sideways } from '$lib/ui/sideways';
-	import { dismiss, toast, toastMs } from '$lib/ui/toast.svelte';
+	} from '#lib/trace/trace.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import { glideScrollLeft, motionMode, tokenMs } from '#lib/ui/motion.ts';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import Sparkline from '#lib/ui/rekta/Sparkline.svelte';
+	import StatPair from '#lib/ui/rekta/StatPair.svelte';
+	import Tag from '#lib/ui/rekta/Tag.svelte';
+	import Tile from '#lib/ui/rekta/Tile.svelte';
+	import { SIDEWAYS_MIN_WIDTH, sideways } from '#lib/ui/sideways.ts';
+	import { dismiss, toast, toastMs } from '#lib/ui/toast.svelte.ts';
 	import type { PageProps } from './$types';
-	import { ticketHref } from '$lib/links';
+	import { ticketHref } from '#lib/links.ts';
 	import { nowTiles, type NowTile } from './start';
 
 	let { data }: PageProps = $props();

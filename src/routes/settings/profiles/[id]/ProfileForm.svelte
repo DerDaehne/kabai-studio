@@ -6,7 +6,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { MODEL_ROLES } from '$lib/agents/model-catalog';
+	import { MODEL_ROLES } from '#lib/agents/model-catalog.ts';
 	import {
 		BASE_URL_EXAMPLE,
 		catalogDefaults,
@@ -19,10 +19,10 @@
 		pricingNotice,
 		thinkingBudgetWarning,
 		withCatalogDefaults
-	} from '$lib/agents/profile-defaults';
-	import SecretField from '$lib/components/SecretField.svelte';
-	import Button from '$lib/ui/Button.svelte';
-	import FormField, { type FieldAttrs } from '$lib/ui/FormField.svelte';
+	} from '#lib/agents/profile-defaults.ts';
+	import SecretField from '#lib/components/SecretField.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import FormField, { type FieldAttrs } from '#lib/ui/FormField.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

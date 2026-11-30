@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { renderAgentText } from '$lib/markdown';
+	import { renderAgentText } from '#lib/markdown.ts';
 
 	let { text, breaks = true }: { text: string; breaks?: boolean } = $props();
 </script>

@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { db } from '$lib/server/db';
-import * as board from '$lib/server/domain/board';
-import type { Actor } from '$lib/server/domain/core';
-import { createProfile, createRun, finishRun } from '$lib/server/domain/runs';
-import { findTicketId, type TicketDetail } from '$lib/server/ticket-view';
-import { LIVE_DEPENDENCY } from '$lib/live';
-import type { RunTrace } from '$lib/trace/trace';
+import { db } from '#lib/server/db.ts';
+import * as board from '#lib/server/domain/board.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import { createProfile, createRun, finishRun } from '#lib/server/domain/runs.ts';
+import { findTicketId, type TicketDetail } from '#lib/server/ticket-view.ts';
+import { LIVE_DEPENDENCY } from '#lib/live.ts';
+import type { RunTrace } from '#lib/trace/trace.ts';
 import { actions, load } from './+page.server';
 
 // A real (file-backed) STUDIO_DATA_DIR, like the secrets route test: db() is a process-wide singleton.

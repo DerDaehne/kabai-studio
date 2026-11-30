@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { t } from '$lib/i18n/t';
-	import Button from '$lib/ui/Button.svelte';
-	import Crumb from '$lib/ui/Crumb.svelte';
-	import FormField from '$lib/ui/FormField.svelte';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import StepBar from '$lib/ui/StepBar.svelte';
+	import { t } from '#lib/i18n/t.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Crumb from '#lib/ui/Crumb.svelte';
+	import FormField from '#lib/ui/FormField.svelte';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import StepBar from '#lib/ui/StepBar.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

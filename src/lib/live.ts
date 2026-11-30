@@ -1,4 +1,4 @@
-import type { ProjectPalette } from '$lib/ui/ProjectTag.svelte';
+import type { ProjectPalette } from '#lib/ui/ProjectTag.svelte';
 
 /**
  * How often the event stream sends a heartbeat. The client takes a stream as lost when nothing, not even a

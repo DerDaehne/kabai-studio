@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { isTicketPath } from '$lib/links';
-	import { revealActiveTitle } from '$lib/ui/motion';
+	import { isTicketPath } from '#lib/links.ts';
+	import { revealActiveTitle } from '#lib/ui/motion.ts';
 	import { live, openQuestionsLabel } from './live.svelte';
 	import { shell } from './shell.svelte';
 

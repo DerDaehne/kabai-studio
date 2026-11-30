@@ -1,8 +1,8 @@
-import { db } from '$lib/server/db';
-import { attemptJson } from '$lib/server/domain-failure';
-import type { Actor } from '$lib/server/domain/core';
-import { haltKind, resumeAll } from '$lib/server/domain/halt';
-import { runner } from '$lib/server/runner';
+import { db } from '#lib/server/db.ts';
+import { attemptJson } from '#lib/server/domain-failure.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import { haltKind, resumeAll } from '#lib/server/domain/halt.ts';
+import { runner } from '#lib/server/runner.ts';
 import type { RequestHandler } from './$types';
 
 // The global guard in hooks.server.ts lets only the owner's session reach these, and refuses writes from other origins.

@@ -1,6 +1,6 @@
-import { db } from '$lib/server/db';
-import { domainFail } from '$lib/server/domain-failure';
-import { deleteSecret, listSecrets, setSecret } from '$lib/server/secrets';
+import { db } from '#lib/server/db.ts';
+import { domainFail } from '#lib/server/domain-failure.ts';
+import { deleteSecret, listSecrets, setSecret } from '#lib/server/secrets.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => ({ secrets: listSecrets(db()) });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import EmptyState from '$lib/ui/EmptyState.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 </script>
 
 <EmptyState title="Noch kein Projekt">

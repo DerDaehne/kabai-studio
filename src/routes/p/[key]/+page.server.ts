@@ -1,12 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
-import type { ProjectRef } from '$lib/live';
-import { ticketHref } from '$lib/links';
-import { db } from '$lib/server/db';
-import { domainFail } from '$lib/server/domain-failure';
-import { createTicket } from '$lib/server/domain/board';
-import type { Actor } from '$lib/server/domain/core';
-import { VARIANTS, type Step, type Variant } from '$lib/server/domain/variants';
-import { projectRef } from '$lib/server/live';
+import type { ProjectRef } from '#lib/live.ts';
+import { ticketHref } from '#lib/links.ts';
+import { db } from '#lib/server/db.ts';
+import { domainFail } from '#lib/server/domain-failure.ts';
+import { createTicket } from '#lib/server/domain/board.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import { VARIANTS, type Step, type Variant } from '#lib/server/domain/variants.ts';
+import { projectRef } from '#lib/server/live.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const HUMAN: Actor = { kind: 'user' };

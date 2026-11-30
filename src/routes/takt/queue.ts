@@ -1,4 +1,4 @@
-import type { QueuedQuestion } from '$lib/live';
+import type { QueuedQuestion } from '#lib/live.ts';
 
 export type { QueuedQuestion };
 

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import Icon from '$lib/ui/Icon.svelte';
-	import Kbd from '$lib/ui/Kbd.svelte';
-	import { appbar } from '$lib/rekta/rekta';
+	import Icon from '#lib/ui/Icon.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
+	import { appbar } from '#lib/rekta/rekta.js';
 	import { standingBanner } from './banner.svelte';
 	import { connection } from './connection.svelte';
 	import HaltControl from './HaltControl.svelte';

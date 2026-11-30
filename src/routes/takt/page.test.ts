@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db } from '$lib/server/db';
-import * as board from '$lib/server/domain/board';
-import type { Actor } from '$lib/server/domain/core';
-import { requestHuman, retractAnswer, type QuestionOption } from '$lib/server/domain/questions';
-import * as runs from '$lib/server/domain/runs';
-import { LIVE_DEPENDENCY } from '$lib/live';
-import { shell } from '$lib/shell/shell.svelte';
+import { db } from '#lib/server/db.ts';
+import * as board from '#lib/server/domain/board.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import { requestHuman, retractAnswer, type QuestionOption } from '#lib/server/domain/questions.ts';
+import * as runs from '#lib/server/domain/runs.ts';
+import { LIVE_DEPENDENCY } from '#lib/live.ts';
+import { shell } from '#lib/shell/shell.svelte.ts';
 import { actions, load } from './+page.server';
 import Page from './+page.svelte';
 import type { QueuedQuestion } from './queue';
@@ -17,7 +17,7 @@ import type { QueuedQuestion } from './queue';
 const pageData = vi.hoisted(() => ({ locale: 'de' }));
 vi.mock('$app/state', () => ({ page: { data: pageData } }));
 // the runner handle only adds the abort of an executor, which no run has here
-vi.mock('$lib/server/runner', () => ({
+vi.mock('#lib/server/runner.ts', () => ({
 	runner: () => ({
 		retractAnswer: (questionId: number, actor: Actor) => retractAnswer(db(), actor, questionId)
 	})

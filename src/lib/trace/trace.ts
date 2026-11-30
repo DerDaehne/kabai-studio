@@ -1,4 +1,4 @@
-import { leadText } from '$lib/markdown';
+import { leadText } from '#lib/markdown.ts';
 
 /** One stored or live run event, in seq order; the server has masked the payload already. */
 export type TraceEvent = {

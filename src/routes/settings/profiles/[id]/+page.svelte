@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Crumb from '$lib/ui/Crumb.svelte';
+	import Crumb from '#lib/ui/Crumb.svelte';
 	import ProfileForm from './ProfileForm.svelte';
 	import type { PageProps } from './$types';
 

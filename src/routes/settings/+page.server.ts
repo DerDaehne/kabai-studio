@@ -1,6 +1,6 @@
-import { backupStatus, RETENTION } from '$lib/server/backup';
-import { backupDir } from '$lib/server/db';
-import { isPrerelease } from '$lib/version';
+import { backupStatus, RETENTION } from '#lib/server/backup.ts';
+import { backupDir } from '#lib/server/db.ts';
+import { isPrerelease } from '#lib/version.ts';
 import type { PageServerLoad } from './$types';
 
 // ponytail: the backup status is read right here until a system check takes it over as one of its checks.

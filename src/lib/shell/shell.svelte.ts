@@ -1,4 +1,4 @@
-import type { ProjectRef } from '$lib/live';
+import type { ProjectRef } from '#lib/live.ts';
 import type { Suggestion } from './commands';
 
 export type { ProjectRef };

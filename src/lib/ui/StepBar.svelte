@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/t';
-	import type { Step } from '$lib/variant';
+	import { t } from '#lib/i18n/t.ts';
+	import type { Step } from '#lib/variant.ts';
 
 	let { steps, label }: { steps: readonly Step[]; label?: string } = $props();
 </script>

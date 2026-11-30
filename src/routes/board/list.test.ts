@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Lage } from '$lib/lage';
-import type { ProjectRef } from '$lib/shell/shell.svelte';
-import type { Variant } from '$lib/variant';
+import type { Lage } from '#lib/lage.ts';
+import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
+import type { Variant } from '#lib/variant.ts';
 import {
 	DONE_SHOWN,
 	edgeIndex,

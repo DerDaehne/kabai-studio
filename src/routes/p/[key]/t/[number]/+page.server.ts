@@ -1,12 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
-import { ticketHref } from '$lib/links';
-import { LIVE_DEPENDENCY, ticketDependency } from '$lib/live';
-import { domainFail } from '$lib/server/domain-failure';
-import * as board from '$lib/server/domain/board';
-import type { Actor } from '$lib/server/domain/core';
-import { db } from '$lib/server/db';
-import { startTicket } from '$lib/server/domain/intents';
-import { runner } from '$lib/server/runner';
+import { ticketHref } from '#lib/links.ts';
+import { LIVE_DEPENDENCY, ticketDependency } from '#lib/live.ts';
+import { domainFail } from '#lib/server/domain-failure.ts';
+import * as board from '#lib/server/domain/board.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import { db } from '#lib/server/db.ts';
+import { startTicket } from '#lib/server/domain/intents.ts';
+import { runner } from '#lib/server/runner.ts';
 import {
 	findTicketId,
 	isRunOf,
@@ -14,8 +14,8 @@ import {
 	runTabs,
 	runTrace,
 	ticketDetail
-} from '$lib/server/ticket-view';
-import { FLOW_COOKIE } from '$lib/board-view';
+} from '#lib/server/ticket-view.ts';
+import { FLOW_COOKIE } from '#lib/board-view.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Studio has one owner account; every action in the Run-Akte acts for the human (see CLAUDE.md "Architecture guardrails").

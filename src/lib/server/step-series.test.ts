@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { advanceSeries } from '$lib/trace/step-series';
-import { liveTraceEvent } from '$lib/trace/trace';
+import { advanceSeries } from '#lib/trace/step-series.ts';
+import { liveTraceEvent } from '#lib/trace/trace.ts';
 import * as board from './domain/board';
 import type { Actor } from './domain/core';
 import { appendEvent, createProfile, createRun, startRun } from './domain/runs';

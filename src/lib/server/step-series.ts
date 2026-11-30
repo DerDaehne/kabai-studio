@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { minuteKey, type RunSeries, type SeriesPoint } from '$lib/trace/step-series';
+import { minuteKey, type RunSeries, type SeriesPoint } from '#lib/trace/step-series.ts';
 
 export const DEFAULT_WINDOW_MINUTES = 30;
 

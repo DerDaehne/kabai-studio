@@ -1,6 +1,6 @@
 <script lang="ts">
-	import SecretField from '$lib/components/SecretField.svelte';
-	import Crumb from '$lib/ui/Crumb.svelte';
+	import SecretField from '#lib/components/SecretField.svelte';
+	import Crumb from '#lib/ui/Crumb.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

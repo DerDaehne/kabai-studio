@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { t } from '$lib/i18n/t';
-	import { openQuestionsLabel } from '$lib/shell/live.svelte';
-	import Badge from '$lib/ui/Badge.svelte';
-	import Button from '$lib/ui/Button.svelte';
-	import FormField from '$lib/ui/FormField.svelte';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import StepBar from '$lib/ui/StepBar.svelte';
-	import { DEFAULT_VARIANT } from '$lib/variant';
+	import { t } from '#lib/i18n/t.ts';
+	import { openQuestionsLabel } from '#lib/shell/live.svelte.ts';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import FormField from '#lib/ui/FormField.svelte';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import StepBar from '#lib/ui/StepBar.svelte';
+	import { DEFAULT_VARIANT } from '#lib/variant.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

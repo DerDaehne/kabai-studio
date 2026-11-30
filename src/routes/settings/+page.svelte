@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/t';
-	import Attribution from '$lib/shell/Attribution.svelte';
-	import Badge from '$lib/ui/Badge.svelte';
+	import { t } from '#lib/i18n/t.ts';
+	import Attribution from '#lib/shell/Attribution.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

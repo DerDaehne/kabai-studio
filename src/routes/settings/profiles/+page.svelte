@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { POOL_LABELS, PROVIDERS } from '$lib/agents/profile-defaults';
-	import Button from '$lib/ui/Button.svelte';
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import Crumb from '$lib/ui/Crumb.svelte';
-	import EmptyState from '$lib/ui/EmptyState.svelte';
+	import { POOL_LABELS, PROVIDERS } from '#lib/agents/profile-defaults.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import Crumb from '#lib/ui/Crumb.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

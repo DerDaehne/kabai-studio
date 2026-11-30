@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { t } from '$lib/i18n/t';
-	import type { MessageKey } from '$lib/i18n';
-	import { LAGE_TONES, lageText, reasonText, stepText } from '$lib/lage-text';
-	import { ticketHref } from '$lib/links';
-	import Button from '$lib/ui/Button.svelte';
-	import Kbd from '$lib/ui/Kbd.svelte';
-	import StepTrack from '$lib/ui/StepTrack.svelte';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import Tag from '$lib/ui/rekta/Tag.svelte';
+	import { t } from '#lib/i18n/t.ts';
+	import type { MessageKey } from '#lib/i18n/index.ts';
+	import { LAGE_TONES, lageText, reasonText, stepText } from '#lib/lage-text.ts';
+	import { ticketHref } from '#lib/links.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
+	import StepTrack from '#lib/ui/StepTrack.svelte';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import Tag from '#lib/ui/rekta/Tag.svelte';
 	import { escapeTo, focusField } from './field';
 	import type { RowEditor } from './row-flows.svelte';
 	import { canAccept, canGiveBack, canStart, type BoardTicket } from './list';

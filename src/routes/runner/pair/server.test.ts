@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import type { Locale } from '$lib/i18n';
-import { db } from '$lib/server/db';
-import { issuePairingCode, PAIRING_CODE_TTL_MS } from '$lib/server/domain/runners';
+import type { Locale } from '#lib/i18n/index.ts';
+import { db } from '#lib/server/db.ts';
+import { issuePairingCode, PAIRING_CODE_TTL_MS } from '#lib/server/domain/runners.ts';
 import { POST } from './+server';
 
 // A DB of its own in a temp directory; db() reads the directory only on its first call.

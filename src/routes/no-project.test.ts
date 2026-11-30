@@ -1,7 +1,7 @@
 // Renders the views a fresh instance opens on: no tickets yet, the rest comes from the root layout's live state.
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { LiveState } from '$lib/live';
+import type { LiveState } from '#lib/live.ts';
 
 vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 const { default: Board } = await import('./board/+page.svelte');

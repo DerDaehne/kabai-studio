@@ -1,4 +1,4 @@
-import type { WaitCause } from '$lib/lage';
+import type { WaitCause } from '#lib/lage.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { StudioEvent } from '../events';

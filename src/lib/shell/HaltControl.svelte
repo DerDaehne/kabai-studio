@@ -5,10 +5,10 @@
 	import { live } from './live.svelte';
 	import { readKey } from './router.svelte';
 	import { bindCommands } from './shell.svelte';
-	import Button from '$lib/ui/Button.svelte';
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import Icon from '$lib/ui/Icon.svelte';
-	import { toast } from '$lib/ui/toast.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { toast } from '#lib/ui/toast.svelte.ts';
 
 	/** Focuses the command line on `:fortsetzen `, so it offers the halted runs to pick from; owned by the layout. */
 	let { openResumePrompt }: { openResumePrompt: () => void } = $props();

@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
-import { translate, type Locale, type MessageKey } from '$lib/i18n';
-import { isLoopbackHost, rateLimiter } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { isDomainError } from '$lib/server/domain/error';
-import { RUNNER_NAME_MAX, pairRunner } from '$lib/server/domain/runners';
+import { translate, type Locale, type MessageKey } from '#lib/i18n/index.ts';
+import { isLoopbackHost, rateLimiter } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
+import { isDomainError } from '#lib/server/domain/error.ts';
+import { RUNNER_NAME_MAX, pairRunner } from '#lib/server/domain/runners.ts';
 import type { RequestHandler } from './$types';
 
 /** Pairing attempts per minute and client address; a success does not count. */

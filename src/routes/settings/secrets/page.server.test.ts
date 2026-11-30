@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
-import { db } from '$lib/server/db';
-import { resolveRef } from '$lib/server/secrets';
+import { db } from '#lib/server/db.ts';
+import { resolveRef } from '#lib/server/secrets.ts';
 import { actions, load } from './+page.server';
 
 // A DB and key of its own in a temp directory; db() and secretKey() read them only on the first call.

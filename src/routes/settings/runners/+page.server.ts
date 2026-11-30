@@ -1,8 +1,8 @@
-import { RUNNERS_DEPENDENCY } from '$lib/live';
-import { db } from '$lib/server/db';
-import { attempt } from '$lib/server/domain-failure';
-import { disconnectRunner, issuePairingCode, listRunners } from '$lib/server/domain/runners';
-import { runnerChannel } from '$lib/server/runner-channel';
+import { RUNNERS_DEPENDENCY } from '#lib/live.ts';
+import { db } from '#lib/server/db.ts';
+import { attempt } from '#lib/server/domain-failure.ts';
+import { disconnectRunner, issuePairingCode, listRunners } from '#lib/server/domain/runners.ts';
+import { runnerChannel } from '#lib/server/runner-channel.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ depends }) => {

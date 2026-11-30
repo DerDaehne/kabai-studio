@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { SESSION_COOKIE, validateSession } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import type { StudioEvent } from '$lib/server/events';
-import { eventStream, SSE_HEADERS } from '$lib/server/sse';
+import { SESSION_COOKIE, validateSession } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
+import type { StudioEvent } from '#lib/server/events.ts';
+import { eventStream, SSE_HEADERS } from '#lib/server/sse.ts';
 import type { RequestHandler } from './$types';
 
 // The global guard in hooks.server.ts requires a session to open the stream (401 JSON for /api/* without one).

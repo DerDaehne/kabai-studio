@@ -5,7 +5,7 @@
 
 <script lang="ts">
 	import { page } from '$app/state';
-	import { t } from '$lib/i18n/t';
+	import { t } from '#lib/i18n/t.ts';
 
 	/**
 	 * The sentence on top of a form that was sent with errors, with a link to each field. It takes focus whenever

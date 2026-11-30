@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import EmptyState from '$lib/ui/EmptyState.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 
 	const missing = $derived(page.status === 404);
 	// A matched route that failed (e.g. an unknown ticket id) has its own message; only a truly unmatched

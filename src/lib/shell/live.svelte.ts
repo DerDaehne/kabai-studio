@@ -6,10 +6,10 @@ import {
 	type LiveEvent,
 	type LiveRun,
 	type LiveState
-} from '$lib/live';
-import { connectLiveUpdates, type LiveUpdatesHandle } from '$lib/live-updates';
-import type { Tone } from '$lib/ui/Badge.svelte';
-import type { Tone as RektaTone } from '$lib/ui/rekta/tone';
+} from '#lib/live.ts';
+import { connectLiveUpdates, type LiveUpdatesHandle } from '#lib/live-updates.ts';
+import type { Tone } from '#lib/ui/Badge.svelte';
+import type { Tone as RektaTone } from '#lib/ui/rekta/tone.ts';
 import { onMount } from 'svelte';
 import { on } from 'svelte/events';
 import { announceSignal, shell, type AgentChip } from './shell.svelte';

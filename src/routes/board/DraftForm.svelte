@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/t';
-	import Button from '$lib/ui/Button.svelte';
-	import Kbd from '$lib/ui/Kbd.svelte';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import type { ProjectRef } from '$lib/shell/shell.svelte';
+	import { t } from '#lib/i18n/t.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
 	import { escapeTo, focusField } from './field';
 
 	let {

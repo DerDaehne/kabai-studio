@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
-import { db } from '$lib/server/db';
-import { pairRunner, runnerByCredential } from '$lib/server/domain/runners';
+import { db } from '#lib/server/db.ts';
+import { pairRunner, runnerByCredential } from '#lib/server/domain/runners.ts';
 import { actions, load } from './+page.server';
 
 // A DB of its own in a temp directory; db() reads the directory only on its first call.

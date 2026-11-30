@@ -7,7 +7,7 @@ import {
 	type LageReason,
 	type LageRun,
 	type Progress
-} from '$lib/lage';
+} from '#lib/lage.ts';
 import { PREDECESSOR_OPEN } from './domain/board';
 import { OPEN_QUESTION } from './domain/core';
 import { waitReasons } from './domain/runs';

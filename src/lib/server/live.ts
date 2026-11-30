@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { LiveRun, LiveState, ProjectRef, QueuedQuestion } from '$lib/live';
-import type { ProjectPalette } from '$lib/ui/ProjectTag.svelte';
+import type { LiveRun, LiveState, ProjectRef, QueuedQuestion } from '#lib/live.ts';
+import type { ProjectPalette } from '#lib/ui/ProjectTag.svelte';
 import { OPEN_QUESTION } from './domain/core';
 import { haltKind } from './domain/halt';
 import { awaitsResume, type RunState } from './domain/runs';

@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { db, latestMigration } from '$lib/server/db';
+import { db, latestMigration } from '#lib/server/db.ts';
 import type { RequestHandler } from './$types';
 
 // Public (see hooks.server.ts): lets external monitoring and the container HEALTHCHECK probe liveness without a

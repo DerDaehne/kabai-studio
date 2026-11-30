@@ -1,9 +1,9 @@
-import { LIVE_DEPENDENCY } from '$lib/live';
-import { db } from '$lib/server/db';
-import { attempt } from '$lib/server/domain-failure';
-import { openQuestions } from '$lib/server/live';
-import { runner } from '$lib/server/runner';
-import { startView } from '$lib/server/start-view';
+import { LIVE_DEPENDENCY } from '#lib/live.ts';
+import { db } from '#lib/server/db.ts';
+import { attempt } from '#lib/server/domain-failure.ts';
+import { openQuestions } from '#lib/server/live.ts';
+import { runner } from '#lib/server/runner.ts';
+import { startView } from '#lib/server/start-view.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Questions, queue and finished runs change on the same events as the root layout's data.live, so they ride the

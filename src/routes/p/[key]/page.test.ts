@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { db } from '$lib/server/db';
-import * as board from '$lib/server/domain/board';
-import { ROLES, VARIANTS } from '$lib/server/domain/variants';
+import { db } from '#lib/server/db.ts';
+import * as board from '#lib/server/domain/board.ts';
+import { ROLES, VARIANTS } from '#lib/server/domain/variants.ts';
 import { actions, load, type ProjectPage } from './+page.server';
 import Page from './+page.svelte';
 

@@ -1,10 +1,10 @@
-import { LIVE_DEPENDENCY } from '$lib/live';
-import { db } from '$lib/server/db';
-import type { Actor } from '$lib/server/domain/core';
-import { attempt } from '$lib/server/domain-failure';
-import { answerQuestion, type Answer } from '$lib/server/domain/questions';
-import { runner } from '$lib/server/runner';
-import { taktView } from '$lib/server/takt-view';
+import { LIVE_DEPENDENCY } from '#lib/live.ts';
+import { db } from '#lib/server/db.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import { attempt } from '#lib/server/domain-failure.ts';
+import { answerQuestion, type Answer } from '#lib/server/domain/questions.ts';
+import { runner } from '#lib/server/runner.ts';
+import { taktView } from '#lib/server/takt-view.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const HUMAN: Actor = { kind: 'user' };

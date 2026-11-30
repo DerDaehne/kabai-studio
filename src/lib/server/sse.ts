@@ -1,4 +1,4 @@
-import { HEARTBEAT_MS } from '$lib/live';
+import { HEARTBEAT_MS } from '#lib/live.ts';
 import { subscribe, type StudioEvent } from './events';
 import { mask } from './secrets';
 

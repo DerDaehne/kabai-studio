@@ -2,24 +2,24 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { RunStart, RunTab } from '$lib/runs/run-control';
-import { db } from '$lib/server/db';
-import * as board from '$lib/server/domain/board';
-import type { Actor } from '$lib/server/domain/core';
-import type { Step } from '$lib/server/domain/variants';
+import type { RunStart, RunTab } from '#lib/runs/run-control.ts';
+import { db } from '#lib/server/db.ts';
+import * as board from '#lib/server/domain/board.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import type { Step } from '#lib/server/domain/variants.ts';
 import {
 	createProfile,
 	createRun,
 	finishRun,
 	startRun,
 	type Profile
-} from '$lib/server/domain/runs';
-import { subscribe } from '$lib/server/events';
-import { builtinExecutor } from '$lib/server/executors/builtin';
-import type { Executor } from '$lib/server/executors/contract';
-import { startRunner } from '$lib/server/runner';
-import { reloadsTicket } from '$lib/ticket-live';
-import type { RunTrace } from '$lib/trace/trace';
+} from '#lib/server/domain/runs.ts';
+import { subscribe } from '#lib/server/events.ts';
+import { builtinExecutor } from '#lib/server/executors/builtin.ts';
+import type { Executor } from '#lib/server/executors/contract.ts';
+import { startRunner } from '#lib/server/runner.ts';
+import { reloadsTicket } from '#lib/ticket-live.ts';
+import type { RunTrace } from '#lib/trace/trace.ts';
 import { actions, load } from './+page.server';
 
 // A real (file-backed) STUDIO_DATA_DIR of its own: db() is a process-wide singleton and the runner claims every queued run.

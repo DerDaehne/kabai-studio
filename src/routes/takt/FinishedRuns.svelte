@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/t';
-	import type { MessageKey } from '$lib/i18n';
-	import type { FinishedRunWithWayOut } from '$lib/server/start-view';
-	import { clock, firstLine } from '$lib/trace/trace';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import Tag from '$lib/ui/rekta/Tag.svelte';
-	import { ticketHref } from '$lib/links';
+	import { t } from '#lib/i18n/t.ts';
+	import type { MessageKey } from '#lib/i18n/index.ts';
+	import type { FinishedRunWithWayOut } from '#lib/server/start-view.ts';
+	import { clock, firstLine } from '#lib/trace/trace.ts';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import Tag from '#lib/ui/rekta/Tag.svelte';
+	import { ticketHref } from '#lib/links.ts';
 
 	let { runs }: { runs: FinishedRunWithWayOut[] } = $props();
 

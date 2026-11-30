@@ -1,11 +1,11 @@
 <script lang="ts">
-	import HairlineList from '$lib/ui/rekta/HairlineList.svelte';
-	import Progress from '$lib/ui/rekta/Progress.svelte';
-	import Sparkline from '$lib/ui/rekta/Sparkline.svelte';
-	import StatPair from '$lib/ui/rekta/StatPair.svelte';
-	import Tag from '$lib/ui/rekta/Tag.svelte';
-	import Tile from '$lib/ui/rekta/Tile.svelte';
-	import { tones, type Tone } from '$lib/ui/rekta/tone';
+	import HairlineList from '#lib/ui/rekta/HairlineList.svelte';
+	import Progress from '#lib/ui/rekta/Progress.svelte';
+	import Sparkline from '#lib/ui/rekta/Sparkline.svelte';
+	import StatPair from '#lib/ui/rekta/StatPair.svelte';
+	import Tag from '#lib/ui/rekta/Tag.svelte';
+	import Tile from '#lib/ui/rekta/Tile.svelte';
+	import { tones, type Tone } from '#lib/ui/rekta/tone.ts';
 
 	// The tile language of Rekta Design in every tone; the views take it over one by one.
 	const words: Record<Tone, string> = {

@@ -1,7 +1,7 @@
-import { refNumber, ticketHref } from '$lib/links';
-import type { LiveRun, ProjectRef, QueuedQuestion } from '$lib/live';
-import type { FinishedRunWithWayOut } from '$lib/server/start-view';
-import type { Tone } from '$lib/ui/rekta/tone';
+import { refNumber, ticketHref } from '#lib/links.ts';
+import type { LiveRun, ProjectRef, QueuedQuestion } from '#lib/live.ts';
+import type { FinishedRunWithWayOut } from '#lib/server/start-view.ts';
+import type { Tone } from '#lib/ui/rekta/tone.ts';
 
 export type TileState = LiveRun['state'] | 'question' | 'failed';
 

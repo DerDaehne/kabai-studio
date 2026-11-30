@@ -2,7 +2,7 @@
 // instead of only as a 404 in the browser.
 import { render } from 'svelte/server';
 import { expect, it, vi } from 'vitest';
-import type { BackupStatus } from '$lib/server/backup';
+import type { BackupStatus } from '#lib/server/backup.ts';
 
 vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 const { default: Page } = await import('./+page.svelte');

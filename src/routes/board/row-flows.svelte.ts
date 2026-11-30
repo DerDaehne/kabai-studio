@@ -1,7 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
-import { t } from '$lib/i18n/t';
-import { undoStack, type Undoable } from '$lib/shell/undo.svelte';
-import { dismiss, isHeld, toast, toastMs } from '$lib/ui/toast.svelte';
+import { t } from '#lib/i18n/t.ts';
+import { undoStack, type Undoable } from '#lib/shell/undo.svelte.ts';
+import { dismiss, isHeld, toast, toastMs } from '#lib/ui/toast.svelte.ts';
 import * as actions from './board-actions';
 import type { BoardTicket } from './list';
 

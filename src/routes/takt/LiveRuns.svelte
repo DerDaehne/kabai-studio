@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { t } from '$lib/i18n/t';
-	import type { MessageKey } from '$lib/i18n';
-	import type { LiveEvent, LiveRun } from '$lib/live';
-	import type { RunTrack } from '$lib/server/start-view';
-	import { invalidateLive, onLiveEvent } from '$lib/shell/live.svelte';
-	import { advanceSeries, type SeriesPoint } from '$lib/trace/step-series';
+	import { t } from '#lib/i18n/t.ts';
+	import type { MessageKey } from '#lib/i18n/index.ts';
+	import type { LiveEvent, LiveRun } from '#lib/live.ts';
+	import type { RunTrack } from '#lib/server/start-view.ts';
+	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import { advanceSeries, type SeriesPoint } from '#lib/trace/step-series.ts';
 	import {
 		buildTrace,
 		firstLine,
@@ -13,11 +13,11 @@
 		withLiveEvent,
 		type Phase,
 		type TraceStep
-	} from '$lib/trace/trace';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import Sparkline from '$lib/ui/rekta/Sparkline.svelte';
-	import Tag from '$lib/ui/rekta/Tag.svelte';
-	import { refNumber, ticketHref } from '$lib/links';
+	} from '#lib/trace/trace.ts';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import Sparkline from '#lib/ui/rekta/Sparkline.svelte';
+	import Tag from '#lib/ui/rekta/Tag.svelte';
+	import { refNumber, ticketHref } from '#lib/links.ts';
 
 	let { runs, tracks }: { runs: LiveRun[]; tracks: RunTrack[] } = $props();
 

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { Tone } from '$lib/ui/Badge.svelte';
+	import type { Tone } from '#lib/ui/Badge.svelte';
 	import type { RunTraceState } from './trace';
 
 	/** How a run state reads wherever a run is shown: the badge tone (its symbol) and the text. */
@@ -21,10 +21,10 @@
 </script>
 
 <script lang="ts">
-	import { onLiveEvent } from '$lib/shell/live.svelte';
-	import AgentText from '$lib/ui/AgentText.svelte';
-	import Badge from '$lib/ui/Badge.svelte';
-	import { travel } from '$lib/ui/motion';
+	import { onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import AgentText from '#lib/ui/AgentText.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import { travel } from '#lib/ui/motion.ts';
 	import TraceStep from './TraceStep.svelte';
 	import {
 		buildTrace,

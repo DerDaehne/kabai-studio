@@ -1,4 +1,4 @@
-import { isTicketPath } from '$lib/links';
+import { isTicketPath } from '#lib/links.ts';
 
 /**
  * Alternative key sequences sharing one meaning (`j`/`k`, `gs`), each in `KeyboardEvent.key` names plus `Ctrl+…` for

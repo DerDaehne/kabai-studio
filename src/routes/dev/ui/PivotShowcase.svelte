@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Pivot, { type Facet } from '$lib/ui/Pivot.svelte';
-	import HairlineList from '$lib/ui/rekta/HairlineList.svelte';
-	import Tag from '$lib/ui/rekta/Tag.svelte';
-	import type { Tone } from '$lib/ui/rekta/tone';
+	import Pivot, { type Facet } from '#lib/ui/Pivot.svelte';
+	import HairlineList from '#lib/ui/rekta/HairlineList.svelte';
+	import Tag from '#lib/ui/rekta/Tag.svelte';
+	import type { Tone } from '#lib/ui/rekta/tone.ts';
 
 	// Takt's facets with made-up runs; "fertig" is long enough to scroll inside itself in the panorama.
 	type Run = { key: string; title: string };

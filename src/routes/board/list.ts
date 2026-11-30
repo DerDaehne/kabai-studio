@@ -1,9 +1,9 @@
-import type { Lage, LageReason, Progress } from '$lib/lage';
-import type { Variant } from '$lib/variant';
-import type { ProjectRef } from '$lib/shell/shell.svelte';
-import type { RunTraceState } from '$lib/trace/trace';
+import type { Lage, LageReason, Progress } from '#lib/lage.ts';
+import type { Variant } from '#lib/variant.ts';
+import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
+import type { RunTraceState } from '#lib/trace/trace.ts';
 
-export { BOARD_DEPENDENCY } from '$lib/live';
+export { BOARD_DEPENDENCY } from '#lib/live.ts';
 
 export type ColumnPhase = 'open' | 'work' | 'acceptance' | 'done';
 

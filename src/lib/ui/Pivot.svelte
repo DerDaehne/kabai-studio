@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { bindKeys } from '$lib/shell/router.svelte';
+	import { bindKeys } from '#lib/shell/router.svelte.ts';
 	import { glidePivot, revealActiveTitle } from './motion';
 	import { sideways } from './sideways';
 

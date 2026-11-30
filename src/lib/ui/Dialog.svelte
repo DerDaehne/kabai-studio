@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
-	import { t } from '$lib/i18n/t';
+	import { t } from '#lib/i18n/t.ts';
 	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';
 

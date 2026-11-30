@@ -1,5 +1,5 @@
-import type { Suggestion } from '$lib/shell/commands';
-import { clock, formatCount, type RunTraceState } from '$lib/trace/trace';
+import type { Suggestion } from '#lib/shell/commands.ts';
+import { clock, formatCount, type RunTraceState } from '#lib/trace/trace.ts';
 
 /** One run of a ticket as its tab in the Run-Akte shows it; times are ISO in UTC. */
 export type RunTab = {

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { ProjectRef } from '$lib/live';
-import type { RunStart, RunTab, StartProfile } from '$lib/runs/run-control';
-import type { RunTrace, TraceEvent } from '$lib/trace/trace';
+import type { ProjectRef } from '#lib/live.ts';
+import type { RunStart, RunTab, StartProfile } from '#lib/runs/run-control.ts';
+import type { RunTrace, TraceEvent } from '#lib/trace/trace.ts';
 import * as board from './domain/board';
 import { defaultProfileId } from './domain/intents';
 import type { Actor } from './domain/core';

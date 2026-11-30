@@ -3,12 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
-import { db } from '$lib/server/db';
-import * as board from '$lib/server/domain/board';
-import type { Actor } from '$lib/server/domain/core';
-import * as runs from '$lib/server/domain/runs';
-import type { Executor } from '$lib/server/executors/contract';
-import { startRunner } from '$lib/server/runner';
+import { db } from '#lib/server/db.ts';
+import * as board from '#lib/server/domain/board.ts';
+import type { Actor } from '#lib/server/domain/core.ts';
+import * as runs from '#lib/server/domain/runs.ts';
+import type { Executor } from '#lib/server/executors/contract.ts';
+import { startRunner } from '#lib/server/runner.ts';
 import { POST } from './+server';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studio-run-action-'));

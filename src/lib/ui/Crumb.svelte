@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { placeBelow } from '$lib/shell/trail';
+	import { placeBelow } from '#lib/shell/trail.ts';
 	import Icon from './Icon.svelte';
 
 	/** The way up to the parent place: back when the parent is the place below in history, else forward to it. */

@@ -12,11 +12,11 @@ declare global {
 			id?: string;
 		}
 		interface Locals {
-			user?: import('$lib/server/auth').User;
-			locale: import('$lib/i18n').Locale;
+			user?: import('#lib/server/auth.ts').User;
+			locale: import('#lib/i18n/index.ts').Locale;
 		}
 		interface PageData {
-			locale: import('$lib/i18n').Locale;
+			locale: import('#lib/i18n/index.ts').Locale;
 		}
 		// interface PageState {}
 		// interface Platform {}

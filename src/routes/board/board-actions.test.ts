@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { postAction } from '$lib/form-action';
+import { postAction } from '#lib/form-action.ts';
 import { create, deleteForGood, intend, moveTo, retitle } from './board-actions';
 
-vi.mock('$lib/form-action', async (original) => ({
-	...(await original<typeof import('$lib/form-action')>()),
+vi.mock('#lib/form-action.ts', async (original) => ({
+	...(await original<typeof import('#lib/form-action.ts')>()),
 	postAction: vi.fn()
 }));
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AgentText from '$lib/ui/AgentText.svelte';
+	import AgentText from '#lib/ui/AgentText.svelte';
 	import {
 		formatCount,
 		gist,

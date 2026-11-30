@@ -9,7 +9,7 @@ import {
 	type RequestEvent,
 	type ServerInit
 } from '@sveltejs/kit';
-import { LOCALE_COOKIE, resolveLocale, setHtmlLang } from '$lib/i18n';
+import { LOCALE_COOKIE, resolveLocale, setHtmlLang } from '#lib/i18n/index.ts';
 import {
 	SESSION_COOKIE,
 	clearSessionCookie,
@@ -18,14 +18,14 @@ import {
 	issueSetupToken,
 	setSessionCookie,
 	validateSession
-} from '$lib/server/auth';
-import { startBackups } from '$lib/server/backup';
-import { backupDir, db } from '$lib/server/db';
-import { DomainError, formatError } from '$lib/server/domain/error';
-import { builtinExecutor } from '$lib/server/executors/builtin';
-import { startRunner } from '$lib/server/runner';
-import { installRunnerChannel } from '$lib/server/runner-channel';
-import { initSecrets, maskConsole } from '$lib/server/secrets';
+} from '#lib/server/auth.ts';
+import { startBackups } from '#lib/server/backup.ts';
+import { backupDir, db } from '#lib/server/db.ts';
+import { DomainError, formatError } from '#lib/server/domain/error.ts';
+import { builtinExecutor } from '#lib/server/executors/builtin.ts';
+import { startRunner } from '#lib/server/runner.ts';
+import { installRunnerChannel } from '#lib/server/runner-channel.ts';
+import { initSecrets, maskConsole } from '#lib/server/secrets.ts';
 
 // Safe default: without HOST, adapter-node binds to 0.0.0.0, with an empty HOST even to all interfaces (IPv4+IPv6),
 // which would open /setup to the LAN. `||=` so that an empty HOST= gets the default too.

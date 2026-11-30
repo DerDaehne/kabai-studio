@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { translate, type MessageKey } from '$lib/i18n';
+import { translate, type MessageKey } from '#lib/i18n/index.ts';
 import {
 	authLimiter,
 	checkSetupToken,
@@ -10,8 +10,8 @@ import {
 	hashPassword,
 	passwordProblem,
 	setSessionCookie
-} from '$lib/server/auth';
-import { db } from '$lib/server/db';
+} from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ url }) => {

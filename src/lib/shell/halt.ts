@@ -1,5 +1,5 @@
-import type { HaltKind, LiveRun } from '$lib/live';
-import { toast } from '$lib/ui/toast.svelte';
+import type { HaltKind, LiveRun } from '#lib/live.ts';
+import { toast } from '#lib/ui/toast.svelte.ts';
 import { invalidateLive } from './live.svelte';
 
 /** How the server refuses a run it cannot pause or resume. */

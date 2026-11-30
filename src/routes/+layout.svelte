@@ -1,45 +1,50 @@
 <script lang="ts">
-	import Attribution from '$lib/shell/Attribution.svelte';
-	import '$lib/styles/tokens.css';
-	import '$lib/styles/base.css';
+	import Attribution from '#lib/shell/Attribution.svelte';
+	import '#lib/styles/tokens.css';
+	import '#lib/styles/base.css';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import favicon from '$lib/assets/favicon.svg';
-	import { t } from '$lib/i18n/t';
-	import AppBar from '$lib/shell/AppBar.svelte';
-	import CommandLine from '$lib/shell/CommandLine.svelte';
+	import favicon from '#lib/assets/favicon.svg';
+	import { t } from '#lib/i18n/t.ts';
+	import AppBar from '#lib/shell/AppBar.svelte';
+	import CommandLine from '#lib/shell/CommandLine.svelte';
 	import {
 		focusCommands,
 		globalCommands,
 		resumeCommands,
 		type Suggestion
-	} from '$lib/shell/commands';
-	import { projectForLetter } from '$lib/shell/focus';
-	import Banner from '$lib/shell/Banner.svelte';
-	import { standingBanner } from '$lib/shell/banner.svelte';
-	import { resumeRun } from '$lib/shell/halt';
-	import HeadPivot from '$lib/shell/HeadPivot.svelte';
-	import KeyHints from '$lib/shell/KeyHints.svelte';
-	import { keyContextOf, validKeys } from '$lib/shell/keys';
-	import KeyOverview from '$lib/shell/KeyOverview.svelte';
+	} from '#lib/shell/commands.ts';
+	import { projectForLetter } from '#lib/shell/focus.ts';
+	import Banner from '#lib/shell/Banner.svelte';
+	import { standingBanner } from '#lib/shell/banner.svelte.ts';
+	import { resumeRun } from '#lib/shell/halt.ts';
+	import HeadPivot from '#lib/shell/HeadPivot.svelte';
+	import KeyHints from '#lib/shell/KeyHints.svelte';
+	import { keyContextOf, validKeys } from '#lib/shell/keys.ts';
+	import KeyOverview from '#lib/shell/KeyOverview.svelte';
 	import {
 		connectLive,
 		gateLiveInvalidation,
 		invalidateLive,
 		live,
 		showLive
-	} from '$lib/shell/live.svelte';
-	import { bindKeys, handleKey, restoreSingleKeys, setSingleKeys } from '$lib/shell/router.svelte';
-	import { recordNavigation } from '$lib/shell/trail';
-	import { bindCommands, boundCommands, shell } from '$lib/shell/shell.svelte';
-	import { undoStack, type Undoable } from '$lib/shell/undo.svelte';
-	import Dialog from '$lib/ui/Dialog.svelte';
-	import Icon from '$lib/ui/Icon.svelte';
-	import { transitionPage } from '$lib/ui/motion';
-	import ProjectTag from '$lib/ui/ProjectTag.svelte';
-	import Toaster from '$lib/ui/Toaster.svelte';
-	import { toast } from '$lib/ui/toast.svelte';
+	} from '#lib/shell/live.svelte.ts';
+	import {
+		bindKeys,
+		handleKey,
+		restoreSingleKeys,
+		setSingleKeys
+	} from '#lib/shell/router.svelte.ts';
+	import { recordNavigation } from '#lib/shell/trail.ts';
+	import { bindCommands, boundCommands, shell } from '#lib/shell/shell.svelte.ts';
+	import { undoStack, type Undoable } from '#lib/shell/undo.svelte.ts';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { transitionPage } from '#lib/ui/motion.ts';
+	import ProjectTag from '#lib/ui/ProjectTag.svelte';
+	import Toaster from '#lib/ui/Toaster.svelte';
+	import { toast } from '#lib/ui/toast.svelte.ts';
 
 	let { data, children } = $props();
 

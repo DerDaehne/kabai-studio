@@ -1,5 +1,5 @@
 import type { ActionResult } from '@sveltejs/kit';
-import { failureOf, postAction } from '$lib/form-action';
+import { failureOf, postAction } from '#lib/form-action.ts';
 
 export type Intent = 'start' | 'accept' | 'giveBack';
 
