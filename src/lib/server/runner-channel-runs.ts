@@ -100,6 +100,6 @@ export class ConnectionRuns {
 	}
 
 	private sendTo(id: number, frame: ServerFrame) {
-		if (!this.isLost && this.openRuns.has(id)) this.transmit(frame);
+		if (this.openRuns.has(id)) this.transmit(frame);
 	}
 }

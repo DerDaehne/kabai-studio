@@ -388,13 +388,13 @@ describe('a run whose connection is lost', () => {
 	it('takes no frame from the replaced connection', async () => {
 		const runner = pair();
 		const first = await rawMachine(runner.credential);
-		const run = channel.openRun('workstation', order());
-		const messages: unknown[] = [];
-		run.onMessage((message) => messages.push(message));
 		first.socket.pause(); // the old end does not see the 4403 yet and keeps talking
 		await rawMachine(runner.credential);
+		const run = channel.openRun('workstation', order(8));
+		const messages: unknown[] = [];
+		run.onMessage((message) => messages.push(message));
 
-		first.send({ type: 'acp', run: 7, message: { n: 1 } });
+		first.send({ type: 'acp', run: 8, message: { n: 1 } });
 		await new Promise((resolve) => setTimeout(resolve, 200));
 
 		expect(messages).toEqual([]);

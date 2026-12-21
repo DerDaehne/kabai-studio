@@ -3,7 +3,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { DatabaseSync } from 'node:sqlite';
-import { WebSocket, WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 import { isLoopbackHost } from './auth';
 import { runnerByCredential } from './domain/runners';
 import { publish } from './events';
@@ -121,8 +121,7 @@ class Channel implements RunnerChannel {
 
 	openRun = (machine: string, spawn: SpawnOrder): MachineRun => {
 		const runs = this.runs.get(machine);
-		if (!runs || this.sockets.get(machine)?.readyState !== WebSocket.OPEN)
-			throw disconnected(machine);
+		if (!runs) throw disconnected(machine);
 		return runs.open(spawn);
 	};
 
