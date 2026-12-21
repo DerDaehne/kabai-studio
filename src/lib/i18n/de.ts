@@ -101,6 +101,8 @@ export const de: Catalogue = {
 		'[dead_man] Seit {seconds} s keine Verbindung zu Studio: {count} Agent(s) hier beendet; Studio lässt ihre Runs scheitern.',
 	'cli.runner.start.treeKillDegraded':
 		'[tree_kill_degraded] ps fehlt oder scheiterte: nur Agent {pid} selbst bekam SIGKILL, von ihm gestartete Prozesse laufen womöglich weiter.',
+	'cli.runner.start.endRunsFailed':
+		'[end_runs_failed] Die Agents dieses Rechners konnten nicht beendet werden. Den Runner neu starten.',
 	'cli.runner.start.stopped': 'Runner beendet.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio hat einen Frame gesendet, den diese Version nicht annimmt; die Verbindung wird geschlossen.',

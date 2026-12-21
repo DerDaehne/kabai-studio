@@ -1,6 +1,8 @@
 // What the runner channel's two ends agree on. Dependency-free: both server.ts (runner side) and the bundle load it.
 export const RUNNER_PATH = '/runner';
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
+/** The largest frame either end accepts; a longer one closes the connection with 1009. */
+export const MAX_FRAME_BYTES = 4 * 1024 * 1024;
 /** Silence this long ends a connection, on either side. */
 export const DEAD_AFTER_MS = 30_000;
 /**
@@ -48,3 +50,69 @@ export type EndedFrame = {
 	stderrTail: string;
 };
 export type RunnerFrame = SpawnedFrame | RefusedFrame | RunnerAcpFrame | EndedFrame;
+
+const MAX_NAME_LENGTH = 256;
+const MAX_STDERR_TAIL = 4096;
+const REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;
+
+type Fields = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Fields =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+const isName = (value: unknown): value is string =>
+	typeof value === 'string' && value.length > 0 && value.length <= MAX_NAME_LENGTH;
+const isRunId = (value: unknown): value is number =>
+	Number.isSafeInteger(value) && (value as number) > 0;
+
+function fields(text: string): Fields | null {
+	try {
+		const frame: unknown = JSON.parse(text);
+		return isObject(frame) && isRunId(frame.run) ? frame : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Null unless the text is a well-formed frame for the runner; unknown fields are dropped. */
+export function parseServerFrame(text: string): ServerFrame | null {
+	const frame = fields(text);
+	if (!frame) return null;
+	const { type, message, workspace, ticket, agent, token } = frame;
+	const run = frame.run as number;
+	if (type === 'end') return { type, run };
+	if (type === 'acp') return isObject(message) ? { type, run, message } : null;
+	if (type !== 'spawn') return null;
+	if (!isName(workspace) || !isName(ticket) || !isName(agent) || !isName(token)) return null;
+	return { type, run, workspace, ticket, agent, token };
+}
+
+/** Null unless the text is a well-formed frame from a machine, which is untrusted input. */
+export function parseRunnerFrame(text: string): RunnerFrame | null {
+	const frame = fields(text);
+	if (!frame) return null;
+	const run = frame.run as number;
+	if (frame.type === 'spawned') return parseSpawned(run, frame);
+	if (frame.type === 'ended') return parseEnded(run, frame);
+	if (frame.type === 'refused') return parseRefused(run, frame);
+	return frame.type === 'acp' ? parseRunnerAcp(run, frame) : null;
+}
+
+const parseSpawned = (run: number, { branch, base }: Fields): SpawnedFrame | null =>
+	isName(branch) && isName(base) ? { type: 'spawned', run, branch, base } : null;
+
+const parseRefused = (run: number, { code }: Fields): RefusedFrame | null =>
+	typeof code === 'string' && REFUSAL_CODE.test(code) ? { type: 'refused', run, code } : null;
+
+function parseRunnerAcp(run: number, { message, inWorktree }: Fields): RunnerAcpFrame | null {
+	if (!isObject(message)) return null;
+	if (inWorktree === undefined) return { type: 'acp', run, message };
+	return typeof inWorktree === 'boolean' ? { type: 'acp', run, message, inWorktree } : null;
+}
+
+function parseEnded(run: number, { reason, exitCode, stderrTail }: Fields): EndedFrame | null {
+	if (reason !== 'exited' && reason !== 'killed') return null;
+	if (exitCode !== null && !Number.isInteger(exitCode)) return null;
+	if (typeof stderrTail !== 'string') return null;
+	const tail = stderrTail.slice(-MAX_STDERR_TAIL);
+	return { type: 'ended', run, reason, exitCode: exitCode as number | null, stderrTail: tail };
+}

@@ -99,6 +99,8 @@ export const en = {
 		'[dead_man] No connection to studio for {seconds} s: ended {count} agent(s) here; studio fails their runs.',
 	'cli.runner.start.treeKillDegraded':
 		'[tree_kill_degraded] ps is missing or failed: only agent {pid} itself got SIGKILL, processes it started may still run.',
+	'cli.runner.start.endRunsFailed':
+		'[end_runs_failed] The agents of this machine could not be ended. Restart the runner.',
 	'cli.runner.start.stopped': 'Runner stopped.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio sent a frame this version does not accept; the connection is closed.',

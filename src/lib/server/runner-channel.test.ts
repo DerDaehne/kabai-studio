@@ -13,7 +13,7 @@ import {
 	PING_INTERVAL_MS,
 	type RunnerChannel
 } from './runner-channel';
-import { CLOSE, DEAD_AFTER_MS } from './runner-protocol';
+import { CLOSE, DEAD_AFTER_MS, MAX_FRAME_BYTES, PROTOCOL_VERSION } from './runner-protocol';
 
 let db: ReturnType<typeof openDb>;
 let server: Server;
@@ -53,7 +53,7 @@ const pair = (name = 'workstation') => {
 
 const HELLO = {
 	type: 'hello',
-	protocol: 1,
+	protocol: PROTOCOL_VERSION,
 	version: '1.2.3',
 	slots: 2,
 	workspaces: ['site'],
@@ -199,7 +199,7 @@ describe('hello and welcome', () => {
 		expect((await end).code).toBe(CLOSE.badFrame);
 	});
 
-	it('closes the connection on any frame after hello', async () => {
+	it('closes the connection on a second hello', async () => {
 		const { socket } = await join();
 		const end = closed(socket);
 		socket.send(JSON.stringify(HELLO));
@@ -210,7 +210,7 @@ describe('hello and welcome', () => {
 	it('closes a different protocol version with its own code', async () => {
 		const result = await attempt({ headers: bearer(pair().credential) });
 		const end = closed(result.socket);
-		result.socket.send(JSON.stringify({ ...HELLO, protocol: 2 }));
+		result.socket.send(JSON.stringify({ ...HELLO, protocol: 1 }));
 		expect((await end).code).toBe(CLOSE.badProtocol);
 		expect(channel.connected().size).toBe(0);
 	});
@@ -397,10 +397,10 @@ describe('hostile requests', () => {
 		raw.destroy();
 	});
 
-	it('closes a frame above 64 KiB with 1009', async () => {
+	it('closes a frame above 4 MiB with 1009', async () => {
 		const { socket } = await join();
 		const end = closed(socket);
-		socket.send('x'.repeat(64 * 1024 + 1));
+		socket.send('x'.repeat(MAX_FRAME_BYTES + 1));
 		expect((await end).code).toBe(1009);
 	});
 

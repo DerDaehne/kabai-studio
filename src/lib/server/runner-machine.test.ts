@@ -17,7 +17,7 @@ import type { Executor, ExecutorFacts, RunContext } from './executors/contract';
 import { limits, startRunner, type ApprovalPolicy } from './runner';
 import { installRunnerChannel, type RunnerChannel } from './runner-channel';
 import { publish, subscribe } from './events';
-import { DEAD_MAN_GRACE_MS, DEAD_MAN_MS } from './runner-protocol';
+import { CLOSE, DEAD_MAN_GRACE_MS, DEAD_MAN_MS, PROTOCOL_VERSION } from './runner-protocol';
 
 const user: Actor = { kind: 'user' };
 const system: Actor = { kind: 'system' };
@@ -115,7 +115,7 @@ async function connect(credential: string, slots = 2) {
 	socket.send(
 		JSON.stringify({
 			type: 'hello',
-			protocol: 1,
+			protocol: PROTOCOL_VERSION,
 			version: '1.0.0',
 			slots,
 			workspaces: [],
@@ -307,7 +307,23 @@ describe('the server dead-man for a lost machine', () => {
 		const { credential } = pair();
 		const fake = hangingExecutor();
 		const approve: ApprovalPolicy = () => new Promise(() => {}); // the approval never comes
-		start(fake.executor, approve);
+		const statesAtStart = new Map<number, unknown[]>();
+		const tokensAtStart = new Map<number, boolean[]>();
+		const watched: Executor = {
+			execute: (run, io) => {
+				const earlier = fake.calls.filter((call) => call.run.profile.pool !== 'cloud').slice(0, 2);
+				statesAtStart.set(
+					run.id,
+					earlier.map((call) => s.state(call.run.id))
+				);
+				tokensAtStart.set(
+					run.id,
+					earlier.map((call) => runs.runForToken(db, call.run.token) !== undefined)
+				);
+				return fake.executor.execute(run, io);
+			}
+		};
+		start(watched, approve);
 		const [running, waiting, queued] = [
 			s.queue(s.machinePool),
 			s.queue(s.machinePool),
@@ -323,7 +339,10 @@ describe('the server dead-man for a lost machine', () => {
 			'queued',
 			'running'
 		]);
-		return { s, fake, credential, socket, running, waiting, queued, cloud };
+		return {
+			...{ s, fake, credential, socket, running, waiting, queued, cloud },
+			...{ statesAtStart, tokensAtStart }
+		};
 	}
 
 	it('fails the active runs of the pool 40 s after the loss with runner_disconnected and a way out, revoking their tokens before the executor sees the signal', async () => {
@@ -389,32 +408,59 @@ describe('the server dead-man for a lost machine', () => {
 		expect(fake.call(otherRun).io.signal.aborted).toBe(false);
 	});
 
-	it('keeps the runs when a second disconnect arrives before the machine is back', async () => {
+	it('does not lengthen the deadline when a second disconnect arrives', async () => {
 		const m = await busyMachine();
 		await lose(m.socket);
 		vi.advanceTimersByTime(5000);
 		publish({ type: 'machine.disconnected', actor: system, name: MACHINE });
-		await connect(m.credential, 2);
-		vi.advanceTimersByTime(10 * DEADLINE_MS);
+		vi.advanceTimersByTime(DEADLINE_MS - 5000);
 		await flush();
-		expect([m.running, m.waiting].map(m.s.state)).toEqual(['running', 'waiting_approval']);
+		expect([m.running, m.waiting].map(m.s.state)).toEqual(['failed', 'failed']);
 	});
 
-	it('lets the runs go on when the machine is back after 39 s', async () => {
+	const INTERRUPTED = `[runner_disconnected] Die Verbindung zu Rechner „${MACHINE}“ war unterbrochen; seine Agents werden dort beendet.`;
+
+	/** Both runs have ended for the interruption before the queued run of the same pool starts on the new connection. */
+	async function expectEndedBeforeTheNextRun(m: Awaited<ReturnType<typeof busyMachine>>) {
+		await vi.waitFor(() => expect(m.s.state(m.queued)).toBe('running'));
+		for (const run of [m.running, m.waiting]) {
+			expect(m.s.state(run)).toBe('failed');
+			expect(m.s.error(run)).toBe(INTERRUPTED);
+			const call = m.fake.call(run);
+			expect(call.io.signal.aborted).toBe(true);
+			expect(call.abortedWithToken).toBe(false);
+			expect(m.statesAtStart.get(m.queued)).toEqual(['failed', 'failed']);
+			expect(m.tokensAtStart.get(m.queued)).toEqual([false, false]);
+		}
+		const comment = db.prepare('SELECT body FROM comments WHERE run_id = ?').get(m.running)!
+			.body as string;
+		expect(comment).toMatch(/\nAusweg: Den Run neu starten\.$/);
+		expect(m.s.state(m.cloud)).toBe('running');
+	}
+
+	it('fails the active runs when the machine is back after 3 s, before the claim starts a new run on it', async () => {
 		const m = await busyMachine();
 		await lose(m.socket);
+		vi.advanceTimersByTime(3000);
+		await flush();
+		expect([m.running, m.waiting].map(m.s.state)).toEqual(['running', 'waiting_approval']);
 
-		vi.advanceTimersByTime(DEADLINE_MS - 1000);
 		await connect(m.credential, 2);
+
+		await expectEndedBeforeTheNextRun(m);
 		vi.advanceTimersByTime(10 * DEADLINE_MS);
 		await flush();
+		expect(m.s.state(m.queued)).toBe('running');
+	});
 
-		expect([m.running, m.waiting, m.queued].map(m.s.state)).toEqual([
-			'running',
-			'waiting_approval',
-			'queued'
-		]);
-		expect(m.fake.call(m.running).io.signal.aborted).toBe(false);
+	it('fails the active runs of a replaced connection the same way', async () => {
+		const m = await busyMachine();
+		const replaced = new Promise((resolve) => m.socket.once('close', resolve));
+
+		await connect(m.credential, 2);
+
+		expect(await replaced).toBe(CLOSE.replaced);
+		await expectEndedBeforeTheNextRun(m);
 	});
 
 	it('starts the deadline afresh when the machine is lost again after a reconnect', async () => {
@@ -422,14 +468,15 @@ describe('the server dead-man for a lost machine', () => {
 		await lose(m.socket);
 		vi.advanceTimersByTime(DEADLINE_MS / 2);
 		const again = await connect(m.credential, 2);
+		await vi.waitFor(() => expect(m.s.state(m.queued)).toBe('running'));
 		vi.advanceTimersByTime(1000);
 		await lose(again);
 		vi.advanceTimersByTime(DEADLINE_MS - 1);
 		await flush();
-		expect(m.s.state(m.running)).toBe('running');
+		expect(m.s.state(m.queued)).toBe('running');
 		vi.advanceTimersByTime(1);
 		await flush();
-		expect(m.s.state(m.running)).toBe('failed');
+		expect(m.s.state(m.queued)).toBe('failed');
 	});
 
 	it('leaves an answer that a run lost before its first sign of life never showed to the next run', async () => {
@@ -467,6 +514,52 @@ describe('the server dead-man for a lost machine', () => {
 			profile: runs.getProfile(db, s.cloud)
 		}).user;
 		expect(prompt).toContain('Answer: 2. Only id and title');
+	});
+});
+
+describe('a run that talks to its machine', () => {
+	it('takes no frame from another machine, neither in the executor nor in run_events', async () => {
+		const s = setup();
+		const mine = pair();
+		const other = pair('other');
+		const received: unknown[] = [];
+		const executor: Executor = {
+			execute: async (run, io) => {
+				const order = { run: run.id, workspace: 'site', ticket: 'STU-1', agent: 'claude' };
+				const machine = channel.openRun(MACHINE, { ...order, token: run.token });
+				machine.onMessage((message) => {
+					received.push(message);
+					io.emit({ type: 'message', payload: { text: String(message.text) } });
+				});
+				await machine.ended;
+				return { ending: 'end_turn' };
+			}
+		};
+		start(executor);
+		const socket = await connect(mine.credential);
+		const stranger = await connect(other.credential);
+		const run = s.queue(s.machinePool);
+		await vi.waitFor(() => expect(s.state(run)).toBe('running'));
+		const messages = () =>
+			db
+				.prepare("SELECT payload FROM run_events WHERE run_id = ? AND type = 'message'")
+				.all(run)
+				.map((event) => String(event.payload));
+		const say = (from: WebSocket, text: string) =>
+			from.send(JSON.stringify({ type: 'acp', run, message: { text } }));
+
+		say(stranger, 'forged');
+		stranger.send(
+			JSON.stringify({ type: 'ended', run, reason: 'exited', exitCode: 0, stderrTail: '' })
+		);
+		stranger.ping();
+		await new Promise((resolve) => stranger.once('pong', resolve));
+		say(socket, 'genuine');
+
+		await vi.waitFor(() => expect(messages()).toHaveLength(1));
+		expect(received).toEqual([{ text: 'genuine' }]);
+		expect(messages()[0]).toContain('genuine');
+		expect(s.state(run)).toBe('running');
 	});
 });
 

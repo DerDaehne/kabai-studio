@@ -19,12 +19,21 @@ import { disconnectRunner, issuePairingCode, pairRunner } from './domain/runners
 import { subscribe } from './events';
 import { createRunnerChannel, type RunnerChannel } from './runner-channel';
 import { CREDENTIAL_FILE, FLOOR_FILE } from './runner-pair';
-import { CLOSE, DEAD_AFTER_MS, DEAD_MAN_GRACE_MS, DEAD_MAN_MS } from './runner-protocol';
+import {
+	CLOSE,
+	DEAD_AFTER_MS,
+	DEAD_MAN_GRACE_MS,
+	DEAD_MAN_MS,
+	MAX_FRAME_BYTES,
+	PROTOCOL_VERSION,
+	type RunnerFrame
+} from './runner-protocol';
 import {
 	MAX_BACKOFF_MS,
 	MIN_BACKOFF_MS,
 	checkPairing,
 	runnerStartCommand,
+	type AgentRuns,
 	type StartContext
 } from './runner-start';
 
@@ -183,7 +192,7 @@ describe('hello', () => {
 
 		expect(JSON.parse(sockets.sent[0])).toEqual({
 			type: 'hello',
-			protocol: 1,
+			protocol: PROTOCOL_VERSION,
 			version: '9.9.9',
 			slots: 3,
 			workspaces: ['site'],
@@ -345,14 +354,14 @@ describe('a refusal whose body stalls', () => {
 });
 
 describe('hostile servers', () => {
-	it('closes a frame above 64 KiB', async () => {
+	it('closes a frame above 4 MiB', async () => {
 		const server = createServer();
 		const wss = new WebSocketServer({ noServer: true });
 		const closes: number[] = [];
 		server.on('upgrade', (request, socket, head) =>
 			wss.handleUpgrade(request, socket, head, (ws) => {
 				ws.on('close', (code) => closes.push(code));
-				ws.on('message', () => ws.send('x'.repeat(64 * 1024 + 1)));
+				ws.on('message', () => ws.send('x'.repeat(MAX_FRAME_BYTES + 1)));
 			})
 		);
 		const port = await listen(server);
@@ -402,7 +411,7 @@ describe('hostile servers', () => {
 });
 
 describe('frames from the server', () => {
-	it('accepts welcome only: any other frame is logged as frame_not_supported and closes the connection', async () => {
+	it('logs a frame it does not know as frame_not_supported and closes the connection', async () => {
 		const server = createServer();
 		const wss = new WebSocketServer({ noServer: true });
 		const closes: number[] = [];
@@ -493,6 +502,7 @@ describe('reconnect', () => {
 class FakeSocket extends EventEmitter {
 	sent: string[] = [];
 	terminated = false;
+	readyState: number = WebSocket.OPEN;
 	send = (data: string) => void this.sent.push(data);
 	close = (code?: number) => this.emit('close', code ?? 1005, Buffer.alloc(0));
 	terminate = () => {
@@ -619,13 +629,14 @@ describe('the agents of this machine', () => {
 		beforeEach(async () => {
 			writeConfig('http://127.0.0.1:3000');
 			tree = await startAgentTree();
-			agents = new Set([tree.agent]);
+			agents = new Set();
 			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 			network = fakeNetwork();
 			running = runnerStartCommand(ctx({ createSocket: network.createSocket, agents }));
 			const socket = network.sockets[0];
 			socket.emit('open');
 			socket.emit('message', welcome);
+			agents.add(tree.agent);
 			socket.emit('close', 1006, Buffer.alloc(0));
 		});
 
@@ -653,16 +664,20 @@ describe('the agents of this machine', () => {
 			await vi.waitFor(() => expect(agents.size).toBe(0)); // the kill settles a moment after the processes go
 		});
 
-		it('keeps the agent trees when a welcome comes after 29 s', async () => {
-			vi.advanceTimersByTime(29_000);
+		it('sends the next hello only when every agent tree is gone, however soon it reconnects', async () => {
+			vi.advanceTimersByTime(1_000);
 			const again = network.sockets.at(-1)!;
-			again.emit('open');
-			again.emit('message', welcome);
-			vi.advanceTimersByTime(DEAD_MAN_MS);
-			await realPause(500);
+			let aliveAtHello: Promise<number[]> | undefined;
+			again.send = () => void (aliveAtHello = aliveOf(tree));
 
-			expect(await aliveOf(tree)).toHaveLength(4);
-			expect(deadManLines()).toEqual([]);
+			again.emit('open');
+
+			expect(aliveAtHello).toBeUndefined();
+			await vi.waitFor(() => expect(aliveAtHello).toBeDefined(), {
+				timeout: 10_000,
+				interval: 100
+			});
+			expect(await aliveAtHello).toEqual([]);
 		});
 	});
 
@@ -675,8 +690,10 @@ describe('the agents of this machine', () => {
 		const runner = pair();
 		writeConfig(origin, runner.credential);
 		const tree = await startAgentTree();
-		const running = runnerStartCommand(ctx({ agents: new Set([tree.agent]) }));
+		const agents = new Set<number>();
+		const running = runnerStartCommand(ctx({ agents }));
 		await vi.waitFor(() => expect(channel.connected().size).toBe(1));
+		agents.add(tree.agent);
 
 		if (situation.includes('stopped')) stop.abort();
 		else if (situation.includes('4401')) {
@@ -695,6 +712,160 @@ describe('the agents of this machine', () => {
 
 		expect(await aliveOf(tree)).toEqual([]);
 		expect(result.exitCode).toBe(exitCode);
+	});
+});
+
+describe('the runs seam', () => {
+	const welcome = Buffer.from(JSON.stringify({ type: 'welcome', name: 'workstation' }));
+	const spawn = {
+		type: 'spawn',
+		run: 1,
+		workspace: 'site',
+		ticket: 'KS-12',
+		agent: 'claude',
+		token: 't'
+	};
+	const frame = (body: object) => Buffer.from(JSON.stringify(body));
+	const refused: RunnerFrame = { type: 'refused', run: 1, code: 'no_free_slot' };
+
+	function recordingRuns(endAll: () => Promise<void> = async () => {}) {
+		const calls: unknown[] = [];
+		const replies: ((reply: RunnerFrame) => void)[] = [];
+		const runs: AgentRuns = {
+			spawn: (order, reply) => (calls.push(order), replies.push(reply)),
+			acp: (message) => calls.push(message),
+			end: (order) => calls.push(order),
+			endAll
+		};
+		return { runs, calls, replies };
+	}
+
+	async function connectedRunner(endAll?: () => Promise<void>) {
+		writeConfig('http://127.0.0.1:3000');
+		const network = fakeNetwork();
+		const seam = recordingRuns(endAll);
+		const running = runnerStartCommand(
+			ctx({ createSocket: network.createSocket, runs: seam.runs })
+		);
+		const socket = network.sockets[0];
+		socket.emit('open');
+		await vi.waitFor(() => expect(socket.sent).toHaveLength(1));
+		socket.emit('message', welcome);
+		return { ...seam, network, socket, running };
+	}
+
+	it('hands spawn, acp and end to the runs and sends their replies back', async () => {
+		const { calls, replies, socket, running } = await connectedRunner();
+		const acp = { type: 'acp', run: 1, message: { id: 1 } };
+
+		for (const body of [spawn, acp, { type: 'end', run: 1 }]) socket.emit('message', frame(body));
+		replies[0](refused);
+
+		expect(calls).toEqual([spawn, acp, { type: 'end', run: 1 }]);
+		expect(JSON.parse(socket.sent[1])).toEqual(refused);
+		stop.abort();
+		await running;
+	});
+
+	it.each([
+		['a spawn without a token', { ...spawn, token: undefined }],
+		['a spawn with an empty workspace', { ...spawn, workspace: '' }],
+		['an ACP message that is no object', { type: 'acp', run: 1, message: [] }],
+		['an end without a run', { type: 'end' }]
+	])('rejects %s and takes nothing more from that connection', async (_label, body) => {
+		const { calls, socket, running } = await connectedRunner();
+		socket.close = () => ((socket.readyState = WebSocket.CLOSING), true);
+
+		socket.emit('message', frame(body));
+		socket.emit('message', frame(spawn));
+
+		expect(calls).toEqual([]);
+		expect(lines.filter((line) => line.includes('[frame_not_supported]'))).toHaveLength(1);
+		stop.abort();
+		await running;
+	});
+
+	it('starts nothing for a spawn that comes before the welcome', async () => {
+		writeConfig('http://127.0.0.1:3000');
+		const network = fakeNetwork();
+		const seam = recordingRuns();
+		const running = runnerStartCommand(
+			ctx({ createSocket: network.createSocket, runs: seam.runs })
+		);
+		network.sockets[0].emit('message', frame(spawn));
+		expect(seam.calls).toEqual([]);
+		stop.abort();
+		await running;
+	});
+
+	it('drops a reply to a run of an earlier connection', async () => {
+		const { replies, socket, network, running } = await connectedRunner();
+		socket.emit('message', frame(spawn));
+		socket.emit('close', 1006, Buffer.alloc(0));
+		await vi.waitFor(() => expect(network.sockets).toHaveLength(2), { timeout: 3_000 });
+
+		replies[0](refused);
+
+		expect(socket.sent).toHaveLength(1);
+		expect(network.sockets[1].sent).toEqual([]);
+		stop.abort();
+		await running;
+	});
+
+	it('sends the hello only once endAll has resolved', async () => {
+		writeConfig('http://127.0.0.1:3000');
+		const network = fakeNetwork();
+		const ending = Promise.withResolvers<void>();
+		const seam = recordingRuns(() => ending.promise);
+		const running = runnerStartCommand(
+			ctx({ createSocket: network.createSocket, runs: seam.runs })
+		);
+		const socket = network.sockets[0];
+		socket.emit('open');
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(socket.sent).toEqual([]);
+
+		ending.resolve();
+
+		await vi.waitFor(() => expect(socket.sent).toHaveLength(1));
+		stop.abort();
+		await running;
+	});
+
+	it('drops the connection without a hello when the runs cannot be ended, logging no detail', async () => {
+		writeConfig('http://127.0.0.1:3000');
+		const network = fakeNetwork();
+		const seam = recordingRuns(() => Promise.reject(new Error('token abc')));
+		const running = runnerStartCommand(
+			ctx({ createSocket: network.createSocket, runs: seam.runs })
+		);
+		const socket = network.sockets[0];
+		socket.emit('open');
+
+		await vi.waitFor(() => expect(socket.terminated).toBe(true));
+
+		expect(socket.sent).toEqual([]);
+		expect(lines.some((line) => line.startsWith('[end_runs_failed]'))).toBe(true);
+		expect(everything(...lines)).not.toContain('token abc');
+		stop.abort();
+		await running;
+	});
+
+	it('ends with protocol_mismatch and the way out when studio wants a newer protocol', async () => {
+		const { origin, pair } = await studio();
+		writeConfig(origin, pair().credential);
+		const createSocket = (url: string, headers: Record<string, string>) => {
+			const socket = new WebSocket(url, { headers });
+			const send = socket.send.bind(socket) as (data: string) => void;
+			socket.send = ((data: string) =>
+				send(JSON.stringify({ ...JSON.parse(data), protocol: 1 }))) as typeof socket.send;
+			return socket;
+		};
+
+		const result = await runnerStartCommand(ctx({ createSocket }));
+
+		expect(result.exitCode).toBe(1);
+		expect(result.message).toMatch(/^\[protocol_mismatch\] .*Update studio/);
 	});
 });
 

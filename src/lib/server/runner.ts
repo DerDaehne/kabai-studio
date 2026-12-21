@@ -102,30 +102,36 @@ function failOrphanedRuns(db: DatabaseSync) {
 		);
 }
 
+/** How a machine was lost: it came back on a new connection, or it stayed away past the deadline. */
+type MachineLoss = 'interrupted' | 'absent';
+
+const machineLoss = (name: string, loss: MachineLoss) =>
+	loss === 'interrupted'
+		? new DomainError(
+				'runner_disconnected',
+				`Die Verbindung zu Rechner „${name}“ war unterbrochen; seine Agents werden dort beendet.`,
+				'Den Run neu starten.'
+			)
+		: new DomainError(
+				'runner_disconnected',
+				`Rechner „${name}“ war länger als ${duration(DEAD_MAN_MS + DEAD_MAN_GRACE_MS)} nicht verbunden; seine Agents wurden dort beendet.`,
+				'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Run neu starten.'
+			);
+
 /**
- * Fails the active runs of a machine that stayed away past the deadline: its runner has ended their agents by now. Returns
- * the runs it failed, whose tokens no longer work; a run that ended meanwhile is left alone.
+ * Fails the active runs of a lost machine, whose agents its runner ends. Returns the runs it failed, whose tokens no
+ * longer work; a run that ended meanwhile is left alone.
  */
-function failRunsOfLostMachine(db: DatabaseSync, name: string): number[] {
+function failRunsOfLostMachine(db: DatabaseSync, name: string, loss: MachineLoss): number[] {
 	const active = db
 		.prepare(
 			`SELECT r.id, r.ticket_id FROM runs r JOIN agent_profiles p ON p.id = r.agent_profile_id
 			WHERE r.state IN ('running', 'waiting_approval') AND p.pool = ? ORDER BY r.id`
 		)
 		.all(`${RUNNER_POOL_PREFIX}${name}`) as { id: number; ticket_id: number }[];
-	const deadline = duration(DEAD_MAN_MS + DEAD_MAN_GRACE_MS);
 	return active.flatMap((run) => {
 		try {
-			failRun(
-				db,
-				run.id,
-				run.ticket_id,
-				new DomainError(
-					'runner_disconnected',
-					`Rechner „${name}“ war länger als ${deadline} nicht verbunden; seine Agents wurden dort beendet.`,
-					'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Run neu starten.'
-				)
-			);
+			failRun(db, run.id, run.ticket_id, machineLoss(name, loss));
 			return [run.id];
 		} catch (err) {
 			console.error(`Runner: Run ${run.id} des getrennten Rechners nicht beendet:`, err);
@@ -436,9 +442,10 @@ class Runner {
 
 	start() {
 		this.unsubscribe = subscribe((event) => {
+			// first: no claim may start a run on this machine while a run of its old connection is still active
+			if (event.type === 'machine.connected') this.endRunsOfReturnedMachine(String(event.name));
 			if (WAKING_EVENTS.has(event.type)) this.wake();
 			if (event.type === 'machine.disconnected') this.armDeadMan(String(event.name));
-			if (event.type === 'machine.connected') this.disarmDeadMan(String(event.name));
 			if (event.type === 'ticket.moved' && typeof event.ticketId === 'number')
 				queueMicrotask(() => continueSuccessors(this.db, event.ticketId as number));
 		});
@@ -477,15 +484,22 @@ class Runner {
 		if (this.deadMen.has(name)) return;
 		const timer = setTimeout(() => {
 			this.deadMen.delete(name);
-			this.abortAfter(failRunsOfLostMachine(this.db, name));
+			this.abortAfter(failRunsOfLostMachine(this.db, name, 'absent'));
 		}, DEAD_MAN_MS + DEAD_MAN_GRACE_MS);
 		timer.unref(); // a server that stops ends these runs anyway (failOrphanedRuns on the next start)
 		this.deadMen.set(name, timer);
 	}
 
-	private disarmDeadMan(name: string) {
+	/** A new connection carries nothing of the old one, however short the gap was or if it replaced a live one. */
+	private endRunsOfReturnedMachine(name: string) {
 		clearTimeout(this.deadMen.get(name));
 		this.deadMen.delete(name);
+		try {
+			this.abortAfter(failRunsOfLostMachine(this.db, name, 'interrupted'));
+		} catch (err) {
+			// this runs inside the channel's socket event, where a throw would take the server down
+			console.error(`Runner: Runs des Rechners ${name} nicht beendet:`, err);
+		}
 	}
 
 	private async execute(run: RunContext) {

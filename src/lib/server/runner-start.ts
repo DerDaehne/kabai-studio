@@ -15,14 +15,38 @@ import {
 	CLOSE,
 	DEAD_AFTER_MS,
 	DEAD_MAN_MS,
+	MAX_FRAME_BYTES,
 	PROTOCOL_VERSION,
-	RUNNER_PATH
+	RUNNER_PATH,
+	parseServerFrame,
+	type EndFrame,
+	type RunnerFrame,
+	type ServerAcpFrame,
+	type ServerFrame,
+	type SpawnFrame
 } from './runner-protocol.ts';
 import { killTree } from './tree-kill.ts';
 
 const MAX_REFUSAL_BODY = 4096;
 export const MIN_BACKOFF_MS = 1_000;
 export const MAX_BACKOFF_MS = 30_000;
+
+/** The agent runs of this machine, as the channel drives them. */
+export type AgentRuns = {
+	/** `reply` reaches studio on the connection the run was spawned on, and nothing once that one is gone. */
+	spawn: (frame: SpawnFrame, reply: (frame: RunnerFrame) => void) => void;
+	acp: (frame: ServerAcpFrame) => void;
+	end: (frame: EndFrame) => void;
+	/** Resolves once no agent process is left; may be called again while a call is still running. */
+	endAll: () => Promise<void>;
+};
+
+const unsupportedRuns: AgentRuns = {
+	spawn: ({ run }, reply) => reply({ type: 'refused', run, code: 'not_supported' }),
+	acp: () => {},
+	end: () => {},
+	endAll: async () => {}
+};
 
 export type StartContext = {
 	env: Record<string, string | undefined>;
@@ -39,6 +63,7 @@ export type StartContext = {
 	 * leaves the set in its exit handler: until then its PID cannot belong to another process, as it is not reaped yet.
 	 */
 	agents?: Set<number>;
+	runs?: AgentRuns;
 };
 
 type Say = (key: MessageKey, params?: Record<string, string | number>) => string;
@@ -138,6 +163,7 @@ class Connection {
 	private deadTimer: ReturnType<typeof setTimeout> | undefined;
 	private deadMan: ReturnType<typeof setTimeout> | undefined;
 	private readonly agents: Set<number>;
+	private readonly runs: AgentRuns;
 	private finished = false;
 
 	constructor(setup: Setup, ctx: StartContext, say: Say, resolve: (result: PairResult) => void) {
@@ -146,6 +172,7 @@ class Connection {
 		this.say = say;
 		this.resolve = resolve;
 		this.agents = ctx.agents ?? new Set();
+		this.runs = ctx.runs ?? unsupportedRuns;
 		this.rePair = say('cli.runner.start.rePair.hint', { origin: setup.credential.studioOrigin });
 		ctx.signal?.addEventListener('abort', () =>
 			this.finish({ exitCode: 0, message: say('cli.runner.start.stopped') })
@@ -158,34 +185,56 @@ class Connection {
 		const headers = { authorization: `Bearer ${credential.credential}` };
 		const create =
 			this.ctx.createSocket ??
-			((target, h) => new WebSocket(target, { headers: h, maxPayload: 64 * 1024 }));
+			((target, h) => new WebSocket(target, { headers: h, maxPayload: MAX_FRAME_BYTES }));
 		const socket = create(url, headers);
 		this.socket = socket;
 		this.rearmDeadline();
 		let welcomed = false;
-		socket.on('open', () => socket.send(JSON.stringify(this.hello())));
+		socket.on('open', () => this.greet(socket));
 		socket.on('ping', () => this.rearmDeadline());
 		socket.on('message', (data) => {
 			this.rearmDeadline();
-			if (!welcomed && isWelcome(data.toString())) {
+			// ws still delivers what was already on the way after this end asked to close
+			if (this.socket !== socket || socket.readyState === WebSocket.CLOSING) return;
+			const text = data.toString();
+			if (!welcomed && isWelcome(text)) {
 				welcomed = true;
-				this.attempt = 0;
-				clearTimeout(this.deadMan);
-				this.deadMan = undefined;
-				this.ctx.log(
-					this.say('cli.runner.start.connected', {
-						origin: credential.studioOrigin,
-						name: credential.name
-					})
-				);
-				return;
+				return this.welcome();
 			}
+			const frame = welcomed ? parseServerFrame(text) : null;
+			if (frame) return this.dispatch(socket, frame);
 			this.ctx.log(this.say('cli.runner.start.frameNotSupported'));
 			socket.close(1008, 'frame_not_supported');
 		});
 		socket.on('unexpected-response', (_request, response) => this.refused(socket, response));
 		socket.on('error', () => {});
 		socket.on('close', (code, reason) => this.closed(socket, code, reason.toString()));
+	}
+
+	/** No agent of an earlier connection may work beside a run that studio starts on this one. */
+	private greet(socket: WebSocket) {
+		void this.endAgents().then((gone) => {
+			if (this.socket !== socket || this.finished) return;
+			if (!gone) return socket.terminate();
+			socket.send(JSON.stringify(this.hello()));
+		});
+	}
+
+	private welcome() {
+		const { credential } = this.setup;
+		this.attempt = 0;
+		clearTimeout(this.deadMan);
+		this.deadMan = undefined;
+		const params = { origin: credential.studioOrigin, name: credential.name };
+		this.ctx.log(this.say('cli.runner.start.connected', params));
+	}
+
+	private dispatch(socket: WebSocket, frame: ServerFrame) {
+		if (frame.type === 'acp') return this.runs.acp(frame);
+		if (frame.type === 'end') return this.runs.end(frame);
+		this.runs.spawn(frame, (reply) => {
+			if (this.socket === socket && !this.finished) socket.send(JSON.stringify(reply));
+		});
 	}
 
 	private hello() {
@@ -280,18 +329,26 @@ class Connection {
 	private armDeadMan() {
 		this.deadMan ??= setTimeout(() => {
 			this.deadMan = undefined;
-			if (this.agents.size === 0) return;
-			this.ctx.log(
-				this.say('cli.runner.start.deadMan', {
-					seconds: DEAD_MAN_MS / 1000,
-					count: this.agents.size
-				})
-			);
+			if (this.agents.size > 0)
+				this.ctx.log(
+					this.say('cli.runner.start.deadMan', {
+						seconds: DEAD_MAN_MS / 1000,
+						count: this.agents.size
+					})
+				);
 			void this.endAgents();
 		}, DEAD_MAN_MS);
 	}
 
+	/** False when the runs could not say that they are over; the log then has no detail, it could carry a token. */
 	private async endAgents() {
+		const [, runs] = await Promise.allSettled([this.killAgentTrees(), this.runs.endAll()]);
+		if (runs.status === 'fulfilled') return true;
+		this.ctx.log(this.say('cli.runner.start.endRunsFailed'));
+		return false;
+	}
+
+	private async killAgentTrees() {
 		const agents = [...this.agents];
 		const ends = await Promise.allSettled(agents.map((pid) => killTree(pid)));
 		ends.forEach((end, index) => {

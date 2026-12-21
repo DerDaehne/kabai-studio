@@ -3,16 +3,24 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { DatabaseSync } from 'node:sqlite';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { isLoopbackHost } from './auth';
 import { runnerByCredential } from './domain/runners';
 import { publish } from './events';
-
-import { CLOSE, DEAD_AFTER_MS, PROTOCOL_VERSION, RUNNER_PATH } from './runner-protocol';
+import { ConnectionRuns, disconnected, type MachineRun } from './runner-channel-runs';
+import {
+	CLOSE,
+	DEAD_AFTER_MS,
+	MAX_FRAME_BYTES,
+	PROTOCOL_VERSION,
+	RUNNER_PATH,
+	parseRunnerFrame,
+	type ServerFrame,
+	type SpawnOrder
+} from './runner-protocol';
 
 export const PING_INTERVAL_MS = 10_000;
 export const HELLO_TIMEOUT_MS = 10_000;
-const MAX_FRAME_BYTES = 64 * 1024;
 export const REVOKE_GRACE_MS = 1_000;
 const MAX_KEYS = 200;
 const MAX_KEY_LENGTH = 128;
@@ -28,6 +36,8 @@ export type ConnectedRunner = {
 export type RunnerChannel = {
 	handleUpgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 	connected: () => ReadonlyMap<string, ConnectedRunner>;
+	/** Starts a run on a connected machine; throws `runner_disconnected` when it is not connected. */
+	openRun: (machine: string, spawn: SpawnOrder) => MachineRun;
 	/** Closes the open socket of a runner whose credential was just revoked. */
 	revoke: (name: string) => void;
 	close: () => void;
@@ -93,6 +103,10 @@ class Channel implements RunnerChannel {
 	private readonly wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
 	private readonly runners = new Map<string, ConnectedRunner>();
 	private readonly sockets = new Map<string, WebSocket>();
+	/** The runs opened on the registered socket of each machine. */
+	private readonly runs = new Map<string, ConnectionRuns>();
+	/** Runs of lost connections; their promises stay open until the loss has been dealt with. */
+	private readonly lost = new Map<string, ConnectionRuns[]>();
 	/** Every socket past the upgrade, registered or not, with the machine it belongs to. */
 	private readonly open = new Map<WebSocket, string>();
 	private readonly db: DatabaseSync;
@@ -104,6 +118,13 @@ class Channel implements RunnerChannel {
 	}
 
 	connected = () => this.runners;
+
+	openRun = (machine: string, spawn: SpawnOrder): MachineRun => {
+		const runs = this.runs.get(machine);
+		if (!runs || this.sockets.get(machine)?.readyState !== WebSocket.OPEN)
+			throw disconnected(machine);
+		return runs.open(spawn);
+	};
 
 	// An arrow property, because it is handed to server.on('upgrade') detached from this object.
 	handleUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -182,7 +203,9 @@ class Channel implements RunnerChannel {
 		socket.on('pong', heard);
 		socket.on('message', (data, isBinary) => {
 			heard();
-			const hello = greeted ? null : parseHello(isBinary ? '' : data.toString());
+			const text = isBinary ? '' : data.toString();
+			if (greeted) return this.receive(socket, name, text);
+			const hello = parseHello(text);
 			if (hello === null) return socket.close(CLOSE.badFrame, 'frame_not_supported');
 			if (hello.protocol !== PROTOCOL_VERSION)
 				return socket.close(CLOSE.badProtocol, `protocol_${PROTOCOL_VERSION}_required`);
@@ -200,6 +223,13 @@ class Channel implements RunnerChannel {
 		socket.on('error', () => socket.terminate());
 	}
 
+	// Only the registered socket reaches runs, and only those opened on it: never those of another machine.
+	private receive(socket: WebSocket, name: string, text: string) {
+		const frame = parseRunnerFrame(text);
+		if (frame === null) return socket.close(CLOSE.badFrame, 'frame_not_supported');
+		if (this.sockets.get(name) === socket) this.runs.get(name)?.receive(frame);
+	}
+
 	// Runs inside a socket event, where a throw would take the whole server down; an unreadable row counts as not paired.
 	private stillPaired(id: number) {
 		try {
@@ -212,11 +242,17 @@ class Channel implements RunnerChannel {
 
 	private register(socket: WebSocket, name: string, hello: Hello) {
 		this.sockets.get(name)?.close(CLOSE.replaced, 'replaced');
+		this.loseRuns(name);
 		this.sockets.set(name, socket);
+		const send = (frame: ServerFrame) => socket.send(JSON.stringify(frame));
+		this.runs.set(name, new ConnectionRuns(name, send));
 		const { protocol: _protocol, ...summary } = hello;
 		this.runners.set(name, { connectedAt: Date.now(), ...summary });
 		this.touchLastSeen(name);
 		publish({ type: 'machine.connected', actor: { kind: 'system' }, name });
+		// only now: the listeners above have ended these runs, so their executors' rejections change nothing
+		this.lost.get(name)?.forEach((runs) => runs.fail());
+		this.lost.delete(name);
 		socket.send(JSON.stringify({ type: 'welcome', name }));
 	}
 
@@ -224,8 +260,17 @@ class Channel implements RunnerChannel {
 		if (this.sockets.get(name) !== socket) return;
 		this.sockets.delete(name);
 		this.runners.delete(name);
+		this.loseRuns(name);
 		this.touchLastSeen(name);
 		publish({ type: 'machine.disconnected', actor: { kind: 'system' }, name });
+	}
+
+	private loseRuns(name: string) {
+		const runs = this.runs.get(name);
+		if (!runs) return;
+		this.runs.delete(name);
+		runs.lose();
+		this.lost.set(name, [...(this.lost.get(name) ?? []), runs]);
 	}
 }
 
@@ -238,6 +283,9 @@ let installed: RunnerChannel | null = null;
 const none: RunnerChannel = {
 	handleUpgrade: (_request, socket) => refuse(socket, 404, 'not_found'),
 	connected: () => new Map(),
+	openRun: (machine) => {
+		throw disconnected(machine);
+	},
 	revoke: () => {},
 	close: () => {}
 };

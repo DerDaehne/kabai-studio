@@ -1,0 +1,402 @@
+// Agent runs over the real channel: studio's end against the real `runner start`, and against a raw socket where a
+// machine must misbehave.
+import { randomBytes } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { migrate, openDb } from './db';
+import { issuePairingCode, pairRunner } from './domain/runners';
+import { createRunnerChannel, type RunnerChannel } from './runner-channel';
+import { CREDENTIAL_FILE, FLOOR_FILE } from './runner-pair';
+import {
+	CLOSE,
+	MAX_FRAME_BYTES,
+	PROTOCOL_VERSION,
+	type RunnerFrame,
+	type ServerFrame,
+	type SpawnFrame,
+	type SpawnOrder
+} from './runner-protocol';
+import { runnerStartCommand, type AgentRuns, type StartContext } from './runner-start';
+
+const MIB = 1024 * 1024;
+let db: ReturnType<typeof openDb>;
+let server: Server;
+let channel: RunnerChannel;
+let origin: string;
+let home: string;
+let logged: string[];
+let stop: AbortController;
+let running: Promise<unknown>[];
+const sockets: WebSocket[] = [];
+
+beforeEach(async () => {
+	db = openDb(':memory:');
+	migrate(db);
+	channel = createRunnerChannel(db, { origin: () => 'http://127.0.0.1:3000' });
+	server = createServer().on('upgrade', channel.handleUpgrade);
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	origin = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+	home = mkdtempSync(join(tmpdir(), 'studio-runner-runs-'));
+	logged = [];
+	stop = new AbortController();
+	running = [];
+	for (const level of ['log', 'info', 'warn', 'error'] as const)
+		vi.spyOn(console, level).mockImplementation((...args) => void logged.push(String(args)));
+});
+
+afterEach(async () => {
+	vi.restoreAllMocks();
+	stop.abort();
+	await Promise.all(running);
+	for (const socket of sockets.splice(0)) socket.terminate();
+	channel.close();
+	await new Promise((resolve) => server.close(resolve));
+	db.close();
+	rmSync(home, { recursive: true, force: true });
+});
+
+const pair = (name = 'workstation') => pairRunner(db, { code: issuePairingCode().code, name });
+
+const order = (run = 7): SpawnOrder => ({
+	run,
+	workspace: 'site',
+	ticket: 'KS-12',
+	agent: 'claude',
+	token: randomBytes(32).toString('base64url')
+});
+
+const connected = () => vi.waitFor(() => expect(channel.connected().size).toBe(1));
+
+/** The real `runner start` with the given runs, paired with this studio. */
+async function startMachine(runs?: AgentRuns, extra: Partial<StartContext> = {}) {
+	const dir = join(home, 'config', 'kabai-studio');
+	mkdirSync(dir, { recursive: true });
+	const studioOrigin = `http://${origin}`;
+	const { credential } = pair();
+	writeFileSync(
+		join(dir, CREDENTIAL_FILE),
+		JSON.stringify({ studioOrigin, name: 'workstation', credential })
+	);
+	writeFileSync(join(dir, FLOOR_FILE), JSON.stringify({ studioOrigin, slots: 2 }));
+	const result = runnerStartCommand({
+		env: { HOME: home, XDG_CONFIG_HOME: join(home, 'config') },
+		platform: 'linux',
+		locale: 'en',
+		version: '9.9.9',
+		log: (line) => logged.push(line),
+		signal: stop.signal,
+		runs,
+		...extra
+	});
+	running.push(result);
+	return result;
+}
+
+/** A machine played by hand: whatever it sends is studio's untrusted input. */
+async function rawMachine(credential: string) {
+	const socket = new WebSocket(`ws://${origin}/runner`, {
+		headers: { authorization: `Bearer ${credential}` }
+	});
+	sockets.push(socket);
+	const received: ServerFrame[] = [];
+	socket.on('message', (data) => received.push(JSON.parse(data.toString())));
+	await new Promise((resolve, reject) => socket.once('open', resolve).once('error', reject));
+	const hello = { type: 'hello', protocol: PROTOCOL_VERSION, version: '1', slots: 1 };
+	socket.send(JSON.stringify({ ...hello, workspaces: [], agents: [] }));
+	await vi.waitFor(() => expect(received).toHaveLength(1));
+	const send = (frame: unknown) => socket.send(JSON.stringify(frame));
+	return { socket, received, send };
+}
+
+const closeCode = (socket: WebSocket) =>
+	new Promise<number>((resolve) => socket.once('close', resolve));
+
+/** Runs that answer a spawn with `spawned`, echo every ACP message and end on `end`. */
+function echoingRuns() {
+	const spawns: SpawnFrame[] = [];
+	const replies = new Map<number, (frame: RunnerFrame) => void>();
+	const reply = (frame: RunnerFrame) => replies.get(frame.run)!(frame);
+	const runs: AgentRuns = {
+		spawn: (frame, send) => {
+			spawns.push(frame);
+			replies.set(frame.run, send);
+			send({ type: 'spawned', run: frame.run, branch: 'studio/KS-12', base: 'abc123' });
+		},
+		acp: ({ run, message }) => reply({ type: 'acp', run, message, inWorktree: true }),
+		end: ({ run }) =>
+			reply({ type: 'ended', run, reason: 'killed', exitCode: null, stderrTail: 'bye' }),
+		endAll: async () => {}
+	};
+	return { runs, spawns };
+}
+
+describe('a run on a connected machine', () => {
+	it('goes there and back: spawn, ACP messages in both directions and end', async () => {
+		const machine = echoingRuns();
+		void startMachine(machine.runs);
+		await connected();
+		const spawn = order();
+
+		const run = channel.openRun('workstation', spawn);
+		const received: unknown[] = [];
+		run.onMessage((message, inWorktree) => received.push([message, inWorktree]));
+		expect(await run.spawned).toEqual({
+			type: 'spawned',
+			run: 7,
+			branch: 'studio/KS-12',
+			base: 'abc123'
+		});
+		run.send({ method: 'initialize', id: 1 });
+		await vi.waitFor(() => expect(received).toEqual([[{ method: 'initialize', id: 1 }, true]]));
+		run.end();
+
+		expect(await run.ended).toEqual({
+			type: 'ended',
+			run: 7,
+			reason: 'killed',
+			exitCode: null,
+			stderrTail: 'bye'
+		});
+		expect(machine.spawns).toEqual([{ type: 'spawn', ...spawn }]);
+	});
+
+	it.each([
+		['1 MiB', MIB],
+		['just under 4 MiB', 4 * MIB - 1024]
+	])('carries a message of %s in both directions', async (_label, bytes) => {
+		void startMachine(echoingRuns().runs);
+		await connected();
+		const run = channel.openRun('workstation', order());
+		const text = 'x'.repeat(bytes);
+		const echoed = new Promise((resolve) => run.onMessage(resolve));
+
+		run.send({ text });
+
+		expect(await echoed).toEqual({ text });
+	});
+
+	it('is refused with not_supported until the runner can start agents, settling both promises', async () => {
+		void startMachine();
+		await connected();
+
+		const run = channel.openRun('workstation', order());
+
+		const refused = { type: 'refused', run: 7, code: 'not_supported' };
+		expect(await run.spawned).toEqual(refused);
+		expect(await run.ended).toEqual(refused);
+	});
+
+	it('keeps the run token out of every log line of both ends', async () => {
+		void startMachine(echoingRuns().runs);
+		await connected();
+		const spawn = order();
+		const run = channel.openRun('workstation', spawn);
+		await run.spawned;
+		run.end();
+		await run.ended;
+		stop.abort();
+		await Promise.all(running);
+
+		expect(logged.length).toBeGreaterThan(0);
+		expect(logged.join('\n')).not.toContain(spawn.token);
+	});
+
+	it('cannot be opened on a machine that is not connected', () => {
+		expect(() => channel.openRun('workstation', order())).toThrow(
+			expect.objectContaining({ code: 'runner_disconnected' })
+		);
+	});
+});
+
+describe('the frame limit', () => {
+	it('accepts a frame of exactly 4 MiB from a machine and closes a longer one with 1009', async () => {
+		const machine = await rawMachine(pair().credential);
+		const frameOf = (bytes: number) => {
+			const empty = JSON.stringify({ type: 'acp', run: 1, message: { t: '' } });
+			return empty.replace('""', `"${'x'.repeat(bytes - empty.length)}"`);
+		};
+		const closed = closeCode(machine.socket);
+		machine.socket.send(frameOf(MAX_FRAME_BYTES));
+		machine.socket.ping();
+		await new Promise((resolve) => machine.socket.once('pong', resolve));
+
+		machine.socket.send(frameOf(MAX_FRAME_BYTES + 1));
+
+		expect(await closed).toBe(1009);
+		expect(MAX_FRAME_BYTES).toBe(4 * MIB);
+	});
+
+	it('makes the runner close a longer frame from studio with 1009', async () => {
+		const codes: number[] = [];
+		void startMachine(echoingRuns().runs, {
+			createSocket: (url, headers) => {
+				const socket = new WebSocket(url, { headers, maxPayload: MAX_FRAME_BYTES });
+				socket.on('close', (code) => codes.push(code));
+				socket.on('error', (err) => logged.push(err.message));
+				return socket;
+			}
+		});
+		await connected();
+		const run = channel.openRun('workstation', order());
+
+		run.send({ text: 'x'.repeat(MAX_FRAME_BYTES) });
+
+		await vi.waitFor(() => expect(logged).toContain('Max payload size exceeded'));
+		await vi.waitFor(() => expect(codes).toHaveLength(1));
+	});
+});
+
+describe('frames from a machine', () => {
+	async function openOne() {
+		const machine = await rawMachine(pair().credential);
+		const run = channel.openRun('workstation', order());
+		const messages: unknown[] = [];
+		run.onMessage((message) => messages.push(message));
+		const ends: unknown[] = [];
+		void run.ended.then((end) => ends.push(end));
+		return { ...machine, run, messages, ends };
+	}
+	const ended = { type: 'ended', run: 7, reason: 'exited', exitCode: 0, stderrTail: '' };
+	const acp = (n: number, run = 7) => ({ type: 'acp', run, message: { n } });
+
+	it.each([
+		['text that is not JSON', 'not json'],
+		['a list', '[]'],
+		['a type studio does not know', { type: 'welcome', run: 7 }],
+		['a second hello', { type: 'hello', protocol: PROTOCOL_VERSION }],
+		['a run that is no positive integer', { ...acp(1), run: '7' }],
+		['an ACP message that is no object', { type: 'acp', run: 7, message: 'hi' }],
+		['an inWorktree that is no boolean', { ...acp(1), inWorktree: 'yes' }],
+		['a spawned without a branch', { type: 'spawned', run: 7, base: 'abc' }],
+		['a refusal code that is free text', { type: 'refused', run: 7, code: 'No! <script>' }],
+		['an unknown end reason', { ...ended, reason: 'bored' }],
+		['an exit code that is no integer', { ...ended, exitCode: '0' }],
+		['a stderr tail that is no text', { ...ended, stderrTail: 1 }]
+	])('closes the connection on %s', async (_label, frame) => {
+		const { socket, messages, ends } = await openOne();
+		const closed = closeCode(socket);
+
+		socket.send(typeof frame === 'string' ? frame : JSON.stringify(frame));
+
+		expect(await closed).toBe(CLOSE.badFrame);
+		expect([messages, ends]).toEqual([[], []]);
+	});
+
+	it('closes the connection on a binary frame', async () => {
+		const { socket } = await openOne();
+		const closed = closeCode(socket);
+		socket.send(Buffer.from(JSON.stringify(acp(1))));
+		expect(await closed).toBe(CLOSE.badFrame);
+	});
+
+	it('drops frames for an unknown run, a second ended and whatever follows the end, and stays open', async () => {
+		const { send, messages, ends, run, socket } = await openOne();
+
+		send(acp(1, 99));
+		send({ ...ended, run: 99 });
+		send(acp(2));
+		send(ended);
+		send({ ...ended, exitCode: 1 });
+		send(acp(3));
+		socket.ping();
+		await new Promise((resolve) => socket.once('pong', resolve));
+
+		expect(messages).toEqual([{ n: 2 }]);
+		expect(ends).toEqual([ended]);
+		expect(await run.spawned).toEqual(ended);
+		expect(channel.connected().size).toBe(1);
+	});
+
+	it('ignores a refusal after the run has spawned', async () => {
+		const { send, ends } = await openOne();
+		send({ type: 'spawned', run: 7, branch: 'b', base: 'c' });
+		send({ type: 'refused', run: 7, code: 'no_free_slot' });
+		send(ended);
+		await vi.waitFor(() => expect(ends).toEqual([ended]));
+	});
+
+	it('drops unknown fields and keeps only the end of a long stderr', async () => {
+		const { send, run } = await openOne();
+		send({ ...ended, stderrTail: `${'a'.repeat(5000)}end`, path: '/home' });
+
+		const end = await run.ended;
+
+		expect(end).toEqual({ ...ended, stderrTail: `${'a'.repeat(4093)}end` });
+	});
+
+	it('sends nothing more for a run that has ended', async () => {
+		const { send, run, received } = await openOne();
+		send(ended);
+		await run.ended;
+
+		run.send({ n: 1 });
+		run.end();
+		channel.openRun('workstation', order(8));
+		await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ run: 8 }));
+
+		expect(received.map((frame) => String(frame.type))).toEqual(['welcome', 'spawn', 'spawn']);
+	});
+});
+
+describe('a run whose connection is lost', () => {
+	async function lostRun() {
+		const runner = pair();
+		const machine = await rawMachine(runner.credential);
+		const run = channel.openRun('workstation', order());
+		let settled = false;
+		const lost = run.ended.finally(() => (settled = true));
+		lost.catch(() => {});
+		machine.socket.terminate();
+		await vi.waitFor(() => expect(channel.connected().size).toBe(0));
+		return { runner, run, lost, isSettled: () => settled };
+	}
+	const disconnected = expect.objectContaining({ code: 'runner_disconnected' });
+
+	it('stays open until the machine is back, then both promises reject', async () => {
+		const { runner, run, lost, isSettled } = await lostRun();
+		expect(isSettled()).toBe(false);
+
+		await rawMachine(runner.credential);
+
+		await expect(lost).rejects.toEqual(disconnected);
+		await expect(run.spawned).rejects.toEqual(disconnected);
+	});
+
+	it('rejects at once when it is ended while the machine is away', async () => {
+		const { run, lost } = await lostRun();
+		run.end();
+		await expect(lost).rejects.toEqual(disconnected);
+	});
+
+	it('does not reach the machine on its new connection', async () => {
+		const { runner, run } = await lostRun();
+		const again = await rawMachine(runner.credential);
+
+		run.send({ n: 1 });
+		run.end();
+		channel.openRun('workstation', order(8));
+		await vi.waitFor(() => expect(again.received.at(-1)).toMatchObject({ run: 8 }));
+
+		expect(again.received).toHaveLength(2);
+	});
+
+	it('takes no frame from the replaced connection', async () => {
+		const runner = pair();
+		const first = await rawMachine(runner.credential);
+		const run = channel.openRun('workstation', order());
+		const messages: unknown[] = [];
+		run.onMessage((message) => messages.push(message));
+		first.socket.pause(); // the old end does not see the 4403 yet and keeps talking
+		await rawMachine(runner.credential);
+
+		first.send({ type: 'acp', run: 7, message: { n: 1 } });
+		await new Promise((resolve) => setTimeout(resolve, 200));
+
+		expect(messages).toEqual([]);
+	});
+});
