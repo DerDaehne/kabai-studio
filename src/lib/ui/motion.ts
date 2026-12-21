@@ -73,15 +73,21 @@ export function travel(
 
 const ignore = () => {};
 
+let latestNavigation = 0;
+
 /**
  * For onNavigate: a change of place turns the page like a turnstile inside a view transition (keyframes in base.css).
  * Skipped within the same route (only parameters change), with reduced motion and without browser support.
+ * A navigation overtaken before the browser captured the old page never resolves: SvelteKit does not check for a newer
+ * one after onNavigate and would render the old target under the new address (back pressed right after a link).
  */
 export function transitionPage(navigation: OnNavigate): Promise<void> | undefined {
+	const thisNavigation = ++latestNavigation;
 	const samePage = navigation.from?.route.id === navigation.to?.route.id;
 	if (samePage || !document.startViewTransition || motionMode() === 'reduced') return;
 	return new Promise((resolve) => {
 		const transition = document.startViewTransition(async () => {
+			if (thisNavigation !== latestNavigation) return;
 			resolve();
 			await navigation.complete;
 		});

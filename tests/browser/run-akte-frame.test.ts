@@ -564,6 +564,58 @@ test('back to the file at 1440 px brings the facet and the scroll position of th
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
 });
 
+/**
+ * Holds the next view transition's update until release, like a browser that is slow to capture the old page: the new
+ * address is there, the new page is not. finished resolves once that held navigation is over, rendered or dropped.
+ */
+async function holdNextViewTransition(page: Page) {
+	await page.evaluate(() => {
+		const start = document.startViewTransition.bind(document);
+		const held = Promise.withResolvers<void>();
+		const over = Promise.withResolvers<void>();
+		document.startViewTransition = (update) => {
+			document.startViewTransition = start;
+			const transition = start(async () => {
+				await held.promise;
+				await (update as ViewTransitionUpdateCallback)();
+			});
+			void transition.finished.catch(() => {}).then(over.resolve);
+			return transition;
+		};
+		Object.assign(window, { heldTransition: { release: held.resolve, finished: over.promise } });
+	});
+}
+
+const releaseViewTransition = (page: Page) =>
+	page.evaluate(() => {
+		const { heldTransition } = window as unknown as {
+			heldTransition: { release: () => void; finished: Promise<void> };
+		};
+		heldTransition.release();
+		return heldTransition.finished;
+	});
+
+test('going back before the next view is drawn leaves the file and its scroll position in front', async ({
+	page,
+	db,
+	seedTicket
+}) => {
+	const ticket = seedTicket('Back before the draw');
+	for (let i = 1; i <= 40; i++) addTask(db, HUMAN, ticket.id, `Task ${i}`);
+	await page.setViewportSize({ width: 1440, height: 600 });
+	await open(page, `${ticket.path}?facet=akte`);
+	await page.evaluate(() => scrollTo(0, 400));
+	await holdNextViewTransition(page);
+	await page.getByRole('link', { name: 'takt' }).first().click();
+	await expect(page).toHaveURL('/takt');
+	await page.goBack();
+	await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
+	await releaseViewTransition(page);
+	await expect(page.getByRole('heading', { level: 1, name: /^Takt/ })).toHaveCount(0);
+	await expect(selectedTab(page)).toContainText('akte');
+	expect(await page.evaluate(() => scrollY)).toBe(400);
+});
+
 test('the facet heading stays in the outline when the tabs show, so no level is skipped', async ({
 	page,
 	seedTicket
