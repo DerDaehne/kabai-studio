@@ -241,7 +241,19 @@ describe('get_ticket', () => {
 			title: 'Eigenes',
 			column: 'Backlog'
 		});
-		expect(body).not.toHaveProperty('review_approved');
+		expect(Object.keys(body)).toEqual([
+			'ref',
+			'title',
+			'type',
+			'column',
+			'description',
+			'docs_required',
+			'tasks',
+			'comments',
+			'waits_for',
+			'blocks',
+			'parent'
+		]);
 		expect(body.tasks).toEqual([
 			{ id: a, title: 'A', done: true },
 			{ id: b, title: 'B', done: false }
