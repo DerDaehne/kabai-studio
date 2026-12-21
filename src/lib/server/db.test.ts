@@ -1718,9 +1718,8 @@ describe('022 one active run per ticket', () => {
 		const before131 = states(db, 131);
 		const commentsBefore = commentsOn(db, 122).length;
 
-		expect(migrate(db)).toEqual([
-			'022_one_active_run_per_ticket.sql',
-			'023_drop_review_approval.sql'
+		expect(migrate(db, shippedBefore('/migrations/023'))).toEqual([
+			'022_one_active_run_per_ticket.sql'
 		]);
 
 		expect(states(db, 122)).toEqual([
@@ -1769,9 +1768,8 @@ describe('022 one active run per ticket', () => {
 			INSERT INTO comments (ticket_id, author_kind, author, body, run_id) VALUES (1, 'agent', 'a', 'x', 3);
 		`);
 
-		expect(migrate(db)).toEqual([
-			'022_one_active_run_per_ticket.sql',
-			'023_drop_review_approval.sql'
+		expect(migrate(db, shippedBefore('/migrations/023'))).toEqual([
+			'022_one_active_run_per_ticket.sql'
 		]);
 
 		const rows = db
@@ -1798,7 +1796,7 @@ describe('022 one active run per ticket', () => {
 		]);
 		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 		expect(db.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }]);
-		expect(migrate(db)).toEqual([]);
+		expect(migrate(db, shippedBefore('/migrations/023'))).toEqual([]);
 	});
 
 	it('changes nothing on a database where no ticket has two active runs', () => {

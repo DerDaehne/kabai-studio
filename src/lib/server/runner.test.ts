@@ -2608,7 +2608,7 @@ describe('the chain of runs across a blocks predecessor', () => {
 });
 
 describe('a failing follow-up run', () => {
-	it('a failing follow-up neither fails the committed accept nor hides the event from later subscribers', async () => {
+	it('a failing follow-up neither fails the committed move nor hides the event from later subscribers', async () => {
 		const s = setup();
 		const fake = fakeExecutor();
 		start(s.db, { builtin: fake.executor });

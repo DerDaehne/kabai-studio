@@ -140,7 +140,7 @@ describe('the chain', () => {
 		expect(queueNextStep(c.db, finished)).toBeUndefined();
 	});
 
-	it('queues no run while a blocks predecessor is not done, and again once it is', () => {
+	it('queues no run while a blocks predecessor has not reached acceptance, and again once it has', () => {
 		const c = chain('software', 'plan');
 		const predecessor = board.createTicket(c.db, user, c.projectId, { title: 'Davor' }).id;
 		const finished = c.current();
@@ -159,7 +159,7 @@ describe('the chain', () => {
 		expect(queueNextStep(c.db, finished)).toMatchObject({ id: expect.any(Number) });
 	});
 
-	it('queues no run after a back into a work step while a blocks predecessor is not done', () => {
+	it('queues no run after a back into a work step while a blocks predecessor has not reached acceptance', () => {
 		const c = chain('software', 'critique');
 		const predecessor = board.createTicket(c.db, user, c.projectId, { title: 'Davor' }).id;
 		board.linkRelation(c.db, user, predecessor, c.ticketId, 'blocks');
@@ -415,6 +415,17 @@ describe('finishStep with done and an open blocks predecessor', () => {
 
 	it('moves the ticket on when no predecessor blocks it', () => {
 		const { db, id, finish } = ticketInPlan(false);
+		expect(finish()).toMatchObject({ next: 'implement', then: 'run' });
+		expect(board.ticket(db, id).column_step).toBe('implement');
+	});
+
+	it('moves the ticket on when its predecessor has reached acceptance', () => {
+		const { db, id, finish } = ticketInPlan(true);
+		const [predecessor] = board.blockingPredecessors(db, id);
+		const acceptance = board
+			.columns(db, board.ticket(db, id).project_id)
+			.find((col) => col.phase === 'acceptance')!;
+		board.moveTicket(db, user, predecessor.id, acceptance.id);
 		expect(finish()).toMatchObject({ next: 'implement', then: 'run' });
 		expect(board.ticket(db, id).column_step).toBe('implement');
 	});

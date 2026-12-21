@@ -96,6 +96,15 @@ describe('startTicket („los“)', () => {
 		expect(s.runsOf(id)).toEqual([expect.objectContaining({ step: 'critique', profileId: zeta })]);
 	});
 
+	it('names no predecessor that has reached acceptance', () => {
+		const s = setup();
+		const profileId = s.profile('Lokal');
+		const [predecessor, id] = [s.ticket('acceptance'), s.ticket()];
+		board.linkRelation(s.db, user, predecessor, id, 'blocks');
+
+		expect(startTicket(s.db, user, id, profileId).predecessors).toEqual([]);
+	});
+
 	it('starts a blocked ticket the human chose to start and names its open predecessors', () => {
 		const s = setup();
 		const profileId = s.profile('Lokal');

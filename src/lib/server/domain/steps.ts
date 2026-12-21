@@ -185,7 +185,7 @@ export function queueNextStep(db: DatabaseSync, runId: number): { id: number } |
 }
 
 /**
- * The chain across a predecessor: when a ticket moved or was approved, every `blocks` successor whose chain stopped at
+ * The chain across a predecessor: when a ticket moved, every `blocks` successor whose chain stopped at
  * it gets the run the chain skipped: its newest run finished the step that put the ticket where it stands. A successor
  * that never ran, whose newest run failed, was cancelled or stalled, or that a human moved since, stays as it is.
  */
