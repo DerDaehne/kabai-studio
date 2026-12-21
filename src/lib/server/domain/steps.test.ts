@@ -545,16 +545,14 @@ describe('the chain across a blocks predecessor', () => {
 		expect(queueUnblockedSuccessors(c.db, second)).toHaveLength(1);
 	});
 
-	it('does not count a predecessor that only reached acceptance as done under the default', () => {
+	it('counts a predecessor that reached acceptance as finished', () => {
 		const { c, predecessor } = gated();
 		const acceptance = board
 			.columns(c.db, board.ticket(c.db, predecessor).project_id)
 			.find((col) => col.phase === 'acceptance')!;
-		board.moveTicket(c.db, user, predecessor, acceptance.id);
 		expect(board.blockingPredecessors(c.db, c.ticketId)).toHaveLength(1);
-		expect(queueUnblockedSuccessors(c.db, predecessor)).toEqual([]);
-
-		board.moveTicket(c.db, user, predecessor, doneColumn(c.db, predecessor));
+		board.moveTicket(c.db, user, predecessor, acceptance.id);
+		expect(board.blockingPredecessors(c.db, c.ticketId)).toEqual([]);
 		expect(queueUnblockedSuccessors(c.db, predecessor)).toHaveLength(1);
 	});
 
@@ -573,15 +571,12 @@ describe('releasing a predecessor again and again', () => {
 	const done = (db: ReturnType<typeof chain>['db'], id: number) =>
 		board.columns(db, board.ticket(db, id).project_id).find((col) => col.phase === 'done')!.id;
 
-	it('accept -> return -> accept gives one follow-up per release', () => {
+	it('reaching acceptance -> return -> reaching acceptance gives one follow-up per release', () => {
 		const c = chain('software', 'critique');
-		const pre = board.createTicket(c.db, user, c.projectId, {
-			title: 'Davor',
-			column_id: c.columnOf('acceptance')
-		}).id;
+		const pre = board.createTicket(c.db, user, c.projectId, { title: 'Davor' }).id;
 		board.linkRelation(c.db, user, pre, c.ticketId, 'blocks');
 		c.work('back', 'Finding 1');
-		acceptTicket(c.db, user, pre);
+		board.moveTicket(c.db, user, pre, c.columnOf('acceptance'));
 		const first = queueUnblockedSuccessors(c.db, pre);
 		expect(first).toHaveLength(1);
 		expect(queueUnblockedSuccessors(c.db, pre)).toEqual([]);
@@ -595,12 +590,12 @@ describe('releasing a predecessor again and again', () => {
 		});
 		runs.finishRun(c.db, system, first[0].id, { state: 'succeeded' });
 		expect(queueNextStep(c.db, first[0].id)).toBeUndefined();
-		// predecessor released again: human moves it to done
+		// predecessor released again: it reaches acceptance once more
 		const preRun = c.db
 			.prepare("SELECT id FROM runs WHERE ticket_id = ? AND state = 'queued'")
 			.get(pre) as { id: number };
 		runs.finishRun(c.db, system, preRun.id, { state: 'cancelled' });
-		board.moveTicket(c.db, user, pre, done(c.db, pre));
+		board.moveTicket(c.db, user, pre, c.columnOf('acceptance'));
 		const second = queueUnblockedSuccessors(c.db, pre);
 		expect(second).toHaveLength(1);
 		expect(queueUnblockedSuccessors(c.db, pre)).toEqual([]);
@@ -624,12 +619,10 @@ describe('releasing a predecessor again and again', () => {
 
 	it('a successor the human parked in a work step after its run finished done is started by an unrelated predecessor move', () => {
 		const c = chain('software', 'critique');
-		board.setBlocksSatisfiedAt(c.db, user, c.projectId, 'review_ok');
 		const pre = board.createTicket(c.db, user, c.projectId, {
 			title: 'Davor',
 			column_id: c.columnOf('acceptance')
 		}).id;
-		board.approveReview(c.db, user, pre);
 		board.linkRelation(c.db, user, pre, c.ticketId, 'blocks');
 		expect(board.blockingPredecessors(c.db, c.ticketId)).toEqual([]);
 		const critique = c.current();

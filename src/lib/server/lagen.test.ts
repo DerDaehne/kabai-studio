@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as board from './domain/board';
 import type { Actor } from './domain/core';
 import { pauseRun } from './domain/halt';
+import { returnTicket } from './domain/intents';
 import { answerQuestion, requestHuman } from './domain/questions';
 import * as runs from './domain/runs';
 import { finishStep } from './domain/steps';
@@ -72,6 +73,19 @@ describe('ticketLagen', () => {
 		expect(s.lageOfTicket(second).reason).toEqual({ kind: 'predecessors', refs: ['STU-1'] });
 		board.moveTicket(s.db, user, first, s.columnId(stu, 'done'));
 		expect(s.lageOfTicket(second).reason).toEqual({ kind: 'ready' });
+	});
+
+	it('shows the successor of a ticket in acceptance as ready, and waiting again once the ticket is returned', () => {
+		const s = setup();
+		const stu = s.project('STU');
+		const first = s.ticket(stu);
+		const second = s.ticket(stu);
+		board.linkRelation(s.db, user, first, second, 'blocks');
+		board.moveTicket(s.db, user, first, s.columnId(stu, 'acceptance'));
+		expect(s.lageOfTicket(second).reason).toEqual({ kind: 'ready' });
+
+		returnTicket(s.db, user, first, 'Die Kopfzeile fehlt.');
+		expect(s.lageOfTicket(second).reason).toEqual({ kind: 'predecessors', refs: ['STU-1'] });
 	});
 
 	it('gives a queued run the capacity causes of waitReason', () => {

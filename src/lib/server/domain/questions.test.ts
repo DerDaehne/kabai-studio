@@ -281,15 +281,6 @@ describe('an answer continues the paused run', () => {
 		]);
 	});
 
-	it('keeps a review approval, because an answer moves the ticket nowhere', () => {
-		const s = pausedAfterAsking();
-		board.approveReview(s.db, user, s.ticketId);
-		questions.answerQuestion(s.db, user, s.id, { option: 1 });
-		expect(
-			s.db.prepare('SELECT review_approved_at FROM tickets WHERE id = ?').get(s.ticketId)
-		).not.toEqual({ review_approved_at: null });
-	});
-
 	it('replaces the answer given before the follow-up run starts and queues no second run', () => {
 		const s = pausedAfterAsking();
 		questions.answerQuestion(s.db, user, s.id, { option: 1 });

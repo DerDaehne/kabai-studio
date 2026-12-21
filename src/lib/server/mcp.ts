@@ -130,10 +130,6 @@ const TOOLS = {
 			blocks: list({ type: 'string', maxLength: MAX_REF })
 		})
 	),
-	list_workable: define<Record<string, never>>(
-		'Tickets of your project that can start now: no blocks predecessor still open.',
-		object({})
-	),
 	notes_search: define<{ query: string; kind?: notes.NoteKind }>(
 		'Search the notes (knowledge base); words are taken literally. Returns slugs and snippets.',
 		object({ query: text(200), kind: { enum: ['note', 'adr', 'hub'] } }, ['query'])
@@ -375,8 +371,6 @@ function registerTicketTools(tool: RegisterTool, db: DatabaseSync, ctx: ToolCont
 	tool('link_tickets', ({ waits_for = [], blocks = [] }) =>
 		linkOwnTicket(db, ctx, waits_for, blocks)
 	);
-
-	tool('list_workable', () => workableView(db, ctx));
 }
 
 function registerNoteTools(tool: RegisterTool, db: DatabaseSync, ctx: ToolContext) {
@@ -531,26 +525,6 @@ function createChildTickets(db: DatabaseSync, ctx: ToolContext, items: ChildTick
 		);
 		return { refs: ids.map((id) => board.ticket(db, id).ref) };
 	});
-}
-
-/** At most MAX_ITEMS tickets, so a large backlog does not flood a small model's context; `more` says what was left out. */
-function workableView(db: DatabaseSync, ctx: ToolContext) {
-	const stepOf = new Map(
-		db
-			.prepare('SELECT id, step FROM columns WHERE project_id = ?')
-			.all(ctx.projectId)
-			.map((c) => [c.id as number, c.step as string])
-	);
-	const rows = board.workableTickets(db, ctx.projectId);
-	return {
-		tickets: rows.slice(0, MAX_ITEMS).map((t) => ({
-			ref: t.ref,
-			title: t.title,
-			step: stepOf.get(t.column_id),
-			...(t.assignee && { assignee: t.assignee })
-		})),
-		...(rows.length > MAX_ITEMS && { more: rows.length - MAX_ITEMS })
-	};
 }
 
 /** Names the item a refusal concerns, so the agent knows which one to fix. */
@@ -824,7 +798,7 @@ function ticketView(db: DatabaseSync, ctx: ToolContext, ref?: string) {
 	const id = ref === undefined ? ctx.ticketId : ticketIdOf(db, ctx, ref);
 	const t = db
 		.prepare(
-			`SELECT p.key || '-' || t.number AS ref, t.title, t.type, c.name AS "column", t.description, t.docs_required, t.review_approved_at
+			`SELECT p.key || '-' || t.number AS ref, t.title, t.type, c.name AS "column", t.description, t.docs_required
 			FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
 		)
 		.get(id) as {
@@ -834,7 +808,6 @@ function ticketView(db: DatabaseSync, ctx: ToolContext, ref?: string) {
 		column: string;
 		description: string;
 		docs_required: 0 | 1;
-		review_approved_at: string | null;
 	};
 	// The note bodies stay out: notes_get reads one when it is needed.
 	const ticketNotes = linkedNotes(db, ctx, id).map(({ slug, title, relation }) => ({
@@ -849,7 +822,6 @@ function ticketView(db: DatabaseSync, ctx: ToolContext, ref?: string) {
 		column: t.column,
 		description: t.description,
 		docs_required: t.docs_required === 1,
-		review_approved: t.review_approved_at !== null,
 		tasks: board.tasksOf(db, id),
 		comments: recentComments(db, id),
 		...relationsOf(db, ctx, id),

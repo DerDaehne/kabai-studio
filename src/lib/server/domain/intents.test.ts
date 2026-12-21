@@ -239,19 +239,19 @@ describe('returnTicket („zurückgeben“)', () => {
 		['knowledge', 'acceptance', 'draft'],
 		['direct', 'done', 'implement']
 	] as const)(
-		'in %s sends a ticket from %s back to %s with the comment, clears the approval and runs the chain again',
+		'in %s sends a ticket from %s back to %s with the comment, blocks its successor again and runs the chain again',
 		(variant, from, to) => {
 			const s = setup(variant);
 			const profileId = s.profile('Lokal');
 			const id = s.ticket(from);
-			board.approveReview(s.db, user, id);
+			const successor = s.ticket();
+			board.linkRelation(s.db, user, id, successor, 'blocks');
+			expect(board.blockingPredecessors(s.db, successor)).toEqual([]);
 
 			returnTicket(s.db, user, id, 'Die Kopfzeile fehlt.');
 
 			expect(s.stepOf(id)).toBe(to);
-			expect(s.db.prepare('SELECT review_approved_at FROM tickets WHERE id = ?').get(id)).toEqual({
-				review_approved_at: null
-			});
+			expect(board.blockingPredecessors(s.db, successor).map((p) => p.id)).toEqual([id]);
 			expect(
 				s.db.prepare('SELECT author_kind, body FROM comments WHERE ticket_id = ?').all(id)
 			).toEqual([{ author_kind: 'user', body: 'Die Kopfzeile fehlt.' }]);

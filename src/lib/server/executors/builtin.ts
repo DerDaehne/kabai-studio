@@ -60,7 +60,7 @@ export const DEFAULT_MAX_STEPS = 24;
 const REASONING_LIMIT = 20_000;
 const RESULT_LIMIT = 8_000;
 // ponytail: the studio tools that only read; a read tool missing here counts as progress and only makes the guard more lenient
-const READING_TOOLS = new Set(['get_ticket', 'list_workable', 'notes_search', 'notes_get']);
+const READING_TOOLS = new Set(['get_ticket', 'notes_search', 'notes_get']);
 
 /** Works a run in a tool loop on its profile's model (an OpenAI-compatible server, OpenAI or Anthropic), with the studio MCP tools of the run. */
 export function builtinExecutor(

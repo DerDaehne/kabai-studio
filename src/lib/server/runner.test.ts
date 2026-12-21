@@ -19,7 +19,7 @@ import {
 	resumeAll,
 	resumeRun
 } from './domain/halt';
-import { acceptTicket, startTicket } from './domain/intents';
+import { startTicket } from './domain/intents';
 import { finishStep } from './domain/steps';
 import { splitLead } from '../markdown';
 import { ticketLagen } from './lagen';
@@ -2511,6 +2511,9 @@ describe('the chain of runs', () => {
 	);
 });
 
+const columnOf = (s: ReturnType<typeof setup>, step: Step) =>
+	board.columns(s.db, s.projectId).find((c) => c.step === step)!.id;
+
 /** A started successor whose newest run ended its step with back, as the chain leaves it when a predecessor stands before it. */
 function backedSuccessor(s: ReturnType<typeof setup>) {
 	const successor = s.newTicket();
@@ -2537,7 +2540,7 @@ describe('the chain of runs across a blocks predecessor', () => {
 			title: 'Davor',
 			description: 'Voraussetzung',
 			size: 'S',
-			column_id: stepColumn('acceptance')
+			column_id: stepColumn('implement')
 		}).id;
 		board.linkRelation(s.db, user, predecessor, successor, 'blocks');
 		const followUps = () =>
@@ -2547,10 +2550,10 @@ describe('the chain of runs across a blocks predecessor', () => {
 		return { s, fake, runner, successor, predecessor, stepColumn, followUps };
 	}
 
-	it('queues one follow-up run when the predecessor is accepted', async () => {
+	it('queues one follow-up run when the predecessor reaches acceptance', async () => {
 		const g = gated();
 		expect(g.followUps()).toEqual([]);
-		acceptTicket(g.s.db, user, g.predecessor);
+		board.moveTicket(g.s.db, user, g.predecessor, g.stepColumn('acceptance'));
 		await flush();
 		expect(g.followUps()).toHaveLength(1);
 	});
@@ -2562,9 +2565,8 @@ describe('the chain of runs across a blocks predecessor', () => {
 		expect(g.followUps()).toHaveLength(1);
 	});
 
-	it('queues one follow-up run when the critique approves the predecessor and review approval suffices', async () => {
+	it('queues one follow-up run when the critique passes the predecessor on to acceptance', async () => {
 		const g = gated();
-		board.setBlocksSatisfiedAt(g.s.db, user, g.s.projectId, 'review_ok');
 		board.moveTicket(g.s.db, user, g.predecessor, g.stepColumn('critique'));
 		board.completeTasks(
 			g.s.db,
@@ -2583,7 +2585,7 @@ describe('the chain of runs across a blocks predecessor', () => {
 		});
 		await flush();
 
-		expect(g.followUps()).toHaveLength(1); // approval and move both fire, one run results
+		expect(g.followUps()).toHaveLength(1);
 	});
 
 	it.each(['stop', 'pause'] as const)(
@@ -2613,7 +2615,7 @@ describe('a failing follow-up run', () => {
 		const successor = backedSuccessor(s);
 		const predecessor = board.createTicket(s.db, user, s.projectId, {
 			title: 'Davor',
-			column_id: board.columns(s.db, s.projectId).find((c) => c.step === 'acceptance')!.id
+			column_id: columnOf(s, 'implement')
 		}).id;
 		board.linkRelation(s.db, user, predecessor, successor, 'blocks');
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -2624,12 +2626,12 @@ describe('a failing follow-up run', () => {
 		const unsubscribe = subscribe((e) => seen.push(e.type));
 		let thrown: unknown;
 		try {
-			acceptTicket(s.db, user, predecessor);
+			board.moveTicket(s.db, user, predecessor, columnOf(s, 'acceptance'));
 		} catch (err) {
 			thrown = err;
 		}
 		unsubscribe();
-		expect(board.ticket(s.db, predecessor).column_step).toBe('done');
+		expect(board.ticket(s.db, predecessor).column_step).toBe('acceptance');
 		expect({ thrown: String(thrown), seen }).toEqual({
 			thrown: 'undefined',
 			seen: ['ticket.moved']
@@ -2647,12 +2649,12 @@ describe('the order of events around a follow-up run', () => {
 		const successor = backedSuccessor(s);
 		const predecessor = board.createTicket(s.db, user, s.projectId, {
 			title: 'Davor',
-			column_id: board.columns(s.db, s.projectId).find((c) => c.step === 'acceptance')!.id
+			column_id: columnOf(s, 'implement')
 		}).id;
 		board.linkRelation(s.db, user, predecessor, successor, 'blocks');
 		const seen: string[] = [];
 		const unsubscribe = subscribe((e) => seen.push(e.type));
-		acceptTicket(s.db, user, predecessor);
+		board.moveTicket(s.db, user, predecessor, columnOf(s, 'acceptance'));
 		await flush();
 		unsubscribe();
 		expect(seen.filter((t) => t === 'ticket.moved' || t === 'run.created')).toEqual([
@@ -2662,48 +2664,18 @@ describe('the order of events around a follow-up run', () => {
 	});
 });
 
-describe('the review approval of a predecessor', () => {
-	it('queues one follow-up run on the approval alone, without any move', async () => {
-		const s = setup();
-		start(s.db, { builtin: fakeExecutor().executor });
-		board.setBlocksSatisfiedAt(s.db, user, s.projectId, 'review_ok');
-		const successor = backedSuccessor(s);
-		const predecessor = board.createTicket(s.db, user, s.projectId, {
-			title: 'Davor',
-			column_id: board.columns(s.db, s.projectId).find((c) => c.step === 'acceptance')!.id
-		}).id;
-		board.linkRelation(s.db, user, predecessor, successor, 'blocks');
-		await flush();
-		expect(s.db.prepare("SELECT count(*) AS n FROM runs WHERE trigger = 'on_enter'").get()).toEqual(
-			{ n: 0 }
-		);
-
-		board.approveReview(s.db, user, predecessor);
-		await flush();
-
-		expect(s.db.prepare("SELECT count(*) AS n FROM runs WHERE trigger = 'on_enter'").get()).toEqual(
-			{ n: 1 }
-		);
-	});
-});
-
 describe('the chain across a blocks predecessor after a restart', () => {
-	/** Successors waiting behind one predecessor that is not done yet; no runner has been started. */
+	/** Successors waiting behind one predecessor that has not reached acceptance yet; no runner has been started. */
 	function behindPredecessor() {
 		const s = setup();
 		const predecessor = board.createTicket(s.db, user, s.projectId, {
 			title: 'Davor',
-			column_id: board.columns(s.db, s.projectId).find((c) => c.step === 'acceptance')!.id
+			column_id: columnOf(s, 'implement')
 		}).id;
 		const behind = (successor: number) =>
 			board.linkRelation(s.db, user, predecessor, successor, 'blocks');
 		const finishPredecessor = () =>
-			board.moveTicket(
-				s.db,
-				user,
-				predecessor,
-				board.columns(s.db, s.projectId).find((c) => c.step === 'done')!.id
-			);
+			board.moveTicket(s.db, user, predecessor, columnOf(s, 'acceptance'));
 		const followUps = (ticketId: number) =>
 			(
 				s.db
@@ -2764,9 +2736,8 @@ describe('the chain across a blocks predecessor after a restart', () => {
 		g.behind(backedSuccessor(g.s));
 		const second = board.createTicket(g.s.db, user, g.s.projectId, {
 			title: 'Auch davor',
-			column_id: board.columns(g.s.db, g.s.projectId).find((c) => c.step === 'acceptance')!.id
+			column_id: columnOf(g.s, 'acceptance')
 		}).id;
-		acceptTicket(g.s.db, user, second);
 		const good = backedSuccessor(g.s);
 		board.linkRelation(g.s.db, user, second, good, 'blocks');
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});

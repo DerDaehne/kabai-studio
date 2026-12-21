@@ -840,14 +840,14 @@ describe('016 on a database at 015 with both template generations in real use', 
 		]);
 	});
 
-	it('keeps questions, runs, tool and review approvals; only runs of dropped columns lose their column, explicitly', () => {
+	it('keeps questions, runs and tool approvals; only runs of dropped columns lose their column, explicitly', () => {
 		const db = dbBefore016();
 		const rows = (sql: string) => db.prepare(sql).all();
 		const QUESTIONS = 'SELECT * FROM questions ORDER BY id';
 		const RUNS = 'SELECT * FROM runs ORDER BY id';
 		const RUN_EVENTS = 'SELECT * FROM run_events ORDER BY run_id, seq';
 		const TICKETS =
-			'SELECT id, project_id, number, title, description, docs_required, assignee, position, created_at, updated_at, review_approved_at, review_approved_by, moved_by FROM tickets ORDER BY id';
+			'SELECT id, project_id, number, title, description, docs_required, assignee, position, created_at, updated_at, moved_by FROM tickets ORDER BY id';
 		const before = {
 			questions: rows(QUESTIONS),
 			runs: rows(RUNS),
@@ -878,12 +878,7 @@ describe('016 on a database at 015 with both template generations in real use', 
 			expect(board.ticket(db, id).column_step).toBe(stepOfTicket(db)[id]);
 			expect(board.allowedMoves(db, id, human)).toHaveLength(6);
 		}
-		expect(board.workableTickets(db, 1).map((t) => t.ref)).toEqual([
-			'OLD-1',
-			'OLD-6',
-			'OLD-7',
-			'OLD-3'
-		]);
+		expect(board.blockingPredecessors(db, 102).map((t) => t.ref)).toEqual(['OLD-1']);
 		expect(questions.latestOpenQuestion(db, 118)).toMatchObject({ id: 2, question: 'Wie streng?' });
 		expect(liveState(db)).toMatchObject({ openQuestions: 2, activeRuns: 1 });
 
@@ -1432,16 +1427,6 @@ describe('core schema', () => {
 			/FOREIGN KEY/
 		],
 		['deleting a column that holds tickets', 'DELETE FROM columns WHERE id = 10', /FOREIGN KEY/],
-		[
-			'unknown blocks_satisfied_at',
-			"UPDATE projects SET blocks_satisfied_at = 'review' WHERE id = 1",
-			/CHECK/
-		],
-		[
-			'review approval without actor',
-			'UPDATE tickets SET review_approved_at = CURRENT_TIMESTAMP WHERE id = 100',
-			/CHECK/
-		],
 		['actor not JSON', "UPDATE tickets SET moved_by = 'dev' WHERE id = 100", /CHECK/],
 		[
 			'profile with a plain-text key instead of a reference',
@@ -1653,6 +1638,58 @@ describe('notes schema', () => {
 	});
 });
 
+describe('023 dropping the review approval on a database at 022 with an approved ticket', () => {
+	const DROPPED = {
+		tickets: ['review_approved_at', 'review_approved_by'],
+		projects: ['blocks_satisfied_at']
+	};
+	function dbAt022() {
+		const db = dbBefore019();
+		db.exec("UPDATE projects SET blocks_satisfied_at = 'review_ok' WHERE id = 1");
+		migrate(db, shippedBefore('/migrations/023'));
+		return db;
+	}
+	const columnsOf = (db: ReturnType<typeof openDb>, table: string) =>
+		db
+			.prepare(`SELECT name FROM pragma_table_info('${table}') ORDER BY cid`)
+			.all()
+			.map((c) => String(c.name));
+	const without = (rows: Record<string, unknown>[], dropped: string[]) =>
+		rows.map((row) =>
+			Object.fromEntries(Object.entries(row).filter(([key]) => !dropped.includes(key)))
+		);
+
+	it('keeps every row of every table with all its other columns, and nothing points into the void', () => {
+		const db = dbAt022();
+		const { tickets, projects, ...before } = everyRow(db);
+		expect(tickets.filter((t) => t.review_approved_at !== null)).toHaveLength(1);
+
+		expect(migrate(db)).toEqual(['023_drop_review_approval.sql']);
+
+		const after = everyRow(db);
+		expect(after.tickets).toEqual(without(tickets, DROPPED.tickets));
+		expect(after.projects).toEqual(without(projects, DROPPED.projects));
+		const { tickets: _t, projects: _p, ...rest } = after;
+		expect(rest).toEqual(before);
+		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+		expect(migrate(db)).toEqual([]);
+	});
+
+	it('removes exactly the three columns and leaves the rest of both tables as they were', () => {
+		const db = dbAt022();
+		const before = { tickets: columnsOf(db, 'tickets'), projects: columnsOf(db, 'projects') };
+
+		migrate(db);
+
+		expect(columnsOf(db, 'tickets')).toEqual(
+			before.tickets.filter((name) => !DROPPED.tickets.includes(name))
+		);
+		expect(columnsOf(db, 'projects')).toEqual(
+			before.projects.filter((name) => !DROPPED.projects.includes(name))
+		);
+	});
+});
+
 describe('022 one active run per ticket', () => {
 	const ACTIVE = ['queued', 'running', 'waiting_approval'];
 	const insertRun = (db: ReturnType<typeof openDb>, ticketId: number, state: string) =>
@@ -1681,7 +1718,10 @@ describe('022 one active run per ticket', () => {
 		const before131 = states(db, 131);
 		const commentsBefore = commentsOn(db, 122).length;
 
-		expect(migrate(db)).toEqual(['022_one_active_run_per_ticket.sql']);
+		expect(migrate(db)).toEqual([
+			'022_one_active_run_per_ticket.sql',
+			'023_drop_review_approval.sql'
+		]);
 
 		expect(states(db, 122)).toEqual([
 			{ id: 4, state: 'running' },
@@ -1729,7 +1769,10 @@ describe('022 one active run per ticket', () => {
 			INSERT INTO comments (ticket_id, author_kind, author, body, run_id) VALUES (1, 'agent', 'a', 'x', 3);
 		`);
 
-		expect(migrate(db)).toEqual(['022_one_active_run_per_ticket.sql']);
+		expect(migrate(db)).toEqual([
+			'022_one_active_run_per_ticket.sql',
+			'023_drop_review_approval.sql'
+		]);
 
 		const rows = db
 			.prepare(

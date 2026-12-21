@@ -5,7 +5,7 @@ import {
 	columns,
 	hasLinkedNote,
 	ticket,
-	writeApproval,
+	assertNotOwnWork,
 	writeMove,
 	type Column,
 	type Ticket
@@ -141,9 +141,9 @@ export function finishStep(
 			return block(db, actor, t, disputeQuestion(db, t, input.summary));
 		const cols = columns(db, t.project_id);
 		const to = input.result === 'done' ? nextColumn(db, t, cols) : backColumn(t, cols);
-		if (input.result === 'done' && t.column_step === 'critique') writeApproval(db, emit, actor, t);
+		if (input.result === 'done' && t.column_step === 'critique') assertNotOwnWork(db, actor, t);
 		appendComment(db, emit, actor, t, input.summary);
-		writeMove(db, emit, actor, t, to, cols);
+		writeMove(db, emit, actor, t, to);
 		recordStepResult(db, actor, input.result);
 		return outcomeOf(to.step, to.phase);
 	});

@@ -48,8 +48,7 @@ export function startTicket(
 				emit,
 				actor,
 				t,
-				cols.find((c) => c.phase === 'work')!,
-				cols
+				cols.find((c) => c.phase === 'work')!
 			);
 		}
 		const runId = queueRunForHuman(db, emit, actor, t, profileId);
@@ -76,7 +75,7 @@ export function acceptTicket(db: DatabaseSync, actor: Actor, ticketId: number) {
 
 /**
  * „zurückgeben“: sends an accepted or finished ticket with the human's comment back to the work step before the
- * critique. Moving back clears the review approval, and the chain runs again from there.
+ * critique. The ticket stops counting as finished for its successors, and the chain runs again from there.
  */
 export function returnTicket(
 	db: DatabaseSync,
@@ -91,7 +90,7 @@ export function returnTicket(
 		const cols = columns(db, t.project_id);
 		const beforeCritique = cols[cols.findIndex((c) => c.step === 'critique') - 1];
 		appendComment(db, emit, actor, t, comment);
-		writeMove(db, emit, actor, t, beforeCritique, cols);
+		writeMove(db, emit, actor, t, beforeCritique);
 		return { runId: queueRunForHuman(db, emit, actor, t) };
 	});
 }

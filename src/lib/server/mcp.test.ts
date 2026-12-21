@@ -117,7 +117,7 @@ async function callTool(serve: Serve, token: string, name: string, args: object)
 }
 
 const DOMAIN_FUNCTION_NAMES =
-	/\b(completeTask|deleteTask|allowedMoves|workableTickets|unlinkRelation|createNote|updateNote|getNote|searchNotes|archiveNote|linkTicket|moveTicket|addTask)\b/;
+	/\b(completeTask|deleteTask|allowedMoves|unlinkRelation|createNote|updateNote|getNote|searchNotes|archiveNote|linkTicket|moveTicket|addTask)\b/;
 
 describe('run token', () => {
 	it('answers 401 without a token or with an unknown one', async () => {
@@ -215,7 +215,7 @@ describe('scope of a run', () => {
 });
 
 describe('get_ticket', () => {
-	it('shows tasks with ids, the last ten comments, relations as waits_for/blocks and the approval state', async () => {
+	it('shows tasks with ids, the last ten comments, relations as waits_for/blocks', async () => {
 		const { db, call, startRun, ticket, place } = setup();
 		const [open, finished, own, successor, epic] = [
 			ticket('Offen'),
@@ -239,9 +239,9 @@ describe('get_ticket', () => {
 		expect(body).toMatchObject({
 			ref: 'STU-3',
 			title: 'Eigenes',
-			column: 'Backlog',
-			review_approved: false
+			column: 'Backlog'
 		});
+		expect(body).not.toHaveProperty('review_approved');
 		expect(body.tasks).toEqual([
 			{ id: a, title: 'A', done: true },
 			{ id: b, title: 'B', done: false }
@@ -257,9 +257,19 @@ describe('get_ticket', () => {
 		expect(body.blocks).toEqual([{ ref: 'STU-4', title: 'Danach', column: 'Umsetzen' }]);
 		expect(body.parent).toEqual([{ ref: 'STU-5', title: 'Epic', column: 'Umsetzen' }]);
 		expect(body).not.toHaveProperty('allowed_moves');
+	});
 
-		board.approveReview(db, user, own);
-		expect((await call(token, 'get_ticket')).body.review_approved).toBe(true);
+	it('stops listing a predecessor in acceptance as blocking, and lists it again once it moves back', async () => {
+		const { db, col, call, startRun, ticket } = setup();
+		const [predecessor, own] = [ticket('Davor'), ticket('Eigenes')];
+		board.linkRelation(db, user, predecessor, own, 'blocks');
+		const { token } = startRun(own);
+		const blocking = async () => (await call(token, 'get_ticket')).body.waits_for[0].blocking;
+		expect(await blocking()).toBe(true);
+		board.moveTicket(db, user, predecessor, col.Abnahme);
+		expect(await blocking()).toBe(false);
+		board.moveTicket(db, user, predecessor, col.Umsetzen);
+		expect(await blocking()).toBe(true);
 	});
 });
 
@@ -281,7 +291,7 @@ describe('tools an agent no longer has', () => {
 		expect((await call(token, 'get_ticket')).body).not.toHaveProperty('allowed_moves');
 	});
 
-	it('approves in critique only through finish_step with done, from a run other than the author', async () => {
+	it('passes critique only through finish_step with done, from a run other than the author', async () => {
 		const { db, call, startRun, ticket, place } = setup();
 		const own = ticket();
 		place(own, 'Umsetzen');
@@ -289,13 +299,12 @@ describe('tools an agent no longer has', () => {
 		await call(author.token, 'finish_step', { result: 'done', summary: 'Umgesetzt' });
 		runs.finishRun(db, system, author.runId, { state: 'succeeded' });
 		const critic = startRun(own);
-		expect((await call(critic.token, 'get_ticket')).body.review_approved).toBe(false);
 		const done = await call(critic.token, 'finish_step', {
 			result: 'done',
 			summary: 'Nicht widerlegt'
 		});
 		expect(done.isError).toBe(false);
-		expect((await call(critic.token, 'get_ticket')).body.review_approved).toBe(true);
+		expect(done.body).toMatchObject({ next: 'acceptance' });
 	});
 });
 
@@ -467,51 +476,6 @@ describe('link_tickets', () => {
 			'not_found'
 		);
 		expect(writableRows(db)).toBe(before);
-	});
-});
-
-describe('list_workable', () => {
-	it('lists only tickets whose predecessors are done, or approved (acceptance) when the project counts review_ok', async () => {
-		const { db, projectId, call, startRun, ticket, place } = setup();
-		const own = ticket('Eigenes');
-		const [done, approved, open] = [ticket('Fertig'), ticket('Freigegeben'), ticket('Offen')];
-		const [afterDone, afterApproved, afterOpen] = [
-			ticket('Nach Fertig'),
-			ticket('Nach Freigabe'),
-			ticket('Nach Offen')
-		];
-		place(done, 'Fertig');
-		place(approved, 'Kritik');
-		board.approveReview(db, user, approved);
-		board.linkRelation(db, user, done, afterDone, 'blocks');
-		board.linkRelation(db, user, approved, afterApproved, 'blocks');
-		board.linkRelation(db, user, open, afterOpen, 'blocks');
-		const { runId, token } = startRun(own);
-		const workable = async () => (await call(token, 'list_workable')).body;
-
-		expect((await workable()).tickets).toEqual([
-			{ ref: 'STU-1', title: 'Eigenes', step: 'implement', assignee: `agent (Run ${runId})` },
-			{ ref: 'STU-4', title: 'Offen', step: 'implement' },
-			{ ref: 'STU-5', title: 'Nach Fertig', step: 'implement' },
-			{ ref: 'STU-3', title: 'Freigegeben', step: 'critique' }
-		]);
-		board.setBlocksSatisfiedAt(db, user, projectId, 'review_ok');
-		expect((await workable()).tickets.map((t: { ref: string }) => t.ref)).toEqual([
-			'STU-1',
-			'STU-4',
-			'STU-5',
-			'STU-6',
-			'STU-3'
-		]);
-	});
-
-	it('answers with at most 50 tickets and says how many more there are', async () => {
-		const { call, startRun, ticket } = setup();
-		const { token } = startRun(ticket());
-		for (let i = 0; i < 52; i++) ticket();
-		const { body } = await call(token, 'list_workable');
-		expect(body.tickets).toHaveLength(50);
-		expect(body.more).toBe(3);
 	});
 });
 
@@ -1170,7 +1134,6 @@ describe('token budget', () => {
 			'get_ticket',
 			'link_note_to_ticket',
 			'link_tickets',
-			'list_workable',
 			'notes_create',
 			'notes_get',
 			'notes_link',
@@ -1558,15 +1521,11 @@ describe('finish_step with done checks the exit conditions of the step', () => {
 	});
 
 	it.each(['software', 'knowledge', 'direct'] as const)(
-		'critique in %s approves the review and hands the ticket to the human for acceptance',
+		'critique in %s hands the ticket to the human for acceptance',
 		async (variant) => {
 			const w = inStep(variant, 'critique');
 			expect((await w.finish('done')).body).toMatchObject({ next: 'acceptance', then: 'human' });
 			expect(w.stepOf()).toBe('acceptance');
-			expect(
-				w.db.prepare('SELECT review_approved_by FROM tickets WHERE id = ?').get(w.id)
-					?.review_approved_by
-			).toBe(JSON.stringify({ kind: 'agent', runId: w.runId }));
 		}
 	);
 
@@ -1640,14 +1599,9 @@ describe('finish_step with back', () => {
 		expect(w.stepOf()).toBe(to);
 	});
 
-	it('clears the review approval and leaves the findings as the run’s comment', async () => {
+	it('leaves the findings as the run’s comment', async () => {
 		const w = inStep('software', 'critique');
-		board.approveReview(w.db, user, w.id);
 		await w.finish('back', 'Finding: the export drops the header row.');
-		expect(
-			w.db.prepare('SELECT review_approved_at FROM tickets WHERE id = ?').get(w.id)
-				?.review_approved_at
-		).toBeNull();
 		expect(w.db.prepare('SELECT body, run_id FROM comments WHERE ticket_id = ?').all(w.id)).toEqual(
 			[{ body: 'Finding: the export drops the header row.', run_id: w.runId }]
 		);

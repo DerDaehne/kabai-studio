@@ -45,7 +45,6 @@ export function limits(): Limits {
 }
 
 const SYSTEM: Actor = { kind: 'system' };
-const PREDECESSOR_EVENTS = new Set(['ticket.moved', 'ticket.review_approved']);
 const WAKING_EVENTS = new Set([
 	'run.created',
 	'run.state_changed',
@@ -440,7 +439,7 @@ class Runner {
 			if (WAKING_EVENTS.has(event.type)) this.wake();
 			if (event.type === 'machine.disconnected') this.armDeadMan(String(event.name));
 			if (event.type === 'machine.connected') this.disarmDeadMan(String(event.name));
-			if (PREDECESSOR_EVENTS.has(event.type) && typeof event.ticketId === 'number')
+			if (event.type === 'ticket.moved' && typeof event.ticketId === 'number')
 				queueMicrotask(() => continueSuccessors(this.db, event.ticketId as number));
 		});
 		this.claimQueuedRuns();

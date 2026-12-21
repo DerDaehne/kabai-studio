@@ -45,7 +45,7 @@ export type Move = {
 	blockers: Blocker[];
 };
 
-/** Ticket fields that can be set directly — the column changes only through moveTicket, the approval only through approveReview. */
+/** Ticket fields that can be set directly — the column changes only through moveTicket. */
 const FIELDS = [
 	'title',
 	'description',
@@ -76,12 +76,7 @@ export function ticket(db: DatabaseSync, id: number): Ticket {
 			FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
 		)
 		.get(id) as Ticket | undefined;
-	if (!t)
-		throw new DomainError(
-			'not_found',
-			`Ticket ${id} gibt es nicht.`,
-			'Prüfe die Ticket-ID; workableTickets listet die Tickets eines Projekts.'
-		);
+	if (!t) throw new DomainError('not_found', `Ticket ${id} gibt es nicht.`, 'Prüfe die Ticket-ID.');
 	return t;
 }
 
@@ -334,26 +329,6 @@ function checkNewProject(db: DatabaseSync, p: { key: string; name: string }) {
 		);
 }
 
-export function setBlocksSatisfiedAt(
-	db: DatabaseSync,
-	actor: Actor,
-	projectId: number,
-	value: 'done' | 'review_ok'
-) {
-	tx(db, (emit) => {
-		if (
-			!db.prepare('UPDATE projects SET blocks_satisfied_at = ? WHERE id = ?').run(value, projectId)
-				.changes
-		)
-			throw new DomainError(
-				'not_found',
-				`Projekt ${projectId} gibt es nicht.`,
-				'Prüfe die Projekt-ID.'
-			);
-		emit({ type: 'project.updated', projectId, actor, blocksSatisfiedAt: value });
-	});
-}
-
 /** Number = project counter + 1; without `column_id` the ticket lands in the backlog. */
 export function createTicket(
 	db: DatabaseSync,
@@ -450,7 +425,7 @@ export function applyMove(db: DatabaseSync, emit: Emit, actor: Actor, t: Ticket,
 	const cols = columns(db, t.project_id);
 	const to = targetColumn(t, cols, columnId);
 	assertMoveAllowed(db, actor, t, to);
-	writeMove(db, emit, actor, t, to, cols);
+	writeMove(db, emit, actor, t, to);
 }
 
 function targetColumn(t: Ticket, cols: Column[], columnId: number): Column {
@@ -465,21 +440,10 @@ function targetColumn(t: Ticket, cols: Column[], columnId: number): Column {
 }
 
 /** Writes a move inside an open transaction without the reachability rules; callers check their own. */
-export function writeMove(
-	db: DatabaseSync,
-	emit: Emit,
-	actor: Actor,
-	t: Ticket,
-	to: Column,
-	cols: Column[]
-) {
+export function writeMove(db: DatabaseSync, emit: Emit, actor: Actor, t: Ticket, to: Column) {
 	db.prepare(
 		'UPDATE tickets SET column_id = ?, moved_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
 	).run(to.id, JSON.stringify(actor), t.id);
-	if (invalidatesApproval(t, to, cols))
-		db.prepare(
-			'UPDATE tickets SET review_approved_at = NULL, review_approved_by = NULL WHERE id = ?'
-		).run(t.id);
 	emit({
 		type: 'ticket.moved',
 		projectId: t.project_id,
@@ -534,30 +498,10 @@ function assertMoveAllowed(db: DatabaseSync, actor: Actor, t: Ticket, to: Column
 		);
 }
 
-/** The approval is good for the reviewed state; it clears only when the ticket moves back to an earlier step. */
-function invalidatesApproval(t: Ticket, to: Column, cols: Column[]): boolean {
-	return cols.indexOf(to) < cols.findIndex((c) => c.id === t.column_id);
-}
-
-/** Review approval. The human may always; an agent only in the critique step and not after it moved the ticket last. */
-export function approveReview(db: DatabaseSync, actor: Actor, ticketId: number) {
-	tx(db, (emit) => {
-		const t = ticket(db, ticketId);
-		if (actor.kind !== 'user' && t.column_step !== 'critique')
-			throw new DomainError(
-				'not_in_review',
-				`${t.ref} liegt in „${t.column_name}“, nicht in der Kritik; ein Agent gibt nur in der Kritik frei.`,
-				'Freigeben gehört zur Review-Rolle. Halte dein Ergebnis als Kommentar fest; freigeben kann ein Review-Run oder der Mensch.'
-			);
-		writeApproval(db, emit, actor, t);
-	});
-}
-
 /**
- * Writes the review approval inside an open transaction; an agent never approves a ticket it moved last, also not in a
- * run that resumes the one that moved it.
+ * An agent never finishes the critique of a ticket it moved last, also not in a run that resumes the one that moved it.
  */
-export function writeApproval(db: DatabaseSync, emit: Emit, actor: Actor, t: Ticket) {
+export function assertNotOwnWork(db: DatabaseSync, actor: Actor, t: Ticket) {
 	const last = t.moved_by === null ? null : (JSON.parse(t.moved_by) as Actor);
 	// ponytail: "author of the last work" ≈ whoever moved the ticket last; compare the last working run or its profile once that distinction matters
 	if (actor.kind !== 'user' && last?.kind === actor.kind && sameRunChain(db, last, actor))
@@ -566,10 +510,6 @@ export function writeApproval(db: DatabaseSync, emit: Emit, actor: Actor, t: Tic
 			`${t.ref} wurde zuletzt von dir (${label(actor)}) verschoben — eigene Arbeit darfst du nicht freigeben.`,
 			'Die Freigabe erteilt ein anderer Agent (Review-Run) oder der Mensch. Halte dein Ergebnis als Kommentar fest.'
 		);
-	db.prepare(
-		'UPDATE tickets SET review_approved_at = CURRENT_TIMESTAMP, review_approved_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-	).run(JSON.stringify(actor), t.id);
-	emit({ type: 'ticket.review_approved', projectId: t.project_id, ticketId: t.id, actor });
 }
 
 const sameRunChain = (db: DatabaseSync, a: Actor, b: Actor) =>
@@ -577,49 +517,23 @@ const sameRunChain = (db: DatabaseSync, a: Actor, b: Actor) =>
 		? a.runId === b.runId
 		: chainRootOf(db, a.runId) === chainRootOf(db, b.runId);
 
-/** SQL condition for an unfinished `blocks` predecessor `b` in column `bc`, judged by the successor's project `p`. */
-export const PREDECESSOR_OPEN = `bc.phase <> 'done' AND NOT (p.blocks_satisfied_at = 'review_ok' AND b.review_approved_at IS NOT NULL)`;
-
-/**
- * Tickets without unfinished blocks predecessors and without an open question, excluding done ones. A predecessor is unfinished until it is done —
- * with `blocks_satisfied_at = 'review_ok'` its review approval suffices.
- */
-export function workableTickets(db: DatabaseSync, projectId: number, columnId?: number) {
-	return db
-		.prepare(
-			`SELECT t.id, p.key || '-' || t.number AS ref, t.title, t.type, t.column_id, t.assignee
-			FROM tickets t JOIN columns c ON c.id = t.column_id JOIN projects p ON p.id = t.project_id
-			WHERE t.project_id = ?1 AND (?2 IS NULL OR t.column_id = ?2) AND c.phase <> 'done'
-				AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.ticket_id = t.id AND ${OPEN_QUESTION})
-				AND NOT EXISTS (
-					SELECT 1 FROM ticket_relations r JOIN tickets b ON b.id = r.from_ticket_id JOIN columns bc ON bc.id = b.column_id
-					WHERE r.to_ticket_id = t.id AND r.type = 'blocks' AND ${PREDECESSOR_OPEN})
-			ORDER BY c.position, t.position, t.number`
-		)
-		.all(projectId, columnId ?? null) as {
-		id: number;
-		ref: string;
-		title: string;
-		type: 'ticket' | 'epic';
-		column_id: number;
-		assignee: string | null;
-	}[];
-}
+/** SQL condition for an unfinished `blocks` predecessor in column `bc`: one that has not reached acceptance. */
+export const PREDECESSOR_OPEN = "bc.phase NOT IN ('acceptance', 'done')";
 
 export type Predecessor = { id: number; ref: string; title: string; column: string };
 
-/** The `blocks` predecessors that keep a ticket out of `workableTickets`. */
+/** The `blocks` predecessors that keep a ticket from moving on. */
 export function blockingPredecessors(db: DatabaseSync, ticketId: number): Predecessor[] {
 	const t = ticket(db, ticketId);
 	return db
 		.prepare(
 			`SELECT b.id, bp.key || '-' || b.number AS ref, b.title, bc.name AS "column"
 			FROM ticket_relations r JOIN tickets b ON b.id = r.from_ticket_id JOIN projects bp ON bp.id = b.project_id
-			JOIN columns bc ON bc.id = b.column_id JOIN projects p ON p.id = ?2
+			JOIN columns bc ON bc.id = b.column_id
 			WHERE r.to_ticket_id = ?1 AND r.type = 'blocks' AND ${PREDECESSOR_OPEN}
 			ORDER BY b.project_id, b.number`
 		)
-		.all(t.id, t.project_id) as Predecessor[];
+		.all(t.id) as Predecessor[];
 }
 
 export function addTask(

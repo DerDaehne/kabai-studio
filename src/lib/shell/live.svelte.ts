@@ -88,7 +88,6 @@ const STATE_CHANGES = new Set([
 	'ticket.moved',
 	'ticket.deleted',
 	'project.created',
-	'project.updated',
 	'runner.halted',
 	'runner.released',
 	// a queued run of a machine's pool waits for another reason once the machine comes or goes

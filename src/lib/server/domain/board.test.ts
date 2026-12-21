@@ -479,132 +479,6 @@ describe('allowedMoves', () => {
 	});
 });
 
-describe('review approval', () => {
-	it('rejects self-approval and allows another agent and the human to approve', () => {
-		const { db, ticket, place, col } = setup();
-		const id = ticket();
-		place(id, 'critique');
-		db.prepare('UPDATE tickets SET moved_by = ? WHERE id = ?').run(JSON.stringify(dev), id);
-		const err = caught(() => board.approveReview(db, dev, id));
-		expect(err.code).toBe('self_approval');
-		expect(err.hint).toContain('anderer Agent');
-		board.approveReview(db, reviewer, id);
-		const row = db
-			.prepare('SELECT review_approved_at, review_approved_by FROM tickets WHERE id = ?')
-			.get(id);
-		expect(row?.review_approved_at).not.toBeNull();
-		expect(JSON.parse(row?.review_approved_by as string)).toEqual(reviewer);
-
-		board.moveTicket(db, user, id, col.implement);
-		board.moveTicket(db, user, id, col.critique);
-		board.approveReview(db, user, id); // the human may always approve
-	});
-
-	it('lets an agent approve only in the critique step, whatever the column is called, the human in any column', () => {
-		const { db, ticket, place, col } = setup();
-		const id = ticket();
-		const err = caught(() => board.approveReview(db, reviewer, id));
-		expect(err.code).toBe('not_in_review');
-		expect(err.message).toContain('STU-1');
-		expect(err.message).toContain('„Backlog“');
-		expect(
-			db.prepare('SELECT review_approved_at AS at FROM tickets WHERE id = ?').get(id)?.at
-		).toBeNull();
-		board.approveReview(db, user, id);
-
-		db.prepare("UPDATE columns SET name = 'Prüfung' WHERE id = ?").run(col.critique);
-		place(id, 'critique');
-		board.approveReview(db, reviewer, id);
-	});
-
-	it('clears the approval when moved back to implement and keeps it when moved on to acceptance and done', () => {
-		const { db, ticket, place, col } = setup();
-		const approved = (id: number) =>
-			db.prepare('SELECT review_approved_at AS at FROM tickets WHERE id = ?').get(id)?.at !== null;
-		const id = ticket();
-		place(id, 'critique');
-		board.approveReview(db, reviewer, id);
-		board.moveTicket(db, user, id, col.implement);
-		expect(approved(id)).toBe(false);
-
-		board.moveTicket(db, user, id, col.critique);
-		board.approveReview(db, reviewer, id);
-		board.moveTicket(db, user, id, col.acceptance);
-		expect(approved(id)).toBe(true);
-		board.moveTicket(db, user, id, col.done);
-		expect(approved(id)).toBe(true);
-	});
-
-	it('clears the approval when the human reopens a done ticket into earlier work', () => {
-		const { db, ticket, place, col } = setup();
-		const approved = (id: number) =>
-			db.prepare('SELECT review_approved_at AS at FROM tickets WHERE id = ?').get(id)?.at !== null;
-		const id = ticket();
-		place(id, 'critique');
-		board.approveReview(db, reviewer, id);
-		board.moveTicket(db, user, id, col.done);
-		expect(approved(id)).toBe(true);
-		board.moveTicket(db, user, id, col.implement);
-		expect(approved(id)).toBe(false);
-	});
-
-	it('keeps a predecessor approved in critique unblocking its successor after it moves on to acceptance (review_ok)', () => {
-		const { db, projectId, ticket, place, col } = setup();
-		const [a, b] = [ticket(), ticket()];
-		board.linkRelation(db, user, a, b, 'blocks');
-		board.setBlocksSatisfiedAt(db, user, projectId, 'review_ok');
-		place(a, 'critique');
-		board.approveReview(db, reviewer, a);
-		board.moveTicket(db, user, a, col.acceptance);
-		expect(board.workableTickets(db, projectId, col.backlog).map((r) => r.ref)).toEqual(['STU-2']);
-	});
-});
-
-describe('workableTickets', () => {
-	const refs = (rows: { ref: string }[]) => rows.map((r) => r.ref);
-
-	it('hides tickets with unfinished blocks predecessors', () => {
-		const { db, projectId, ticket, place, col } = setup();
-		const [a, b] = [ticket(), ticket()];
-		const done = ticket();
-		place(done, 'done');
-		board.linkRelation(db, user, a, b, 'blocks');
-		expect(refs(board.workableTickets(db, projectId))).toEqual(['STU-1']);
-		place(a, 'done');
-		expect(refs(board.workableTickets(db, projectId))).toEqual(['STU-2']);
-		expect(refs(board.workableTickets(db, projectId, col.implement))).toEqual([]);
-	});
-
-	it('hides a ticket while it waits for the human: from the question until the answer, again after the answer is retracted', () => {
-		const { db, projectId, ticket, place } = setup();
-		const [asking, other] = [ticket(), ticket()];
-		place(asking, 'implement');
-		place(other, 'implement');
-		const { id } = questions.requestHuman(db, dev, asking, { question: 'A oder B?' });
-		expect(refs(board.workableTickets(db, projectId))).toEqual(['STU-2']);
-
-		questions.answerQuestion(db, user, id, { text: 'A' });
-		expect(refs(board.workableTickets(db, projectId))).toEqual(['STU-1', 'STU-2']);
-		questions.retractAnswer(db, user, id);
-		expect(refs(board.workableTickets(db, projectId))).toEqual(['STU-2']);
-	});
-
-	it('respects blocks_satisfied_at: done versus review_ok', () => {
-		const { db, projectId, ticket, place, col } = setup();
-		const [a, b] = [ticket(), ticket()];
-		board.linkRelation(db, user, a, b, 'blocks');
-		place(a, 'critique');
-		board.approveReview(db, reviewer, a);
-		const workable = () => refs(board.workableTickets(db, projectId, col.backlog));
-
-		expect(workable()).toEqual([]); // default done: an approval is not enough
-		board.setBlocksSatisfiedAt(db, user, projectId, 'review_ok');
-		expect(workable()).toEqual(['STU-2']);
-		board.moveTicket(db, user, a, col.implement); // the approval clears
-		expect(workable()).toEqual([]);
-	});
-});
-
 describe('tasks with a reason', () => {
 	it('writes a system comment for updateTask and deleteTask and rejects them without a reason', () => {
 		const { db, ticket } = setup();
@@ -646,13 +520,11 @@ describe('event bus', () => {
 		});
 
 		const p = board.createProject(db, user, { key: 'EVT', name: 'Events' }).id;
-		board.setBlocksSatisfiedAt(db, user, p, 'review_ok');
 		const a = board.createTicket(db, user, p, { title: 'A' }).id;
 		const b = board.createTicket(db, user, p, { title: 'B' }).id;
 		board.updateTicket(db, dev, a, { description: 'x' });
 		const inArbeit = board.allowedMoves(db, a, user)[0].columnId;
 		board.moveTicket(db, user, a, inArbeit);
-		board.approveReview(db, user, a);
 		const task = board.addTask(db, dev, a, 'K').id;
 		board.completeTask(db, dev, task);
 		board.reopenTask(db, dev, task);
@@ -666,12 +538,10 @@ describe('event bus', () => {
 
 		expect(events.map((e) => e.type)).toEqual([
 			'project.created',
-			'project.updated',
 			'ticket.created',
 			'ticket.created',
 			'ticket.updated',
 			'ticket.moved',
-			'ticket.review_approved',
 			'task.added',
 			'task.completed',
 			'task.reopened',
@@ -686,7 +556,7 @@ describe('event bus', () => {
 		]);
 		expect(events.every((e) => e.projectId === p && e.actor)).toBe(true);
 		expect(inTx.every((t) => t === false)).toBe(true); // published only after COMMIT
-		expect(events[5]).toMatchObject({ ticketId: a, actor: user, to: inArbeit });
+		expect(events[4]).toMatchObject({ ticketId: a, actor: user, to: inArbeit });
 	});
 
 	it('reports nothing for a rolled back transaction, even if it had already emitted', () => {
@@ -764,31 +634,29 @@ describe('event bus', () => {
 describe('blockingPredecessors', () => {
 	const refs = (rows: { ref: string }[]) => rows.map((r) => r.ref);
 
-	it('lists the open predecessors that keep a ticket out of workableTickets', () => {
-		const { db, projectId, ticket, place, col } = setup();
-		const [open, finished, successor] = [ticket(), ticket(), ticket()];
+	it('lists the predecessors that are neither in acceptance nor done', () => {
+		const { db, ticket, place } = setup();
+		const [open, inAcceptance, finished, successor] = [ticket(), ticket(), ticket(), ticket()];
+		place(inAcceptance, 'acceptance');
 		place(finished, 'done');
-		board.linkRelation(db, user, open, successor, 'blocks');
-		board.linkRelation(db, user, finished, successor, 'blocks');
+		for (const from of [open, inAcceptance, finished])
+			board.linkRelation(db, user, from, successor, 'blocks');
 		expect(board.blockingPredecessors(db, successor)).toEqual([
 			{ id: open, ref: 'STU-1', title: 'T', column: 'Backlog' }
 		]);
-		expect(refs(board.workableTickets(db, projectId, col.backlog))).not.toContain('STU-3');
 
-		place(open, 'done');
+		place(open, 'acceptance');
 		expect(board.blockingPredecessors(db, successor)).toEqual([]);
-		expect(refs(board.workableTickets(db, projectId, col.backlog))).toContain('STU-3');
 	});
 
-	it('counts an approved predecessor as finished only when the project says review_ok', () => {
-		const { db, projectId, ticket, place } = setup();
+	it('blocks the successor again when the predecessor moves back out of acceptance', () => {
+		const { db, ticket, place, col } = setup();
 		const [predecessor, successor] = [ticket(), ticket()];
 		board.linkRelation(db, user, predecessor, successor, 'blocks');
-		place(predecessor, 'critique');
-		board.approveReview(db, reviewer, predecessor);
-		expect(refs(board.blockingPredecessors(db, successor))).toEqual(['STU-1']);
-		board.setBlocksSatisfiedAt(db, user, projectId, 'review_ok');
+		place(predecessor, 'acceptance');
 		expect(board.blockingPredecessors(db, successor)).toEqual([]);
+		board.moveTicket(db, user, predecessor, col.implement);
+		expect(refs(board.blockingPredecessors(db, successor))).toEqual(['STU-1']);
 	});
 });
 
