@@ -164,6 +164,8 @@ test('the pivot offers frage only while a question is open, with counts, and h, 
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
 	await expect(selectedTab(page)).toContainText('frage');
+	// A sheet closes with the address change, so it opens only once the switch has reached the address.
+	await expect(page).toHaveURL(/facet=frage/);
 
 	await page.keyboard.press('?');
 	await expect(
