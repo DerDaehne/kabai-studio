@@ -17,3 +17,34 @@ export const CLOSE = {
 	badFrame: 4402,
 	replaced: 4403
 } as const;
+
+/** A message of the Agent Client Protocol, passed through the channel as it is. */
+export type AcpMessage = Record<string, unknown>;
+
+/** What studio asks a machine to start: workspace and agent are keys of its runner.json, ticket a ref like `KS-12`. */
+export type SpawnOrder = {
+	run: number;
+	workspace: string;
+	ticket: string;
+	agent: string;
+	/** The run token for the agent's MCP calls; it travels in this frame only and into no log. */
+	token: string;
+};
+
+export type SpawnFrame = { type: 'spawn' } & SpawnOrder;
+export type ServerAcpFrame = { type: 'acp'; run: number; message: AcpMessage };
+export type EndFrame = { type: 'end'; run: number };
+export type ServerFrame = SpawnFrame | ServerAcpFrame | EndFrame;
+
+export type SpawnedFrame = { type: 'spawned'; run: number; branch: string; base: string };
+export type RefusedFrame = { type: 'refused'; run: number; code: string };
+export type RunnerAcpFrame = ServerAcpFrame & { inWorktree?: boolean };
+export type EndedFrame = {
+	type: 'ended';
+	run: number;
+	reason: 'exited' | 'killed';
+	/** Null when a signal ended the process. */
+	exitCode: number | null;
+	stderrTail: string;
+};
+export type RunnerFrame = SpawnedFrame | RefusedFrame | RunnerAcpFrame | EndedFrame;
