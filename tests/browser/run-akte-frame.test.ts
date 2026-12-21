@@ -464,7 +464,7 @@ test('a switch keeps the scroll position of the window', async ({ page, db, seed
 	for (let i = 1; i <= 30; i++) addTask(db, HUMAN, ticket.id, `Task ${i}`);
 	intoWorkStep(db, ticket.id);
 	const profile = createProfile(db, HUMAN, {
-		name: 'Unreachable model',
+		name: `Unreachable model for ${ticket.ref}`,
 		executor: 'builtin',
 		provider: 'openai-compatible',
 		base_url: 'http://127.0.0.1:9',
