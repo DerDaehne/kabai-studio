@@ -201,6 +201,44 @@ test('a keyboard navigation in flight still arrives after a form submit, and a l
 	await reloaded;
 });
 
+test('a live event reloads the page data after a step back within the page overtook a navigation', async ({
+	page,
+	seedTicket,
+	db
+}) => {
+	const ticket = seedTicket('Elsewhere after a step back to the page top');
+	await open(page, '/');
+	await page.keyboard.press('Tab'); // the skip link, which leaves a #main history entry
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL('/#main');
+
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/takt/__data.json*', async (route) => {
+		await held;
+		await route.continue();
+	});
+	const requested = page.waitForRequest((request) => pathOf(request.url()) === '/takt/__data.json');
+	await page.keyboard.press('g');
+	await page.keyboard.press('t');
+	await requested;
+
+	// Back to the entry without #main: the same page, so SvelteKit drops the navigation and runs no afterNavigate.
+	await page.goBack();
+	await expect(page).toHaveURL('/');
+	const loaded = page.waitForResponse((response) => pathOf(response.url()) === '/takt/__data.json');
+	release();
+	await loaded;
+	await page.waitForTimeout(300); // time for the dropped navigation's rejection to be handled
+
+	const reloaded = page.waitForRequest((request) => pathOf(request.url()) === '/__data.json', {
+		timeout: 5000
+	});
+	await moveTicketLive(page, db, ticket.id, 'Präzisieren');
+	await reloaded;
+	await expect(page).toHaveURL('/');
+});
+
 test('a live event does not abort a newer navigation that superseded the one the gate started on', async ({
 	page,
 	seedTicket,

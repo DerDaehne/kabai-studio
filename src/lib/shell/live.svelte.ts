@@ -42,8 +42,8 @@ export function gateLiveInvalidation() {
 	beforeNavigate(({ willUnload, complete }) => {
 		if (willUnload) return;
 		navigating = true;
-		// An unrelated invalidation (e.g. a use:enhance action's invalidateAll()) can also win that race and abort
-		// this navigation without ever reaching afterNavigate; release once nothing newer has taken its place.
+		// A history step within the same page (back across a #hash entry) aborts this navigation without ever
+		// reaching afterNavigate; release once nothing newer has taken its place.
 		complete.catch(() => {
 			if (!currentNavigation.complete || currentNavigation.complete === complete) replayPending();
 		});
