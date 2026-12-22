@@ -4,10 +4,14 @@ import type { AddressInfo } from 'node:net';
 
 /**
  * One answer of the model: closing text, a call of a studio tool, `partial` — a first text delta and then silence —
- * or `hang` — no answer at all, so the run keeps working until the studio aborts the request.
+ * or `hang` — no answer at all, so the run keeps working until the studio aborts the request. A call with `after` is
+ * answered only once that promise resolves.
  */
 export type ScriptedReply =
-	{ text: string } | { call: { name: string; args: object } } | { partial: string } | 'hang';
+	| { text: string }
+	| { call: { name: string; args: object }; after?: Promise<void> }
+	| { partial: string }
+	| 'hang';
 
 export type FakeModel = {
 	/** The base URL for an agent profile, including `/v1`. */
@@ -31,6 +35,7 @@ export async function startFakeModel(): Promise<FakeModel> {
 		const body = await bodyOf(request);
 		if (request.url?.endsWith('/chat/completions')) requests.push(JSON.parse(body));
 		if (reply === 'hang') response.on('close', () => (closed += 1));
+		if (typeof reply === 'object' && 'after' in reply) await reply.after;
 		answer(request, response, reply);
 	});
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

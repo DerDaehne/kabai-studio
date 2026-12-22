@@ -146,3 +146,38 @@ export const releaseViewTransition = (page: Page) =>
 		heldTransition.release();
 		return heldTransition.finished;
 	});
+
+const isDataReload = (url: string) => new URL(url).pathname.endsWith('/__data.json');
+
+/**
+ * Reads every data reload from now on at once and holds its answer back until `deliver`, like a reload that the
+ * live stream overtakes. `taken` resolves with the first one read, `deliver` once it has reached the page.
+ */
+export async function holdReloads(page: Page) {
+	const taken = Promise.withResolvers<void>();
+	const held = Promise.withResolvers<void>();
+	const dataReloads = (url: URL) => isDataReload(url.href);
+	await page.route(dataReloads, async (route) => {
+		const response = await route.fetch();
+		taken.resolve();
+		await held.promise;
+		// a newer reload may have made the page drop this one already
+		await route.fulfill({ response }).catch(() => {});
+	});
+	const deliver = async () => {
+		const landed = page.waitForEvent('requestfinished', (request) => isDataReload(request.url()));
+		held.resolve();
+		await landed;
+		await page.unroute(dataReloads);
+	};
+	return { taken: taken.promise, deliver };
+}
+
+/** Counts the data reloads the page asks for from now on. */
+export function countReloads(page: Page) {
+	const reloads = { count: 0 };
+	page.on('request', (request) => {
+		if (isDataReload(request.url())) reloads.count++;
+	});
+	return reloads;
+}

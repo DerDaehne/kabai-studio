@@ -13,7 +13,17 @@ import {
 	startRun,
 	type RunEnd
 } from '../../src/lib/server/domain/runs.ts';
-import { expect, intoWorkStep, open, queueRun, sidewaysScrollers, test } from './fixtures.ts';
+import type { FakeModel } from './fake-model.ts';
+import {
+	countReloads,
+	expect,
+	holdReloads,
+	intoWorkStep,
+	open,
+	queueRun,
+	sidewaysScrollers,
+	test
+} from './fixtures.ts';
 
 const HUMAN: Actor = { kind: 'user' };
 
@@ -530,6 +540,188 @@ test.describe('at 1440 px', () => {
 			).toBeNull();
 		}
 		await cancelRun(page, db, ticket.id);
+	});
+
+	const call = { name: 'no_such_tool', args: {} };
+	const tokensOf = (page: Page, ref: string) =>
+		tileOf(page, ref).locator('.stat').filter({ hasText: 'Tokens' }).locator('.value');
+	/** The model has been asked, so the run is running and the reloads for it have been asked for. */
+	const runAsksTheModel = async (page: Page, fakeModel: FakeModel) => {
+		await expect.poll(() => fakeModel.requests.length).toBeGreaterThan(0);
+		await page.waitForTimeout(300);
+	};
+	/** Both steps are stored and the stream has had time to deliver their events. */
+	const stepsDelivered = async (page: Page, db: DatabaseSync, ticketId: number) => {
+		const total = db.prepare('SELECT tokens_in + tokens_out AS n FROM runs WHERE ticket_id = ?');
+		await expect.poll(() => (total.get(ticketId) as { n: number }).n).toBe(220);
+		await page.waitForTimeout(300);
+	};
+
+	test('a reload that answers with figures older than the stream has delivered is loaded again, each time', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		const first = Promise.withResolvers<void>();
+		const second = Promise.withResolvers<void>();
+		fakeModel.reply({ call, after: first.promise }, { call, after: second.promise }, 'hang');
+		const ticket = seedTicket('Overtaken reload');
+		await open(page, '/');
+		await queueRun(db, page, ticket.id, fakeModel);
+		await expect(tokensOf(page, ticket.ref)).toHaveText('–');
+
+		for (const [step, figure] of [
+			[first, '110'],
+			[second, '220']
+		] as const) {
+			const reloads = await holdReloads(page);
+			expect((await page.request.delete('/api/halt')).ok()).toBe(true); // any state change reloads
+			await reloads.taken;
+			step.resolve();
+			await expect(tokensOf(page, ticket.ref)).toHaveText(figure);
+			await reloads.deliver();
+			await page.waitForTimeout(300); // time for the older figures to reach the tile
+			await expect(tokensOf(page, ticket.ref)).toHaveText(figure);
+		}
+		await cancelRun(page, db, ticket.id);
+	});
+
+	test('events that arrive before the first reload with their run are not lost', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		const steps = Promise.withResolvers<void>();
+		fakeModel.reply({ call, after: steps.promise }, { call }, 'hang');
+		const ticket = seedTicket('Events before the track');
+		await open(page, '/');
+		const reloads = await holdReloads(page);
+		await queueRun(db, page, ticket.id, fakeModel);
+		await reloads.taken;
+		await runAsksTheModel(page, fakeModel);
+		steps.resolve();
+		await stepsDelivered(page, db, ticket.id);
+
+		await reloads.deliver();
+		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
+		await cancelRun(page, db, ticket.id);
+	});
+
+	test('events that arrive while the start page is still loading show up on it', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		const steps = Promise.withResolvers<void>();
+		fakeModel.reply({ call, after: steps.promise }, { call }, 'hang');
+		const ticket = seedTicket('Events during a page change');
+		await open(page, '/board');
+		await queueRun(db, page, ticket.id, fakeModel);
+		await runAsksTheModel(page, fakeModel);
+		const reloads = await holdReloads(page);
+		await page.keyboard.press('g');
+		await page.keyboard.press('s');
+		await reloads.taken;
+		steps.resolve();
+		await stepsDelivered(page, db, ticket.id);
+
+		await reloads.deliver();
+		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
+		await cancelRun(page, db, ticket.id);
+	});
+
+	test('an overtaken run is loaded again while a newer run without events is running too', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		const steps = Promise.withResolvers<void>();
+		fakeModel.reply({ call, after: steps.promise }, { call }, 'hang');
+		const ticket = seedTicket('The older of two runs');
+		const silent = seedTicket('A newer run without events');
+		await open(page, '/');
+		await queueRun(db, page, ticket.id, fakeModel);
+		await runAsksTheModel(page, fakeModel);
+		intoWorkStep(db, silent.id);
+		const profileId = profileOnUnreachableHost(db);
+		const run = createRun(db, HUMAN, { ticketId: silent.id, profileId }).id;
+		startRun(db, HUMAN, run);
+		try {
+			expect((await page.request.delete('/api/halt')).ok()).toBe(true);
+			await expect(tokensOf(page, silent.ref)).toHaveText('–');
+
+			const reloads = await holdReloads(page);
+			expect((await page.request.delete('/api/halt')).ok()).toBe(true);
+			await reloads.taken;
+			steps.resolve();
+			await expect(tokensOf(page, ticket.ref)).toHaveText('220');
+			await reloads.deliver();
+			await page.waitForTimeout(300);
+			await expect(tokensOf(page, ticket.ref)).toHaveText('220');
+			await cancelRun(page, db, ticket.id);
+		} finally {
+			finishRun(db, HUMAN, run, { state: 'cancelled' });
+		}
+	});
+
+	test('a resting page with a running run loads nothing beyond what a state change asks for', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		fakeModel.reply({ call }, { call }, 'hang');
+		const ticket = seedTicket('A resting run');
+		await open(page, '/');
+		await queueRun(db, page, ticket.id, fakeModel);
+		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
+		await page.waitForTimeout(500);
+
+		const reloads = countReloads(page);
+		await page.waitForTimeout(1000);
+		expect(reloads.count).toBe(0);
+		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
+		await page.waitForTimeout(1500);
+		expect(reloads.count).toBe(1);
+		await cancelRun(page, db, ticket.id);
+	});
+
+	test('events the database lost for good are asked for once, not over and over', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		fakeModel.reply({ call }, { call }, 'hang');
+		const before = seedTicket('Before the restore');
+		const later = seedTicket('After the restore');
+		await open(page, '/');
+		await queueRun(db, page, before.id, fakeModel);
+		await expect(tokensOf(page, before.ref)).toHaveText('220');
+		const id = runIdOf(db, before.id);
+		await cancelRun(page, db, before.id);
+		await expect(tokensOf(page, before.ref)).toHaveCount(0);
+		await page.waitForTimeout(500);
+		// like a restored backup: the run id comes back for a run that has none of the events the page has seen
+		db.prepare('DELETE FROM runs WHERE id = ?').run(id);
+		db.prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = 'runs'").run(id - 1);
+		fakeModel.reply('hang');
+		await queueRun(db, page, later.id, fakeModel);
+		expect(runIdOf(db, later.id)).toBe(id);
+		await expect(tokensOf(page, later.ref)).toHaveText('–');
+		await page.waitForTimeout(500);
+
+		const reloads = countReloads(page);
+		await page.waitForTimeout(2000);
+		expect(reloads.count).toBe(0);
+		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
+		await page.waitForTimeout(1500);
+		expect(reloads.count).toBe(1);
+		await cancelRun(page, db, later.id);
 	});
 
 	test('the token figure of a run tile is a dash before the first step and grows by each step’s usage', async ({

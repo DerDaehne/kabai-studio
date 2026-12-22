@@ -1,6 +1,6 @@
 import { latestOpenQuestion } from '../../src/lib/server/domain/questions.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import { expect, open, queueRun, test } from './fixtures.ts';
+import { expect, holdReloads, open, queueRun, test } from './fixtures.ts';
 
 const lastRunState = (db: DatabaseSync, ticketId: number) =>
 	(
@@ -121,4 +121,34 @@ test("the loop-guard escalation's three fixed options answer with 1, and its Run
 	await expect(page.getByRole('heading', { name: question })).toBeVisible();
 	await page.keyboard.press('1');
 	await expect(page.getByText(`Antwort gesendet · ${ticket.ref}`)).toBeVisible();
+});
+
+test('the live column catches up after a reload that the stream has overtaken', async ({
+	page,
+	db,
+	seedTicket,
+	fakeModel
+}) => {
+	const step = Promise.withResolvers<void>();
+	const call = { name: 'no_such_tool', args: {} };
+	fakeModel.reply({ call, after: step.promise }, 'hang');
+	const ticket = seedTicket('Overtaken live column');
+	await open(page, '/takt');
+	await queueRun(db, page, ticket.id, fakeModel);
+	await page.getByRole('tab', { name: /^läuft/ }).click();
+	const ticker = page
+		.getByTestId('live-runs')
+		.getByRole('listitem')
+		.filter({ hasText: ticket.ref })
+		.locator('.ticker');
+	await expect(ticker).toHaveText('noch kein Schritt');
+
+	const reloads = await holdReloads(page);
+	expect((await page.request.delete('/api/halt')).ok()).toBe(true); // any state change reloads
+	await reloads.taken;
+	step.resolve();
+	await expect(ticker).toContainText('no_such_tool');
+	await reloads.deliver();
+	await page.waitForTimeout(300); // time for the older events to reach the column
+	await expect(ticker).toContainText('no_such_tool');
 });
