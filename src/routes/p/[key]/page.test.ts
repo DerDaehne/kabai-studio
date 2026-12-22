@@ -11,6 +11,10 @@ import Page from './+page.svelte';
 
 const state = vi.hoisted(() => ({ page: { data: { locale: 'de' } } }));
 vi.mock('$app/state', () => state);
+const machines = vi.hoisted(() => new Map<string, { agents: string[]; workspaces: string[] }>());
+vi.mock('#lib/server/runner-channel.ts', () => ({
+	runnerChannel: () => ({ connected: () => machines })
+}));
 
 const dir = mkdtempSync(join(tmpdir(), 'studio-project-route-'));
 process.env.STUDIO_DATA_DIR = dir;
@@ -19,7 +23,8 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 board.createProject(db(), { kind: 'user' }, { key: 'STU', name: 'Studio' });
 board.createProject(db(), { kind: 'user' }, { key: 'WIS', name: 'Wissen' }, 'knowledge');
 
-const loaded = (key: string) => load({ params: { key } } as never) as ProjectPage;
+const loaded = (key: string) =>
+	load({ params: { key }, depends: () => {} } as never) as ProjectPage;
 
 async function createTicket(title: string) {
 	const body = new FormData();
@@ -99,5 +104,42 @@ describe('creating a ticket from the project page', () => {
 			status: 400,
 			data: { message: expect.stringContaining('Ausweg: Gib einen Titel an') }
 		});
+	});
+});
+
+describe('the workspace of a project', () => {
+	async function choose(workspace: string) {
+		const body = new FormData();
+		body.set('workspace', workspace);
+		const request = new Request('http://localhost/p/STU', { method: 'POST', body });
+		const event = { request, params: { key: 'STU' }, locals: { locale: 'de' } };
+		return await actions.setWorkspace(event as never);
+	}
+
+	it('exists for software projects only', () => {
+		expect(loaded('WIS').workspace).toBeNull();
+		expect(text(html(loaded('WIS')))).not.toContain('Workspace');
+		expect(text(html(loaded('STU')))).toContain('Noch kein Rechner gekoppelt.');
+	});
+
+	it('takes an offered workspace or none, and keeps it while its machine is away', async () => {
+		db()
+			.prepare("INSERT INTO runners (name, credential_hash) VALUES ('box', ?)")
+			.run('0'.repeat(64));
+		machines.set('box', { agents: [], workspaces: ['app'] });
+		expect(await choose('["box","app"]')).toBeUndefined();
+		expect(loaded('STU').workspace!.selected).toBe('["box","app"]');
+
+		machines.clear();
+		const away = html(loaded('STU'));
+		expect(text(away)).toContain('app auf box');
+		expect(text(away)).toContain('„box“ ist nicht verbunden');
+
+		expect(await choose('["box","other"]')).toMatchObject({
+			status: 400,
+			data: { workspaceError: 'Wähle einen der angebotenen Workspaces.' }
+		});
+		expect(await choose('')).toBeUndefined();
+		expect(loaded('STU').workspace!.selected).toBe('');
 	});
 });

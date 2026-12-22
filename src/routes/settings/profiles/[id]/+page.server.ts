@@ -1,4 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { translate, type MessageKey } from '#lib/i18n/index.ts';
+import { RUNNERS_DEPENDENCY } from '#lib/live.ts';
+import { choiceValue, type MachineChoice } from '#lib/machine-choice.ts';
 import { MODEL_ROLES } from '#lib/agents/model-catalog.ts';
 import {
 	defaultPool,
@@ -10,8 +13,15 @@ import {
 import { db } from '#lib/server/db.ts';
 import { domainFail } from '#lib/server/domain-failure.ts';
 import { isDomainError } from '#lib/server/domain/error.ts';
-import { createProfile, getProfile, updateProfile, type Profile } from '#lib/server/domain/runs.ts';
+import {
+	createProfile,
+	getProfile,
+	RUNNER_POOL_PREFIX,
+	updateProfile,
+	type Profile
+} from '#lib/server/domain/runs.ts';
 import { DEFAULT_MAX_STEPS } from '#lib/server/executors/builtin.ts';
+import { chosen, machineChoices } from '#lib/server/machine-choices.ts';
 import { listModels } from '#lib/server/model-list.ts';
 import { limits } from '#lib/server/runner.ts';
 import { listSecrets, setSecret } from '#lib/server/secrets.ts';
@@ -28,26 +38,44 @@ type FieldError = { field: string; message: string };
 type ProfileInput = Partial<Profile> & Pick<Profile, 'name' | 'executor'>;
 
 // The API key itself never appears here: the profile holds a reference, the secret field sends the value only once.
-export const load: PageServerLoad = ({ params }) => ({
-	id: params.id,
-	values: params.id === 'new' ? NEW_PROFILE : valuesOf(storedProfile(params.id)),
-	secretNames: listSecrets(db()).map((secret) => secret.name),
-	defaultMaxSteps: DEFAULT_MAX_STEPS,
-	poolLimits: limits().pools
-});
+export const load: PageServerLoad = ({ params, depends }) => {
+	depends(RUNNERS_DEPENDENCY);
+	const stored = params.id === 'new' ? null : storedProfile(params.id);
+	const agent = stored?.executor === 'acp' ? agentChoiceOf(stored) : null;
+	return {
+		id: params.id,
+		kind: agent ? ('agent' as const) : ('model' as const),
+		values: stored && !agent ? valuesOf(stored) : NEW_PROFILE,
+		agentValues: {
+			name: agent ? stored!.name : '',
+			agent: agent ? choiceValue(agent) : '',
+			extra_prompt: agent ? stored!.extra_prompt : ''
+		},
+		agentChoices: machineChoices(db(), 'agents', agent),
+		secretNames: listSecrets(db()).map((secret) => secret.name),
+		defaultMaxSteps: DEFAULT_MAX_STEPS,
+		poolLimits: limits().pools
+	};
+};
 
 export const actions: Actions = {
-	save: async ({ request, params }) => {
+	save: async ({ request, params, locals }) => {
 		const stored = params.id === 'new' ? null : storedProfile(params.id);
-		const input = profileFrom(await request.formData(), stored?.params ?? {});
-		if ('field' in input) return fail(400, input);
+		const form = await request.formData();
+		const kind = form.get('kind') === 'agent' ? ('agent' as const) : ('model' as const);
+		const input =
+			kind === 'agent'
+				? agentProfileFrom(form, stored, locals.locale)
+				: profileFrom(form, stored?.params ?? {});
+		if ('field' in input) return fail(400, { ...input, kind });
 		try {
 			if (stored) updateProfile(db(), USER, stored.id, input);
 			else createProfile(db(), USER, input);
 		} catch (err) {
 			return domainFail(err, (e) => ({
 				field: FIELD_OF[e.code] ?? '',
-				message: wayOut(e.message, e.hint)
+				message: wayOut(e.message, e.hint),
+				kind
 			}));
 		}
 		redirect(303, '/settings/profiles');
@@ -78,15 +106,39 @@ const wayOut = (message: string, hint: string) => `${message} Ausweg: ${hint}`;
 
 function storedProfile(id: string) {
 	try {
-		const profile = getProfile(db(), Number(id));
-		if (profile.executor === 'builtin') return profile;
+		return getProfile(db(), Number(id));
 	} catch (err) {
 		if (!isDomainError(err)) throw err;
 	}
 	error(
 		404,
-		'Dieses builtin-Profil gibt es nicht. Die Liste unter Einstellungen → Agent-Profile zeigt alle.'
+		'Dieses Profil gibt es nicht. Die Liste unter Einstellungen → Agent-Profile zeigt alle.'
 	);
+}
+
+const agentChoiceOf = (profile: Profile): MachineChoice => ({
+	machine: profile.pool.slice(RUNNER_POOL_PREFIX.length),
+	name: profile.agent!
+});
+
+function agentProfileFrom(
+	form: FormData,
+	stored: Profile | null,
+	locale: App.Locals['locale']
+): ProfileInput | FieldError {
+	const text = (field: string) => String(form.get(field) ?? '').trim();
+	const refused = (field: string, key: MessageKey) => ({ field, message: translate(locale, key) });
+	if (!text('name')) return refused('name', 'profiles.agent.nameMissing');
+	const saved = stored?.executor === 'acp' ? agentChoiceOf(stored) : null;
+	const agent = chosen(machineChoices(db(), 'agents', saved), String(form.get('agent') ?? ''));
+	if (!agent) return refused('agent', 'profiles.agent.notOffered');
+	return {
+		name: text('name'),
+		executor: 'acp',
+		agent: agent.name,
+		pool: `${RUNNER_POOL_PREFIX}${agent.machine}`,
+		extra_prompt: text('extra_prompt')
+	};
 }
 
 function valuesOf(profile: Profile): ProfileValues {

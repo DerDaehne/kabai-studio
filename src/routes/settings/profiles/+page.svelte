@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { POOL_LABELS, PROVIDERS } from '#lib/agents/profile-defaults.ts';
+	import { PROVIDERS } from '#lib/agents/profile-defaults.ts';
+	import { t } from '#lib/i18n/t.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Crumb from '#lib/ui/Crumb.svelte';
@@ -12,15 +13,14 @@
 	let confirmOpen = $state(false);
 	const providerLabel = (id: string | null) =>
 		PROVIDERS.find((provider) => provider.id === id)?.label ?? id ?? '–';
+	const poolLabel = (pool: string) =>
+		pool === 'local' || pool === 'cloud' ? t(`profiles.pool.${pool}`) : pool;
 </script>
 
-<Crumb href="/settings" label="Einstellungen" />
-<h1>Agent-Profile</h1>
-<p class="intro">
-	Ein Profil legt fest, mit welchem Modell ein Agent arbeitet: lokal über einen OpenAI-kompatiblen
-	Server oder online bei einem Anbieter.
-</p>
-<a class="rk-btn rk-btn--primary" href="/settings/profiles/new">Neues Profil</a>
+<Crumb href="/settings" label={t('runners.back')} />
+<h1>{t('profiles.title')}</h1>
+<p class="intro">{t('profiles.intro')}</p>
+<a class="rk-btn rk-btn--primary" href="/settings/profiles/new">{t('profiles.new')}</a>
 
 {#if data.profiles.length}
 	<ul class="profiles">
@@ -28,8 +28,15 @@
 			<li>
 				<a class="name" href="/settings/profiles/{profile.id}">{profile.name}</a>
 				<span class="meta">
-					{providerLabel(profile.provider)} · <span class="mono">{profile.model}</span> · Pool
-					{POOL_LABELS[profile.pool] ?? profile.pool}
+					{#if profile.onMachine}
+						{t('machineChoice.on', {
+							name: profile.onMachine.agent,
+							machine: profile.onMachine.machine
+						})}
+					{:else}
+						{providerLabel(profile.provider)} · <span class="mono">{profile.model}</span> ·
+						{t('profiles.pool', { pool: poolLabel(profile.pool) })}
+					{/if}
 				</span>
 				<Button
 					variant="ghost"
@@ -39,26 +46,20 @@
 						confirmOpen = true;
 					}}
 				>
-					Löschen
+					{t('profiles.delete')}
 				</Button>
 				{#if form?.id === profile.id}<p class="error" role="alert">{form.message}</p>{/if}
 			</li>
 		{/each}
 	</ul>
 {:else}
-	<EmptyState title="Noch keine Agent-Profile">
-		Ohne Profil kann kein Agent arbeiten. Lege eines für deinen lokalen Modell-Server oder einen
-		Cloud-Anbieter an.
-	</EmptyState>
+	<EmptyState title={t('profiles.empty.title')}>{t('profiles.empty.body')}</EmptyState>
 {/if}
 
-<Dialog bind:open={confirmOpen} title="Profil „{deleting.name}“ löschen?">
-	<p>
-		Beendete Runs behalten ihren Verlauf. Solange Runs mit diesem Profil warten oder laufen, lässt
-		es sich nicht löschen.
-	</p>
+<Dialog bind:open={confirmOpen} title={t('profiles.delete.title', { name: deleting.name })}>
+	<p>{t('profiles.delete.body')}</p>
 	{#snippet footer()}
-		<Button onclick={() => (confirmOpen = false)}>Abbrechen</Button>
+		<Button onclick={() => (confirmOpen = false)}>{t('profiles.cancel')}</Button>
 		<form
 			method="POST"
 			action="?/delete"
@@ -67,7 +68,7 @@
 			}}
 		>
 			<input type="hidden" name="id" value={deleting.id} />
-			<Button type="submit" variant="danger">Löschen</Button>
+			<Button type="submit" variant="danger">{t('profiles.delete')}</Button>
 		</form>
 	{/snippet}
 </Dialog>

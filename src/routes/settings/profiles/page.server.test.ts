@@ -13,6 +13,13 @@ import ListPage from './+page.svelte';
 import { actions as editorActions, load as editorLoad } from './[id]/+page.server';
 import EditorPage from './[id]/+page.svelte';
 
+const state = vi.hoisted(() => ({ page: { data: { locale: 'de' } } }));
+vi.mock('$app/state', () => state);
+const machines = vi.hoisted(() => new Map<string, { agents: string[]; workspaces: string[] }>());
+vi.mock('#lib/server/runner-channel.ts', () => ({
+	runnerChannel: () => ({ connected: () => machines })
+}));
+
 // A DB and key of their own in a temp directory; db() and secretKey() read them only on the first call.
 const dir = mkdtempSync(join(tmpdir(), 'studio-profiles-route-'));
 process.env.STUDIO_DATA_DIR = dir;
@@ -44,7 +51,8 @@ async function post(actions: Actions, action: string, fields: Record<string, str
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
 	const request = new Request('http://localhost/settings/profiles', { method: 'POST', body });
-	return (await actions[action]({ request, params: { id } } as never)) as Record<string, unknown>;
+	const event = { request, params: { id }, locals: { locale: 'de' } };
+	return (await actions[action](event as never)) as Record<string, unknown>;
 }
 const save = (fields: Record<string, string>, id = 'new') =>
 	post(editorActions, 'save', fields, id).then(
@@ -56,8 +64,8 @@ const html = (component: unknown, props: Record<string, unknown>) =>
 		/<!--[\s\S]*?-->/g,
 		''
 	);
-const editorHtml = async (id: string) =>
-	html(EditorPage, { data: await editorLoad({ params: { id } } as never) });
+const loadEditor = (id: string) => editorLoad({ params: { id }, depends: () => {} } as never);
+const editorHtml = async (id: string) => html(EditorPage, { data: await loadEditor(id) });
 
 const LOCAL = {
 	name: 'Lokal',
@@ -103,7 +111,14 @@ describe('agent profiles in the settings', () => {
 		);
 		expect(getProfile(db(), id)).toMatchObject({ name: 'Lokal schnell', max_steps: 8 });
 		expect(((await listLoad({} as never)) as { profiles: unknown[] }).profiles).toEqual([
-			{ id, name: 'Lokal schnell', provider: 'openai-compatible', model, pool: 'local' }
+			{
+				id,
+				name: 'Lokal schnell',
+				provider: 'openai-compatible',
+				model,
+				pool: 'local',
+				onMachine: null
+			}
 		]);
 
 		const project = board.createProject(db(), { kind: 'user' }, { key: 'STU', name: 'Studio' });
@@ -234,8 +249,8 @@ describe('the API key', () => {
 
 		const loads = [
 			await listLoad({} as never),
-			await editorLoad({ params: { id: `${profile.id}` } } as never),
-			await editorLoad({ params: { id: 'new' } } as never)
+			await loadEditor(`${profile.id}`),
+			await loadEditor('new')
 		];
 		const rendered = [
 			html(ListPage, { data: loads[0] }),
@@ -245,5 +260,87 @@ describe('the API key', () => {
 		const everything = JSON.stringify({ responses, loads, logged }) + rendered.join('');
 		expect(everything).not.toContain(KEY.slice(0, 12));
 		expect(rendered[1]).toContain('secret:llm-key');
+	});
+});
+
+describe('coding agent profiles', () => {
+	const pairMachine = () =>
+		db()
+			.prepare("INSERT INTO runners (name, credential_hash) VALUES ('box', ?)")
+			.run('0'.repeat(64));
+	const AGENT = { kind: 'agent', name: 'Coder', agent: '["box","opencode"]', extra_prompt: '' };
+
+	beforeEach(() => {
+		db().exec('DELETE FROM runners');
+		machines.clear();
+	});
+
+	const newPage = async () => {
+		const data = await loadEditor('new');
+		return html(EditorPage, { data, form: { kind: 'agent' } });
+	};
+
+	it('offers the agents of connected machines and stores pool and executor from the choice', async () => {
+		pairMachine();
+		machines.set('box', { agents: ['opencode'], workspaces: [] });
+		expect(await newPage()).toContain('opencode auf box');
+
+		expect(await save(AGENT)).toMatchObject({ status: 303 });
+
+		const [profile] = listProfiles(db());
+		expect(profile).toMatchObject({ executor: 'acp', agent: 'opencode', pool: 'runner:box' });
+		const list = html(ListPage, { data: await listLoad({} as never) });
+		expect(list).toContain('opencode auf box');
+	});
+
+	it('refuses an agent no machine offers', async () => {
+		pairMachine();
+		machines.set('box', { agents: ['opencode'], workspaces: [] });
+		for (const agent of ['', '["box","rm -rf /"]', '["other","opencode"]']) {
+			expect(await save({ ...AGENT, agent })).toMatchObject({
+				status: 400,
+				data: { field: 'agent', kind: 'agent' }
+			});
+		}
+		expect(listProfiles(db())).toEqual([]);
+	});
+
+	it('keeps the saved agent selectable while its machine is away, and says so', async () => {
+		pairMachine();
+		machines.set('box', { agents: ['opencode'], workspaces: [] });
+		await save(AGENT);
+		const [{ id }] = listProfiles(db());
+		machines.clear();
+
+		const body = await editorHtml(`${id}`);
+		expect(body).toContain('opencode auf box');
+		expect(body).toContain('„box“ ist nicht verbunden');
+		expect(await save({ ...AGENT, name: 'Renamed' }, `${id}`)).toMatchObject({ status: 303 });
+		expect(getProfile(db(), id).name).toBe('Renamed');
+	});
+
+	it.each(['en', 'de'] as const)('names the way out of every empty case in %s', async (locale) => {
+		state.page.data.locale = locale;
+		const text = {
+			en: ['No machine is paired yet.', 'No machine is connected.', 'No connected machine offers'],
+			de: [
+				'Noch kein Rechner gekoppelt.',
+				'Kein Rechner ist verbunden.',
+				'Kein verbundener Rechner bietet'
+			]
+		}[locale];
+
+		const unpaired = await newPage();
+		expect(unpaired).toContain(text[0]);
+		expect(unpaired).toContain('href="/settings/runners"');
+
+		pairMachine();
+		expect(await newPage()).toContain(text[1]);
+
+		machines.set('box', { agents: [], workspaces: [] });
+		const bare = await newPage();
+		expect(bare).toContain(text[2]);
+		expect(bare).toContain('"unattended": true');
+		state.page.data.locale = 'de';
 	});
 });

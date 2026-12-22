@@ -324,6 +324,57 @@ export const en = {
 	'runners.pair.nameInvalid': 'The machine name must have 1 to {max} printable characters.',
 	'runners.pair.nameInvalid.hint': 'Pass another name with --name <name>.',
 
+	'machineChoice.on': '{name} on {machine}',
+	'machineChoice.pick': 'Please choose',
+	'machineChoice.unpaired': 'No machine is paired yet.',
+	'machineChoice.offline':
+		'No machine is connected. Run “kabai-studio runner start” there; this page then fills in.',
+	'machineChoice.away':
+		'“{machine}” is not connected. The saved choice stays selectable and works once “kabai-studio runner start” runs there.',
+	'machineChoice.none.agents':
+		'No connected machine offers an agent. Add one to its runner.json and restart “kabai-studio runner start”, for example:',
+	'machineChoice.none.workspaces':
+		'No connected machine offers a workspace. Add one to its runner.json and restart “kabai-studio runner start”, for example:',
+	'machineChoice.unattended':
+		'“unattended”: true allows runs in this workspace that start without you, such as the next step or a column rule. Without it, only runs you start yourself may use it.',
+
+	'profiles.title': 'Agent profiles',
+	'profiles.intro':
+		'A profile says who does the work: a model, local or at a provider, or a coding agent on a paired machine.',
+	'profiles.new': 'New profile',
+	'profiles.new.heading': 'New agent profile',
+	'profiles.edit.heading': 'Profile “{name}”',
+	'profiles.kind': 'Kind of profile',
+	'profiles.kind.model': 'Model',
+	'profiles.kind.agent': 'Coding agent',
+	'profiles.pool': 'Pool {pool}',
+	'profiles.pool.local': 'local',
+	'profiles.pool.cloud': 'online',
+	'profiles.empty.title': 'No agent profiles yet',
+	'profiles.empty.body':
+		'Without a profile no agent can work. Create one for your local model server, a cloud provider or a coding agent.',
+	'profiles.delete': 'Delete',
+	'profiles.delete.title': 'Delete profile “{name}”?',
+	'profiles.delete.body':
+		'Ended runs keep their history. While runs with this profile wait or work, it cannot be deleted.',
+	'profiles.save': 'Save',
+	'profiles.cancel': 'Cancel',
+	'profiles.agent.name': 'Name',
+	'profiles.agent.choice': 'Agent',
+	'profiles.agent.extraPrompt': 'Additional instruction',
+	'profiles.agent.extraPrompt.hint': 'Comes last in the prompt of every run of this profile.',
+	'profiles.agent.nameMissing': 'The name is missing. Enter one such as “Coder”.',
+	'profiles.agent.notOffered': 'Choose one of the offered agents.',
+
+	'projects.workspace.heading': 'Workspace',
+	'projects.workspace.intro':
+		'Where coding agents work on this project. Studio knows only the names from the runner.json of the machine.',
+	'projects.workspace.label': 'Workspace',
+	'projects.workspace.none': 'none',
+	'projects.workspace.save': 'Save workspace',
+	'projects.workspace.saved': 'Workspace saved.',
+	'projects.workspace.notOffered': 'Choose one of the offered workspaces.',
+
 	'projects.heading': 'Projects',
 	'projects.intro': 'A project collects tickets and moves them through the steps of its variant.',
 	'projects.archived': 'archived',

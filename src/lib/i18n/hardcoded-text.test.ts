@@ -25,8 +25,6 @@ const NOT_YET_MIGRATED = new Set([
 	'src/routes/dev/ui/PivotShowcase.svelte',
 	'src/routes/dev/ui/RektaShowcase.svelte',
 	'src/routes/settings/+page.svelte',
-	'src/routes/settings/profiles/+page.svelte',
-	'src/routes/settings/profiles/[id]/+page.svelte',
 	'src/routes/settings/profiles/[id]/ProfileForm.svelte',
 	'src/routes/settings/secrets/+page.svelte'
 ]);

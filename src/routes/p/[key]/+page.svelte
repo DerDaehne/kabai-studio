@@ -7,6 +7,7 @@
 	import FormField from '#lib/ui/FormField.svelte';
 	import ProjectTag from '#lib/ui/ProjectTag.svelte';
 	import StepBar from '#lib/ui/StepBar.svelte';
+	import WorkspaceForm from './WorkspaceForm.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -53,6 +54,13 @@
 		</Button>
 	</form>
 </section>
+
+{#if data.workspace}
+	<!-- another project starts with its own saved choice -->
+	{#key data.project.code}
+		<WorkspaceForm workspace={data.workspace} error={form?.workspaceError} />
+	{/key}
+{/if}
 
 <section aria-labelledby="steps">
 	<h2 id="steps">{t('projects.steps.heading')}</h2>

@@ -1,15 +1,22 @@
 import { db } from '#lib/server/db.ts';
 import { attempt } from '#lib/server/domain-failure.ts';
-import { deleteProfile, getProfile, listProfiles } from '#lib/server/domain/runs.ts';
+import {
+	deleteProfile,
+	getProfile,
+	listProfiles,
+	RUNNER_POOL_PREFIX
+} from '#lib/server/domain/runs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => ({
-	profiles: listProfiles(db()).map(({ id, name, provider, model, pool }) => ({
+	profiles: listProfiles(db()).map(({ id, name, executor, agent, provider, model, pool }) => ({
 		id,
 		name,
 		provider,
 		model,
-		pool
+		pool,
+		onMachine:
+			executor === 'acp' ? { agent: agent!, machine: pool.slice(RUNNER_POOL_PREFIX.length) } : null
 	}))
 });
 

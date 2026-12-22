@@ -332,6 +332,57 @@ export const de: Catalogue = {
 	'runners.pair.nameInvalid': 'Der Rechnername muss 1 bis {max} druckbare Zeichen haben.',
 	'runners.pair.nameInvalid.hint': 'Einen anderen Namen mit --name <name> übergeben.',
 
+	'machineChoice.on': '{name} auf {machine}',
+	'machineChoice.pick': 'Bitte wählen',
+	'machineChoice.unpaired': 'Noch kein Rechner gekoppelt.',
+	'machineChoice.offline':
+		'Kein Rechner ist verbunden. Führe dort „kabai-studio runner start“ aus; dann füllt sich diese Seite.',
+	'machineChoice.away':
+		'„{machine}“ ist nicht verbunden. Die gespeicherte Wahl bleibt wählbar und wirkt, sobald dort „kabai-studio runner start“ läuft.',
+	'machineChoice.none.agents':
+		'Kein verbundener Rechner bietet einen Agent an. Trage einen in seine runner.json ein und starte „kabai-studio runner start“ neu, zum Beispiel:',
+	'machineChoice.none.workspaces':
+		'Kein verbundener Rechner bietet einen Workspace an. Trage einen in seine runner.json ein und starte „kabai-studio runner start“ neu, zum Beispiel:',
+	'machineChoice.unattended':
+		'„unattended“: true erlaubt in diesem Workspace Runs, die ohne dich starten, etwa der nächste Schritt oder eine Spaltenregel. Ohne die Angabe nur Runs, die du selbst startest.',
+
+	'profiles.title': 'Agent-Profile',
+	'profiles.intro':
+		'Ein Profil legt fest, wer die Arbeit macht: ein Modell, lokal oder bei einem Anbieter, oder ein Coding-Agent auf einem gekoppelten Rechner.',
+	'profiles.new': 'Neues Profil',
+	'profiles.new.heading': 'Neues Agent-Profil',
+	'profiles.edit.heading': 'Profil „{name}“',
+	'profiles.kind': 'Art des Profils',
+	'profiles.kind.model': 'Modell',
+	'profiles.kind.agent': 'Coding-Agent',
+	'profiles.pool': 'Pool {pool}',
+	'profiles.pool.local': 'lokal',
+	'profiles.pool.cloud': 'online',
+	'profiles.empty.title': 'Noch keine Agent-Profile',
+	'profiles.empty.body':
+		'Ohne Profil kann kein Agent arbeiten. Lege eines für deinen lokalen Modell-Server, einen Cloud-Anbieter oder einen Coding-Agent an.',
+	'profiles.delete': 'Löschen',
+	'profiles.delete.title': 'Profil „{name}“ löschen?',
+	'profiles.delete.body':
+		'Beendete Runs behalten ihren Verlauf. Solange Runs mit diesem Profil warten oder laufen, lässt es sich nicht löschen.',
+	'profiles.save': 'Speichern',
+	'profiles.cancel': 'Abbrechen',
+	'profiles.agent.name': 'Name',
+	'profiles.agent.choice': 'Agent',
+	'profiles.agent.extraPrompt': 'Zusätzliche Anweisung',
+	'profiles.agent.extraPrompt.hint': 'Steht in jedem Run dieses Profils zuletzt im Prompt.',
+	'profiles.agent.nameMissing': 'Der Name fehlt. Trage einen ein, etwa „Coder“.',
+	'profiles.agent.notOffered': 'Wähle einen der angebotenen Agents.',
+
+	'projects.workspace.heading': 'Workspace',
+	'projects.workspace.intro':
+		'Wo Coding-Agents an diesem Projekt arbeiten. Studio kennt nur die Namen aus der runner.json des Rechners.',
+	'projects.workspace.label': 'Workspace',
+	'projects.workspace.none': 'keiner',
+	'projects.workspace.save': 'Workspace speichern',
+	'projects.workspace.saved': 'Workspace gespeichert.',
+	'projects.workspace.notOffered': 'Wähle einen der angebotenen Workspaces.',
+
 	'projects.heading': 'Projekte',
 	'projects.intro': 'Ein Projekt sammelt Tickets und führt sie durch die Schritte seiner Variante.',
 	'projects.archived': 'archiviert',

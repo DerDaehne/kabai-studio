@@ -740,13 +740,11 @@ export function checkKeyRef(ref: string) {
 export const MACHINE_KEY_MAX = 128;
 export type Workspace = { machine: string; workspace: string };
 
+export const isMachineKey = (value: string | null | undefined) =>
+	!!value && value.length <= MACHINE_KEY_MAX && !/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(value);
+
 function checkMachineKey(value: string | null | undefined, label: string) {
-	if (
-		value &&
-		value.length <= MACHINE_KEY_MAX &&
-		!/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(value)
-	)
-		return;
+	if (isMachineKey(value)) return;
 	throw new DomainError(
 		'invalid_key',
 		`${label} braucht 1 bis ${MACHINE_KEY_MAX} druckbare Zeichen.`,
