@@ -256,38 +256,46 @@ class Connection {
 				() => {
 					if (this.socket === socket && !this.finished) socket.send(JSON.stringify(answer));
 				},
-				(err) => this.runFailed(socket, run, err)
+				(err) => void this.abortRun(socket, run, err)
 			);
-		if (frame.type === 'end') return this.endRun(socket, run);
+		if (frame.type === 'end') return void this.endRun(socket, run);
 		if (frame.type === 'acp')
 			return guarded(
 				() => this.runs.acp(frame),
 				(err) => {
-					this.runFailed(socket, run, err);
-					reply({ type: 'ended', run, reason: 'killed', exitCode: null, stderrTail: '' });
+					const ended = { reason: 'killed', exitCode: null, stderrTail: '' } as const;
+					void this.abortRun(socket, run, err, () => reply({ type: 'ended', run, ...ended }));
 				}
 			);
 		guarded(
 			() => this.runs.spawn(frame, reply),
-			(err) => {
-				this.runFailed(socket, run, err);
-				reply({ type: 'refused', run, code: 'spawn_failed' });
-			}
+			(err) =>
+				void this.abortRun(socket, run, err, () =>
+					reply({ type: 'refused', run, code: 'spawn_failed' })
+				)
 		);
 	}
 
-	private runFailed(socket: WebSocket, run: number, err: unknown) {
+	/** Studio takes a run for over once it is told so, so it is told only after the agent has ended. */
+	private async abortRun(socket: WebSocket, run: number, err: unknown, tellStudio?: () => void) {
 		this.ctx.log(this.say('cli.runner.start.runFailed', { run, kind: errorKind(err) }));
-		this.endRun(socket, run);
+		const late = this.say('cli.runner.start.endTimedOut');
+		const ended = await withinEndTimeout(this.endRun(socket, run), late);
+		if (ended === late) {
+			this.ctx.log(late);
+			return socket.terminate();
+		}
+		if (ended) tellStudio?.();
 	}
 
-	/** An agent that cannot be ended on its own goes with all the others, before the next hello. */
-	private endRun(socket: WebSocket, run: number) {
-		guarded(
-			() => this.runs.end({ type: 'end', run }),
+	/** True once the run's agent has ended. One that cannot be ended on its own goes with all the others, before the next hello. */
+	private endRun(socket: WebSocket, run: number): Promise<boolean> {
+		return new Promise((resolve) => resolve(this.runs.end({ type: 'end', run }))).then(
+			() => true,
 			(err) => {
 				this.ctx.log(this.say('cli.runner.start.runFailed', { run, kind: errorKind(err) }));
 				socket.terminate();
+				return false;
 			}
 		);
 	}
@@ -397,13 +405,8 @@ class Connection {
 
 	/** True once no agent process can still be alive; otherwise the log says why. Never rejects, never takes long. */
 	private async endAgents(): Promise<boolean> {
-		const deadline = Promise.withResolvers<string>();
-		const timeout = setTimeout(
-			() => deadline.resolve(this.say('cli.runner.start.endTimedOut')),
-			END_AGENTS_TIMEOUT_MS
-		);
-		const problem = await Promise.race([this.endEveryAgent(), deadline.promise]);
-		clearTimeout(timeout);
+		const late = this.say('cli.runner.start.endTimedOut');
+		const problem = await withinEndTimeout(this.endEveryAgent(), late);
 		if (problem) this.ctx.log(problem);
 		return !problem;
 	}
@@ -470,6 +473,15 @@ class Connection {
 		// the local emergency stop: whatever ends the runner, no agent outlives it
 		void this.endAgents().finally(() => this.resolve(result));
 	}
+}
+
+/** What `work` resolves to, or `late` once ending takes longer than it may. */
+async function withinEndTimeout<T, L>(work: Promise<T>, late: L): Promise<T | L> {
+	const deadline = Promise.withResolvers<L>();
+	const timeout = setTimeout(() => deadline.resolve(late), END_AGENTS_TIMEOUT_MS);
+	const first = await Promise.race([work, deadline.promise]);
+	clearTimeout(timeout);
+	return first;
 }
 
 /** The server's close reason goes to a terminal: no escape sequences, no control characters. */

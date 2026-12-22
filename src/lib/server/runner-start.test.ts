@@ -950,6 +950,42 @@ describe('foreign code behind the runs seam', () => {
 	});
 
 	it.each([
+		['spawn', spawn, 'refused'],
+		['acp', acp, 'ended']
+	])(
+		'tells studio that a failed %s is over only once end has finished',
+		async (hook, order, answer) => {
+			const ending = Promise.withResolvers<void>();
+			const end = vi.fn(() => ending.promise);
+			const m = await connected({ [hook]: boom, end });
+
+			m.socket.emit('message', frame(order));
+			await vi.waitFor(() => expect(end).toHaveBeenCalled());
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(m.socket.sent).toHaveLength(1);
+			ending.resolve();
+
+			await vi.waitFor(() => expect(m.sent()[1]).toMatchObject({ type: answer, run: 1 }));
+			stop.abort();
+			await m.running;
+		}
+	);
+
+	it('drops the connection without an answer when end hangs after a failed spawn', async () => {
+		const m = await connected({ spawn: boom, end: () => new Promise(() => {}) });
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		m.socket.emit('message', frame(spawn));
+		await vi.advanceTimersByTimeAsync(END_AGENTS_TIMEOUT_MS);
+
+		expect(m.socket.terminated).toBe(true);
+		expect(m.socket.sent).toHaveLength(1);
+		expect(logged()).toContain('[end_agents_timeout]');
+		stop.abort();
+		await m.running;
+	});
+
+	it.each([
 		['throws', boom],
 		['rejects', reject]
 	])('drops the connection, so that everything is ended, when end %s', async (_label, endHook) => {
