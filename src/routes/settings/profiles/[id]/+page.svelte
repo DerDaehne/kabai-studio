@@ -38,3 +38,9 @@
 		<ProfileForm {data} {form} />
 	{/if}
 {/key}
+
+<style>
+	fieldset {
+		margin-top: var(--space-2);
+	}
+</style>
