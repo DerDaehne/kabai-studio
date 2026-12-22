@@ -975,6 +975,8 @@ describe('foreign code behind the runs seam', () => {
 
 	it('drops the connection without an answer when end fails after a failed spawn', async () => {
 		const m = await connected({ spawn: boom, end: reject });
+		// like ws, which reports the close only later: an answer would still find the socket in place
+		m.socket.terminate = () => ((m.socket.terminated = true), undefined);
 
 		m.socket.emit('message', frame(spawn));
 
