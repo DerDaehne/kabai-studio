@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import type { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
 import { issuePairingCode, pairRunner } from '../../src/lib/server/domain/runners.ts';
+import { createProfile } from '../../src/lib/server/domain/runs.ts';
 import { PROTOCOL_VERSION } from '../../src/lib/server/runner-protocol.ts';
 import { expect, open, test, waitForTransitionsEnd } from './fixtures.ts';
 import { PROJECT } from './global-setup.ts';
@@ -64,7 +65,8 @@ async function expectAccessible(page: Page) {
 test.beforeEach(({ db }) => db.exec('DELETE FROM runners'));
 test.afterEach(({ db }) => {
 	for (const socket of sockets.splice(0)) socket.terminate();
-	db.exec("DELETE FROM agent_profiles WHERE executor = 'acp'; DELETE FROM runners");
+	db.exec("DELETE FROM agent_profiles WHERE executor = 'acp' OR name = 'Model profile'");
+	db.exec('DELETE FROM runners');
 	db.exec('UPDATE projects SET machine = NULL, workspace = NULL');
 });
 
@@ -91,6 +93,43 @@ test('without a connected machine both pages say what to do next', async ({
 	await expect(page.getByText('Kein verbundener Rechner bietet einen Agent an.')).toBeVisible();
 	await expect(page.locator('pre')).toContainText('"unattended": true');
 	await expectAccessible(page);
+});
+
+test('going back over the history to a coding agent profile shows its own form again', async ({
+	page,
+	db
+}) => {
+	pair(db);
+	const coder = createProfile(
+		db,
+		{ kind: 'user' },
+		{
+			name: 'Coder',
+			executor: 'acp',
+			agent: 'opencode',
+			pool: `runner:${MACHINE}`
+		}
+	);
+	createProfile(
+		db,
+		{ kind: 'user' },
+		{
+			name: 'Model profile',
+			executor: 'builtin',
+			provider: 'anthropic',
+			model: 'm',
+			pool: 'cloud'
+		}
+	);
+	await open(page, `/settings/profiles/${coder.id}`);
+	await page.getByRole('link', { name: 'Agent-Profile' }).first().click();
+	await page.getByRole('link', { name: 'Model profile' }).click();
+	await expect(page.getByLabel('Provider')).toBeVisible();
+
+	await page.evaluate(() => history.go(-2));
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Profil „Coder“');
+	await expect(page.getByRole('combobox', { name: 'Agent' })).toBeVisible();
+	await expect(page.getByLabel('Provider')).toHaveCount(0);
 });
 
 test('a coding agent profile and a workspace are chosen by keyboard and survive the machine leaving', async ({

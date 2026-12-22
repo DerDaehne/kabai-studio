@@ -9,8 +9,12 @@
 	let { data, form }: PageProps = $props();
 
 	const KINDS = ['model', 'agent'] as const;
-	// without JavaScript a refused save comes back with its kind, so the same form is shown again
-	let kind = $state(untrack(() => (form && 'kind' in form ? form.kind : data.kind)));
+	const id = $derived(data.id);
+	// Chosen anew per profile, not on every live reload. Without JavaScript a refused save comes back with its kind.
+	let kind = $derived.by(() => {
+		void id;
+		return untrack(() => (form && 'kind' in form ? form.kind : data.kind));
+	});
 </script>
 
 <Crumb href="/settings/profiles" label={t('profiles.title')} />
