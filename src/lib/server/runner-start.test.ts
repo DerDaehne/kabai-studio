@@ -12,6 +12,7 @@ import {
 	endTestProcesses,
 	removeAgentScripts,
 	startAgentTree,
+	startedAt,
 	type AgentTree
 } from './agent-tree.fixture';
 import { migrate, openDb } from './db';
@@ -625,21 +626,21 @@ describe('the agents of this machine', () => {
 
 	describe('after the connection is lost', () => {
 		let tree: AgentTree;
-		let agents: Set<number>;
+		let agents: Map<number, string>;
 		let network: ReturnType<typeof fakeNetwork>;
 		let running: ReturnType<typeof runnerStartCommand>;
 
 		beforeEach(async () => {
 			writeConfig('http://127.0.0.1:3000');
 			tree = await startAgentTree();
-			agents = new Set();
+			agents = new Map();
 			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 			network = fakeNetwork();
 			running = runnerStartCommand(ctx({ createSocket: network.createSocket, agents }));
 			const socket = network.sockets[0];
 			socket.emit('open');
 			socket.emit('message', welcome);
-			agents.add(tree.agent);
+			agents.set(tree.agent, startedAt(tree.agent));
 			socket.emit('close', 1006, Buffer.alloc(0));
 		});
 
@@ -693,10 +694,10 @@ describe('the agents of this machine', () => {
 		const runner = pair();
 		writeConfig(origin, runner.credential);
 		const tree = await startAgentTree();
-		const agents = new Set<number>();
+		const agents = new Map<number, string>();
 		const running = runnerStartCommand(ctx({ agents }));
 		await vi.waitFor(() => expect(channel.connected().size).toBe(1));
-		agents.add(tree.agent);
+		agents.set(tree.agent, startedAt(tree.agent));
 
 		if (situation.includes('stopped')) stop.abort();
 		else if (situation.includes('4401')) {
@@ -1056,7 +1057,7 @@ describe('foreign code behind the runs seam', () => {
 			processTable: vi.fn<Processes['processTable']>(async () => tableWith(process.pid))
 		});
 
-		async function expectNoHello(agents: Set<number>, processes: Processes, code: string) {
+		async function expectNoHello(agents: Map<number, string>, processes: Processes, code: string) {
 			const m = start({}, { agents, processes });
 			await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
 			expect(m.socket.sent).toEqual([]);
@@ -1067,7 +1068,7 @@ describe('foreign code behind the runs seam', () => {
 		it('keeps the agent, names the cause and sends no hello when its tree cannot be killed', async () => {
 			const refused = Object.assign(new Error('no ps'), { code: 'process_list_unreadable' });
 			const processes = fakeProcesses(() => Promise.reject(refused));
-			const agents = new Set([424242]);
+			const agents = new Map([[424242, 'then']]);
 
 			const m = await expectNoHello(
 				agents,
@@ -1075,7 +1076,7 @@ describe('foreign code behind the runs seam', () => {
 				'[agents_alive] Still running: process 424242.'
 			);
 
-			expect([...agents]).toEqual([424242]);
+			expect([...agents.keys()]).toEqual([424242]);
 			expect(logged()).toContain(
 				'[tree_kill_refused] Agent 424242 was not signalled (process_list_unreadable)'
 			);
@@ -1085,7 +1086,11 @@ describe('foreign code behind the runs seam', () => {
 
 		it('sends no hello while a process outlives SIGKILL, and connects once it is gone', async () => {
 			const processes = fakeProcesses(async () => survivor({ left: [process.pid] }));
-			const m = await expectNoHello(new Set([424242]), processes, `process ${process.pid}.`);
+			const m = await expectNoHello(
+				new Map([[424242, 'then']]),
+				processes,
+				`process ${process.pid}.`
+			);
 			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(2), { timeout: 3_000 });
 			m.network.sockets[1].emit('open');
 			await vi.waitFor(() => expect(m.network.sockets[1].terminated).toBe(true));
@@ -1102,7 +1107,7 @@ describe('foreign code behind the runs seam', () => {
 
 		it('sends no hello again after a tree was ended without ps', async () => {
 			const processes = fakeProcesses(async () => survivor({ degraded: true }));
-			const m = await expectNoHello(new Set([424242]), processes, '[children_unknown]');
+			const m = await expectNoHello(new Map([[424242, 'then']]), processes, '[children_unknown]');
 			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(2), { timeout: 3_000 });
 
 			m.network.sockets[1].emit('open');

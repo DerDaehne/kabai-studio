@@ -24,8 +24,9 @@ describe('killTree with real processes', () => {
 			process.kill(pid, signal);
 		};
 
-		const first = killTree(tree.agent, { kill });
-		const second = killTree(tree.agent, { kill });
+		const agent = (await processTable())!.get(tree.agent)!;
+		const first = killTree(agent, { kill });
+		const second = killTree(agent, { kill });
 		const [result, again] = await Promise.all([first, second]);
 		const elapsed = Date.now() - begin;
 
@@ -65,6 +66,8 @@ function recorder() {
 describe('killTree against a given process table', () => {
 	const me = process.pid;
 	const BOOT = 'Sun Oct 18 09:06:42 2026';
+	const STARTED = 'Sun Oct 18 17:00:00 2026';
+	const agent = { pid: 500, started: STARTED };
 
 	it('sends SIGKILL to no captured PID whose start time changed and to no process outside the tree, but to what the survivors started meanwhile', async () => {
 		const { signals, kill } = recorder();
@@ -72,7 +75,7 @@ describe('killTree against a given process table', () => {
 			[
 				[1, 0, BOOT],
 				[me, 1, BOOT],
-				[500, me, 'Sun Oct 18 17:00:00 2026'],
+				[500, me, STARTED],
 				[501, 500, 'Sun Oct 18 17:00:01 2026'],
 				[502, 501, 'Sun Oct 18 17:00:02 2026'],
 				[600, 1, 'Sun Oct 18 17:00:03 2026']
@@ -93,7 +96,7 @@ describe('killTree against a given process table', () => {
 			]
 		);
 
-		const result = await killTree(500, { ps, kill, graceMs: 0 });
+		const result = await killTree(agent, { ps, kill, graceMs: 0 });
 
 		expect(signals).toEqual([
 			[500, 'SIGTERM'],
@@ -113,7 +116,7 @@ describe('killTree against a given process table', () => {
 		const ps = psSequence(
 			[
 				[1, 0, BOOT],
-				[500, 1, 'Sun Oct 18 17:00:00 2026'],
+				[500, 1, STARTED],
 				[501, 500, 'Sun Oct 18 17:00:01 2026'],
 				[502, 501, 'Sun Oct 18 17:00:02 2026']
 			],
@@ -125,7 +128,7 @@ describe('killTree against a given process table', () => {
 			]
 		);
 
-		await killTree(500, { ps, kill, graceMs: 0 });
+		await killTree(agent, { ps, kill, graceMs: 0 });
 
 		expect(signals).toEqual([
 			[500, 'SIGTERM'],
@@ -145,7 +148,10 @@ describe('killTree against a given process table', () => {
 			row(503, 500, 'S')
 		].join('\n');
 
-		const result = await killTree(500, { ps: async () => table, kill, graceMs: 0 });
+		const result = await killTree(
+			{ pid: 500, started: 'Sun Oct  4 09:06:40 2026' },
+			{ ps: async () => table, kill, graceMs: 0 }
+		);
 
 		expect(result.tree).toEqual([500, 503]);
 		expect(signals).toEqual([
@@ -155,24 +161,54 @@ describe('killTree against a given process table', () => {
 		]);
 	});
 
-	it('never signals init or this process, even when a corrupt table puts them below the agent', async () => {
+	it('never signals init or this process, even when a corrupt table puts init below the agent', async () => {
 		const { signals, kill } = recorder();
 		const table: [number, number, string][] = [
 			[1, 500, BOOT],
-			[me, 500, BOOT],
-			[500, 7, 'Sun Oct 18 17:00:00 2026']
+			[me, 8, BOOT],
+			[500, 7, STARTED]
 		];
-		const result = await killTree(500, { ps: psSequence(table), kill, graceMs: 0 });
+
+		const result = await killTree(agent, { ps: psSequence(table), kill, graceMs: 0 });
 
 		expect(signals).toEqual([
 			[500, 'SIGTERM'],
 			[500, 'SIGKILL']
 		]);
 		expect(result.tree).toEqual([500]);
-		await expect(killTree(1, { kill })).rejects.toThrow('refusing');
-		await expect(killTree(me, { kill })).rejects.toThrow('refusing');
-		await expect(killTree(0, { kill })).rejects.toThrow('refusing');
+		for (const pid of [0, 1, me])
+			await expect(killTree({ pid, started: BOOT }, { kill })).rejects.toThrow('refusing');
 		expect(signals).toHaveLength(2);
+	});
+
+	it.each([
+		['this process', 500],
+		['a process above this one', 400]
+	])('signals nothing when the tree of the agent holds %s', async (_case, parentOfRunner) => {
+		const { signals, kill } = recorder();
+		const ps = psSequence([
+			[500, 1, STARTED],
+			[parentOfRunner === 400 ? 400 : me, 500, BOOT],
+			...(parentOfRunner === 400 ? [[me, 400, BOOT] as [number, number, string]] : [])
+		]);
+
+		await expect(killTree(agent, { ps, kill, graceMs: 0 })).rejects.toMatchObject({
+			code: 'agent_above_runner'
+		});
+		expect(signals).toEqual([]);
+	});
+
+	it('signals nothing when the PID now belongs to an ancestor of this process, its start time being another', async () => {
+		const { signals, kill } = recorder();
+		const ps = psSequence([
+			[500, 1, BOOT],
+			[me, 500, BOOT]
+		]);
+
+		await expect(killTree(agent, { ps, kill, graceMs: 0 })).rejects.toMatchObject({
+			code: 'agent_start_mismatch'
+		});
+		expect(signals).toEqual([]);
 	});
 
 	it.each([
@@ -183,7 +219,7 @@ describe('killTree against a given process table', () => {
 		['unreadable', async () => 'ps: unknown option -- o']
 	])('signals nothing when ps is %s, since nobody can tell whose PID it is', async (_case, ps) => {
 		const { signals, kill } = recorder();
-		await expect(killTree(500, { ps, kill, graceMs: 0 })).rejects.toMatchObject({
+		await expect(killTree(agent, { ps, kill, graceMs: 0 })).rejects.toMatchObject({
 			code: 'process_list_unreadable'
 		});
 		expect(signals).toEqual([]);
@@ -192,13 +228,13 @@ describe('killTree against a given process table', () => {
 	it('signals nothing after the SIGTERM when ps fails by then, and reports the whole tree as left', async () => {
 		const { signals, kill } = recorder();
 		const table = psSequence([
-			[500, 1, BOOT],
+			[500, 1, STARTED],
 			[501, 500, BOOT]
 		]);
 		let reads = 0;
 		const ps = async () => (reads++ === 0 ? table() : Promise.reject(new Error('ps failed')));
 
-		const result = await killTree(500, { ps, kill, graceMs: 0 });
+		const result = await killTree(agent, { ps, kill, graceMs: 0 });
 
 		expect(signals).toEqual([[500, 'SIGTERM']]);
 		expect(result).toEqual({ tree: [500, 501], sigkilled: [], left: [500, 501], degraded: true });
@@ -206,7 +242,7 @@ describe('killTree against a given process table', () => {
 
 	it('does nothing for an agent that is gone already', async () => {
 		const { signals, kill } = recorder();
-		const result = await killTree(500, { ps: psSequence([[1, 0, BOOT]]), kill, graceMs: 0 });
+		const result = await killTree(agent, { ps: psSequence([[1, 0, BOOT]]), kill, graceMs: 0 });
 		expect(signals).toEqual([]);
 		expect(result).toEqual({ tree: [], sigkilled: [], left: [], degraded: false });
 	});

@@ -64,10 +64,10 @@ export type StartContext = {
 	random?: () => number;
 	createSocket?: (url: string, headers: Record<string, string>) => WebSocket;
 	/**
-	 * The PIDs of the agents this runner started; it ends their trees when it loses studio for good or for too long. An agent
-	 * leaves the set in its exit handler: until then its PID cannot belong to another process, as it is not reaped yet.
+	 * The agents this runner started, PID to start time as `processTable` lists it; it ends their trees when it loses studio
+	 * for good or for too long. An agent leaves the map in its exit handler.
 	 */
-	agents?: Set<number>;
+	agents?: Map<number, string>;
 	runs?: AgentRuns;
 	/** How process trees are ended and looked up; tests hand in fakes, so none of theirs can reach a real process. */
 	processes?: Processes;
@@ -171,7 +171,7 @@ class Connection {
 	private retryTimer: ReturnType<typeof setTimeout> | undefined;
 	private deadTimer: ReturnType<typeof setTimeout> | undefined;
 	private deadMan: ReturnType<typeof setTimeout> | undefined;
-	private readonly agents: Set<number>;
+	private readonly agents: Map<number, string>;
 	private readonly runs: AgentRuns;
 	private readonly processes: Processes;
 	/** Processes that outlived SIGKILL; they are only watched, their PIDs may get another owner. */
@@ -185,7 +185,7 @@ class Connection {
 		this.ctx = ctx;
 		this.say = say;
 		this.resolve = resolve;
-		this.agents = ctx.agents ?? new Set();
+		this.agents = ctx.agents ?? new Map();
 		this.runs = ctx.runs ?? unsupportedRuns;
 		this.processes = ctx.processes ?? { killTree, processTable };
 		this.rePair = say('cli.runner.start.rePair.hint', { origin: setup.credential.studioOrigin });
@@ -422,30 +422,33 @@ class Connection {
 		return this.say('cli.runner.start.agentsAlive', { pids: alive.join(', ') });
 	}
 
-	/** An agent whose kill fails stays in the set, to be tried again before the next hello. */
+	/** An agent whose kill fails stays in the map, to be tried again before the next hello. */
 	private async killAgentTrees() {
 		const agents = [...this.agents];
-		const ends = await Promise.allSettled(agents.map((pid) => this.processes.killTree(pid)));
+		const ends = await Promise.allSettled(
+			agents.map(([pid, started]) => this.processes.killTree({ pid, started }))
+		);
 		ends.forEach((end, index) => {
+			const [pid] = agents[index];
 			if (end.status === 'rejected')
 				return this.ctx.log(
 					this.say('cli.runner.start.treeKillRefused', {
-						pid: agents[index],
+						pid,
 						cause: errorKind(end.reason)
 					})
 				);
-			this.agents.delete(agents[index]);
+			this.agents.delete(pid);
 			end.value.left.forEach((pid) => this.leftovers.add(pid));
 			if (!end.value.degraded) return;
 			this.childrenUnknown = true;
-			this.ctx.log(this.say('cli.runner.start.treeKillDegraded', { pid: agents[index] }));
+			this.ctx.log(this.say('cli.runner.start.treeKillDegraded', { pid }));
 		});
 	}
 
 	private async stillAlive() {
 		const table = this.leftovers.size > 0 ? await this.processes.processTable() : undefined;
 		for (const pid of this.leftovers) if (table && !table.has(pid)) this.leftovers.delete(pid);
-		return [...this.agents, ...this.leftovers];
+		return [...this.agents.keys(), ...this.leftovers];
 	}
 
 	private rearmDeadline() {

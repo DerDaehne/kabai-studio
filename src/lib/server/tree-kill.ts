@@ -14,6 +14,8 @@ const SETTLE_INTERVAL_MS = 100;
 /** A process as ps lists it; `started` tells it apart from a later process that got the same PID. */
 export type ProcessEntry = { pid: number; ppid: number; started: string };
 export type ProcessTable = Map<number, ProcessEntry>;
+/** An agent as it was when it started; the start time comes from `processTable`. */
+export type AgentProcess = Pick<ProcessEntry, 'pid' | 'started'>;
 export type TreeKill = {
 	/** The agent and its descendants: captured before SIGTERM, plus what the survivors started meanwhile. */
 	tree: number[];
@@ -83,18 +85,44 @@ const mayKill = (pid: number) => pid > 1 && pid !== process.pid;
 const isStill = (table: ProcessTable, entry: ProcessEntry) =>
 	table.get(entry.pid)?.started === entry.started;
 
+/** This process and every process above it: ending the tree of one of those would end the runner with it. */
+function runnerAndAncestors(table: ProcessTable): Set<number> {
+	const found = new Set([process.pid]);
+	let entry = table.get(process.pid);
+	while (entry && !found.has(entry.ppid)) {
+		found.add(entry.ppid);
+		entry = table.get(entry.ppid);
+	}
+	return found;
+}
+
+/**
+ * The agent and its descendants, empty once the agent is gone. A PID with another start time is not the agent: it is
+ * refused, not called gone, because `ps` derives the start time from the wall clock, which can be stepped.
+ */
+function capture(table: ProcessTable, { pid, started }: AgentProcess): ProcessEntry[] {
+	const agent = table.get(pid);
+	if (!agent) return [];
+	if (agent.started !== started) throw refusal('agent_start_mismatch', pid);
+	const tree = [agent, ...descendantsOf(table, [pid])];
+	const above = runnerAndAncestors(table);
+	if (tree.some((entry) => above.has(entry.pid))) throw refusal('agent_above_runner', pid);
+	return tree.filter((entry) => mayKill(entry.pid));
+}
+
 const ending = new Map<number, Promise<TreeKill>>();
 
 /**
- * Ends the agent `pid` and its whole tree: SIGTERM to the agent, then after the grace SIGKILL to every captured process
+ * Ends the agent and its whole tree: SIGTERM to the agent, then after the grace SIGKILL to every captured process
  * still alive with an unchanged start time, and to what those started meanwhile. A second call for the same agent while
  * one runs gets that one's result instead of signalling again (the dead-man and a cancel can fire together).
  */
-export function killTree(pid: number, options: TreeKillOptions = {}): Promise<TreeKill> {
+export function killTree(agent: AgentProcess, options: TreeKillOptions = {}): Promise<TreeKill> {
+	const { pid } = agent;
 	if (!mayKill(pid)) return Promise.reject(new Error(`refusing to end process ${pid}`));
 	const running = ending.get(pid);
 	if (running) return running;
-	const end = endTree(pid, options).finally(() => ending.delete(pid));
+	const end = endTree(agent, options).finally(() => ending.delete(pid));
 	ending.set(pid, end);
 	return end;
 }
@@ -123,7 +151,7 @@ const unchecked = (captured: ProcessEntry[]): TreeKill => {
 };
 
 async function endTree(
-	pid: number,
+	agent: AgentProcess,
 	{
 		ps = listProcesses,
 		kill = process.kill.bind(process),
@@ -132,11 +160,10 @@ async function endTree(
 ): Promise<TreeKill> {
 	const signal = signaller(kill);
 	const before = await processTable(ps);
-	if (!before) throw refusal('process_list_unreadable', pid);
-	const agent = before.get(pid);
-	if (!agent) return { tree: [], sigkilled: [], left: [], degraded: false };
-	const captured = [agent, ...descendantsOf(before, [pid])].filter((entry) => mayKill(entry.pid));
-	signal(pid, 'SIGTERM');
+	if (!before) throw refusal('process_list_unreadable', agent.pid);
+	const captured = capture(before, agent);
+	if (!captured.length) return { tree: [], sigkilled: [], left: [], degraded: false };
+	signal(agent.pid, 'SIGTERM');
 
 	await sleep(graceMs);
 	const after = await processTable(ps);

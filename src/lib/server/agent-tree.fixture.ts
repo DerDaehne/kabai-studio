@@ -78,6 +78,9 @@ export async function startOutsider(): Promise<number> {
 	return outsider.pid!;
 }
 
+/** When a process of a test agent started, as the runner records it for its agents. */
+export const startedAt = (pid: number) => started.find((entry) => entry.pid === pid)!.started;
+
 /** The processes of the tree that still run. */
 export async function aliveOf(tree: AgentTree): Promise<number[]> {
 	const table = await processTable();
@@ -92,7 +95,7 @@ export async function aliveOf(tree: AgentTree): Promise<number[]> {
 export async function endTestProcesses(): Promise<void> {
 	for (const agent of agents.splice(0)) {
 		const table = await processTable();
-		if (table?.get(agent.pid)?.started === agent.started) await killTree(agent.pid, { graceMs: 0 });
+		if (table?.get(agent.pid)?.started === agent.started) await killTree(agent, { graceMs: 0 });
 	}
 	const table = await processTable();
 	for (const entry of started.splice(0))
