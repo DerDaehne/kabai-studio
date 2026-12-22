@@ -1901,6 +1901,11 @@ describe('migration 024: agent on a machine', () => {
 				(4, 3, 10, 4, 'manual', 'queued', NULL, NULL, NULL, 0),
 				(5, 4, 10, 2, 'manual', 'queued', NULL, NULL, NULL, 0),
 				(6, 4, 10, 3, 'manual', 'succeeded', NULL, '2026-01-01', '2026-01-01', 0);
+			-- halted once, resumed since and finished: nothing of it still waits
+			INSERT INTO runs (id, ticket_id, column_id, agent_profile_id, trigger, state, finished_at, halted) VALUES
+				(7, 4, 10, 4, 'manual', 'paused', '2026-01-01', 1);
+			INSERT INTO runs (id, ticket_id, column_id, agent_profile_id, trigger, state, finished_at, resumed_from_run_id, resume_reason) VALUES
+				(8, 4, 10, 4, 'resume', 'succeeded', '2026-01-02', 7, 'halt');
 			INSERT INTO run_events (run_id, seq, type) VALUES (1, 1, 'log'), (3, 1, 'log'), (6, 1, 'log');
 			INSERT INTO questions (ticket_id, run_id, question) VALUES (1, 2, 'Weiter?');
 			INSERT INTO comments (ticket_id, author_kind, author, body, run_id) VALUES (1, 'agent', 'a', 'x', 1);
@@ -1960,7 +1965,9 @@ describe('migration 024: agent on a machine', () => {
 			{ id: 3, profile: null, state: 'cancelled', halted: 0 },
 			{ id: 4, profile: null, state: 'cancelled', halted: 0 },
 			{ id: 5, profile: 2, state: 'queued', halted: 0 },
-			{ id: 6, profile: 3, state: 'succeeded', halted: 0 }
+			{ id: 6, profile: 3, state: 'succeeded', halted: 0 },
+			{ id: 7, profile: null, state: 'paused', halted: 0 },
+			{ id: 8, profile: null, state: 'succeeded', halted: 0 }
 		]);
 		expect(
 			db.prepare("SELECT run_id FROM comments WHERE author_kind = 'system' ORDER BY id").all()

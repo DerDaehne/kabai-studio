@@ -9,7 +9,9 @@ SELECT r.ticket_id, 'system', 'system',
 	|| ', weil Coding-Agent-Profile jetzt einen Agent auf einem Rechner nennen und das alte Profil entfällt.' || char(10)
 	|| 'Ausweg: Lege unter Einstellungen → Agent-Profile ein neues an und starte mit „los“.', r.id
 FROM runs r JOIN agent_profiles p ON p.id = r.agent_profile_id
-WHERE p.executor = 'acp' AND (r.state IN ('queued', 'running', 'waiting_approval') OR r.halted = 1)
+WHERE p.executor = 'acp' AND (r.state IN ('queued', 'running', 'waiting_approval')
+	-- halted stays set on a run that was resumed long ago; only one nobody continued still waits
+	OR (r.halted = 1 AND NOT EXISTS (SELECT 1 FROM runs c WHERE c.resumed_from_run_id = r.id)))
 ORDER BY r.id;
 
 UPDATE runs SET state = 'cancelled', token_hash = NULL, finished_at = CURRENT_TIMESTAMP
