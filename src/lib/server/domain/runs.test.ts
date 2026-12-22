@@ -9,6 +9,7 @@ import { setSecret } from '../secrets';
 import * as board from './board';
 import { DomainError, type Actor } from './core';
 import { pauseRun } from './halt';
+import { defaultProfileId } from './intents';
 import * as runs from './runs';
 import { CLAIM } from './runs';
 
@@ -587,5 +588,145 @@ describe('query plan: claimRun must not scan runs fully', () => {
 		const lines = planLines(db);
 		expect(lines).not.toContain('SCAN r');
 		expect(lines).toContain('SEARCH r USING INDEX runs_by_state (state=?)');
+	});
+});
+
+describe('coding agent profiles and workspaces', () => {
+	const AGENT = { name: 'Coder', executor: 'acp', agent: 'opencode', pool: 'runner:box' } as const;
+	const HOME = { machine: 'box', workspace: 'app' };
+	const agentActor: Actor = { kind: 'agent', runId: 1 };
+
+	function withAgent() {
+		const s = setup();
+		const agentProfile = runs.createProfile(s.db, user, AGENT).id;
+		const agentRun = (ticketId = s.newTicket()) =>
+			runs.createRun(s.db, system, { ticketId, profileId: agentProfile }).id;
+		const workspace = (next: runs.Workspace | null) =>
+			runs.setWorkspace(s.db, user, s.projectId, next);
+		return { ...s, agentProfile, agentRun, workspace };
+	}
+
+	it('keeps a coding agent in a machine pool and the built-in agent out of it', () => {
+		const { db, profileId } = setup();
+		for (const bad of [{ pool: 'local' }, { pool: undefined }, { pool: 'runner:' }]) {
+			expect(() => runs.createProfile(db, user, { ...AGENT, ...bad })).toThrow(DomainError);
+		}
+		expect(caught(() => runs.updateProfile(db, user, profileId, { pool: 'runner:box' })).code).toBe(
+			'invalid_pool'
+		);
+		expect(caught(() => runs.createProfile(db, user, { ...AGENT, agent: '' })).code).toBe(
+			'missing_field'
+		);
+	});
+
+	it.each([
+		['too long', 'a'.repeat(129)],
+		['with a control character', 'a\nb'],
+		['with a bidi override', 'a\u202Eb']
+	])('refuses a machine key %s', (_, bad) => {
+		const { db, workspace } = withAgent();
+		const create = (patch: Partial<runs.Profile>) =>
+			caught(() => runs.createProfile(db, user, { ...AGENT, name: 'x', ...patch })).code;
+		expect(create({ agent: bad })).toBe('invalid_key');
+		expect(create({ pool: `runner:${bad}` })).toBe('invalid_key');
+		expect(caught(() => workspace({ machine: 'box', workspace: bad })).code).toBe('invalid_key');
+		expect(caught(() => workspace({ machine: bad, workspace: 'app' })).code).toBe('invalid_key');
+	});
+
+	it('refuses a coding agent run without a workspace and names the way out', () => {
+		const { db, ticketId, agentRun } = withAgent();
+		const err = caught(() => agentRun(ticketId));
+		expect(err.code).toBe('no_workspace');
+		expect(err.hint).toContain('/p/STU');
+		expect(err.hint).toContain('„box“');
+		expect(db.prepare('SELECT count(*) AS n FROM runs').get()).toEqual({ n: 0 });
+	});
+
+	it('refuses a coding agent run when the workspace is on another machine', () => {
+		const { ticketId, agentRun, workspace } = withAgent();
+		workspace({ machine: 'laptop', workspace: 'app' });
+		const err = caught(() => agentRun(ticketId));
+		expect(err.code).toBe('workspace_on_other_machine');
+		expect(err.message).toContain('„laptop“');
+		expect(err.hint).toContain('„box“');
+	});
+
+	it('admits a coding agent run whose machine holds the workspace, and a model run without any', () => {
+		const { agentRun, workspace, queued } = withAgent();
+		queued();
+		workspace(HOME);
+		expect(agentRun()).toBeGreaterThan(0);
+	});
+
+	it('lets only the human choose the workspace of a software project', () => {
+		const { db, projectId, workspace } = withAgent();
+		for (const actor of [agentActor, system]) {
+			expect(caught(() => runs.setWorkspace(db, actor, projectId, HOME)).code).toBe(
+				'requires_human'
+			);
+		}
+		for (const variant of ['knowledge', 'direct'] as const) {
+			const key = variant.toUpperCase();
+			const other = board.createProject(db, user, { key, name: key }, variant).id;
+			expect(caught(() => runs.setWorkspace(db, user, other, HOME)).code).toBe(
+				'workspace_not_supported'
+			);
+		}
+		expect(caught(() => runs.setWorkspace(db, user, 99, HOME)).code).toBe('not_found');
+		workspace(HOME);
+		expect(runs.getWorkspace(db, projectId)).toEqual(HOME);
+		workspace(null);
+		expect(runs.getWorkspace(db, projectId)).toBeNull();
+	});
+
+	it.each(['queued', 'running', 'waiting_approval', 'halted', 'asking'])(
+		'keeps the workspace while a coding agent run is %s',
+		(state) => {
+			const { db, projectId, ticketId, agentRun, workspace } = withAgent();
+			workspace(HOME);
+			const id = agentRun(ticketId);
+			if (state !== 'queued') runs.startRun(db, system, id);
+			if (state === 'waiting_approval') runs.setRunState(db, system, id, 'waiting_approval');
+			if (state === 'halted') pauseRun(db, user, id);
+			if (state === 'asking') {
+				runs.finishRun(db, system, id, { state: 'paused' });
+				db.prepare("INSERT INTO questions (ticket_id, run_id, question) VALUES (?, ?, 'A?')").run(
+					ticketId,
+					id
+				);
+			}
+			const err = caught(() => workspace(null));
+			expect(err.code).toBe('workspace_in_use');
+			expect(err.message).toContain(`${id}.`);
+			expect(caught(() => workspace({ machine: 'box', workspace: 'other' })).code).toBe(
+				'workspace_in_use'
+			);
+			workspace(HOME); // saving the same value again changes nothing and is no conflict
+			expect(runs.getWorkspace(db, projectId)).toEqual(HOME);
+		}
+	);
+
+	it('frees the workspace once the run ended, and model runs never hold it', () => {
+		const { db, ticketId, agentRun, workspace, running } = withAgent();
+		workspace(HOME);
+		running();
+		const id = agentRun(ticketId);
+		runs.startRun(db, system, id);
+		runs.finishRun(db, system, id, { state: 'succeeded' });
+		workspace(null);
+		expect(runs.getWorkspace(db, 1)).toBeNull();
+	});
+});
+
+describe('default profile of a project', () => {
+	it('prefers a model profile over a coding agent, which needs a workspace first', () => {
+		const { db, projectId, profileId } = setup();
+		runs.createProfile(db, user, {
+			name: 'Agent first by name',
+			executor: 'acp',
+			agent: 'coder',
+			pool: 'runner:box'
+		});
+		expect(defaultProfileId(db, projectId)).toBe(profileId);
 	});
 });

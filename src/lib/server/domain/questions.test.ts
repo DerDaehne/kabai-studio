@@ -252,6 +252,26 @@ describe('an answer continues the paused run', () => {
 		return { ...s, id, pausedRun, followUps, answer };
 	}
 
+	it('keeps the answer and names the way out when the coding agent has no workspace', () => {
+		const s = pausedAfterAsking();
+		const { agent_profile_id: profileId } = s.db
+			.prepare('SELECT agent_profile_id FROM runs WHERE id = ?')
+			.get(s.pausedRun)!;
+		runs.updateProfile(s.db, user, Number(profileId), {
+			executor: 'acp',
+			agent: 'coder',
+			pool: 'runner:box'
+		});
+
+		questions.answerQuestion(s.db, user, s.id, { option: 2 });
+
+		expect(s.answer()).toBe('{"option":2}');
+		expect(s.followUps()).toEqual([]);
+		expect(
+			s.db.prepare('SELECT body FROM comments ORDER BY id DESC LIMIT 1').get()!.body
+		).toContain('setzt keinen Run fort');
+	});
+
 	it('keeps the ticket in its step and queues the follow-up with human priority and no start time', () => {
 		const s = pausedAfterAsking();
 		const events: StudioEvent[] = [];

@@ -12,7 +12,7 @@ import {
 } from './board';
 import { DomainError, tx, type Actor } from './core';
 import { requestHuman, type QuestionOption } from './questions';
-import { createRun } from './runs';
+import { createRun, isWorkspaceRefusal } from './runs';
 import type { Step } from './variants';
 
 export type StepResult = 'done' | 'back' | 'blocked';
@@ -158,7 +158,7 @@ const recordStepResult = (db: DatabaseSync, actor: Actor, result: StepResult) =>
  * open question, while another run of it is active or waiting, or while an open `blocks` predecessor stands before it.
  */
 export function queueNextStep(db: DatabaseSync, runId: number): { id: number } | undefined {
-	return tx(db, () => {
+	return tx(db, (emit) => {
 		const run = db
 			.prepare('SELECT ticket_id, agent_profile_id, step_result FROM runs WHERE id = ?')
 			.get(runId) as FinishedRun | undefined;
@@ -179,7 +179,10 @@ export function queueNextStep(db: DatabaseSync, runId: number): { id: number } |
 				(err.code === 'run_pending' || err.code === 'open_question')
 			)
 				return undefined;
-			throw err;
+			if (!(err instanceof DomainError && isWorkspaceRefusal(err))) throw err;
+			// the move that unblocked this chain must not fail for it, but it must not stop in silence either
+			appendComment(db, emit, actor, t, `${err.message}\nAusweg: ${err.hint}`, true);
+			return undefined;
 		}
 	});
 }

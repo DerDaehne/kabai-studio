@@ -140,6 +140,28 @@ describe('the chain', () => {
 		expect(queueNextStep(c.db, finished)).toBeUndefined();
 	});
 
+	it('stops with a comment naming the way out when the coding agent no longer has a workspace', () => {
+		const c = chain('software', 'plan');
+		const finished = c.current();
+		runs.startRun(c.db, system, finished);
+		finishStep(c.db, { kind: 'agent', runId: finished }, c.ticketId, {
+			result: 'done',
+			summary: 'Plan'
+		});
+		runs.finishRun(c.db, system, finished, { state: 'succeeded' });
+		runs.updateProfile(c.db, user, c.profileId, {
+			executor: 'acp',
+			agent: 'coder',
+			pool: 'runner:box'
+		});
+
+		expect(queueNextStep(c.db, finished)).toBeUndefined();
+		expect(c.runCount()).toBe(1);
+		expect(
+			c.db.prepare('SELECT author_kind, body FROM comments ORDER BY id DESC LIMIT 1').get()
+		).toMatchObject({ author_kind: 'system', body: expect.stringContaining('Ausweg: ') });
+	});
+
 	it('queues no run while a blocks predecessor has not reached acceptance, and again once it has', () => {
 		const c = chain('software', 'plan');
 		const predecessor = board.createTicket(c.db, user, c.projectId, { title: 'Davor' }).id;

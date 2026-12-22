@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { StudioEvent } from '../events';
 import { appendComment, ticket, type Ticket } from './board';
 import { DomainError, tx, type Actor } from './core';
-import { createRun, finishRun, prioritizeRun } from './runs';
+import { createRun, finishRun, isWorkspaceRefusal, prioritizeRun } from './runs';
 
 /** `stopsRun` marks an option that must never start a follow-up run, e.g. "stop, keep it with the human". */
 export type QuestionOption = { label: string; effect?: string; stopsRun?: boolean };
@@ -293,7 +293,7 @@ function resumeOrNone(db: DatabaseSync, actor: Actor, t: Ticket, run: PausedRun)
 		prioritizeRun(db, actor, id);
 		return { kind: 'resume', run };
 	} catch (err) {
-		if (err instanceof DomainError && err.code === 'run_pending')
+		if (err instanceof DomainError && (err.code === 'run_pending' || isWorkspaceRefusal(err)))
 			return { kind: 'none', reason: err.message.replace(/\.$/, ''), wayOut: err.hint };
 		throw err;
 	}

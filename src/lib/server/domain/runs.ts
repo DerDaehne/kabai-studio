@@ -192,9 +192,10 @@ export function createRun(
 	return tx(db, (emit) => {
 		const t = ticket(db, r.ticketId);
 		if (t.column_phase !== 'work') throw notInWork(t);
-		getProfile(db, r.profileId);
+		const profile = getProfile(db, r.profileId);
 		if (r.resumedFromRunId !== undefined) assertResumable(db, t, r.resumedFromRunId);
 		assertAdmitted(db, t, r.resumedFromRunId);
+		if (profile.executor === 'acp') assertWorkspaceFits(db, t, profile);
 		const trigger = r.resumedFromRunId === undefined ? (r.trigger ?? 'manual') : 'resume';
 		const priority = derivePriority(db, t.id, t.column_id, trigger);
 		const notBefore = r.notBefore === undefined ? null : canonicalTime(r.notBefore);
@@ -737,6 +738,7 @@ export function checkKeyRef(ref: string) {
 }
 
 export const MACHINE_KEY_MAX = 128;
+export type Workspace = { machine: string; workspace: string };
 
 function checkMachineKey(value: string | null | undefined, label: string) {
 	if (
@@ -749,6 +751,102 @@ function checkMachineKey(value: string | null | undefined, label: string) {
 		'invalid_key',
 		`${label} braucht 1 bis ${MACHINE_KEY_MAX} druckbare Zeichen.`,
 		'Wähle einen der angebotenen Einträge; ändere sonst den Schlüssel in der runner.json des Rechners.'
+	);
+}
+
+export function getWorkspace(db: DatabaseSync, projectId: number): Workspace | null {
+	const row = db.prepare('SELECT machine, workspace FROM projects WHERE id = ?').get(projectId) as
+		{ machine: string | null; workspace: string | null } | undefined;
+	return row?.machine && row.workspace ? { machine: row.machine, workspace: row.workspace } : null;
+}
+
+/**
+ * Coding agent runs of the project that may still come back to their worktree: active or queued, paused by the human,
+ * or paused on an open question.
+ */
+function openAgentRuns(db: DatabaseSync, projectId: number): number[] {
+	return db
+		.prepare(
+			`SELECT r.id FROM runs r
+			JOIN tickets t ON t.id = r.ticket_id JOIN agent_profiles p ON p.id = r.agent_profile_id
+			WHERE t.project_id = ? AND p.executor = 'acp' AND (
+				r.state IN ('queued', 'running', 'waiting_approval') OR (${awaitsResume('r')})
+				OR (r.state = 'paused' AND EXISTS (SELECT 1 FROM questions q WHERE q.run_id = r.id AND ${OPEN_QUESTION})))
+			ORDER BY r.id`
+		)
+		.all(projectId)
+		.map((row) => row.id as number);
+}
+
+function softwareProject(db: DatabaseSync, projectId: number) {
+	const project = db.prepare('SELECT key, variant FROM projects WHERE id = ?').get(projectId) as
+		{ key: string; variant: string } | undefined;
+	if (!project)
+		throw new DomainError('not_found', `Projekt ${projectId} gibt es nicht.`, 'Prüfe die ID.');
+	if (project.variant !== 'software')
+		throw new DomainError(
+			'workspace_not_supported',
+			`${project.key} ist kein Software-Projekt und hat keinen Workspace.`,
+			'Nutze hier ein Modell-Profil.'
+		);
+	return project;
+}
+
+/** Where coding agents work in a software project; null removes it. Only the human: it decides which code agents touch. */
+export function setWorkspace(
+	db: DatabaseSync,
+	actor: Actor,
+	projectId: number,
+	next: Workspace | null
+) {
+	tx(db, () => {
+		if (actor.kind !== 'user')
+			throw new DomainError(
+				'requires_human',
+				'Den Workspace eines Projekts wählt nur der Mensch.',
+				'Brauchst du einen anderen Workspace: frag den Menschen (requestHuman).'
+			);
+		const { key } = softwareProject(db, projectId);
+		if (next) {
+			checkMachineKey(next.machine, 'Der Rechnername');
+			checkMachineKey(next.workspace, 'Der Workspace');
+		}
+		const current = getWorkspace(db, projectId);
+		if (current?.machine === next?.machine && current?.workspace === next?.workspace) return;
+		const busy = openAgentRuns(db, projectId);
+		if (busy.length)
+			throw new DomainError(
+				'workspace_in_use',
+				`Der Workspace von ${key} wird noch gebraucht: Coding-Agent-Runs ${busy.join(', ')}.`,
+				'Warte, bis sie enden, brich sie ab, setze sie fort oder beantworte ihre Frage, dann erneut speichern.'
+			);
+		db.prepare('UPDATE projects SET machine = ?, workspace = ? WHERE id = ?').run(
+			next?.machine ?? null,
+			next?.workspace ?? null,
+			projectId
+		);
+	});
+}
+
+export const isWorkspaceRefusal = (err: DomainError) =>
+	err.code === 'no_workspace' || err.code === 'workspace_on_other_machine';
+
+/** A coding agent works in the project's workspace, which must be on the machine its profile names. */
+function assertWorkspaceFits(db: DatabaseSync, t: Ticket, profile: Profile) {
+	const machine = profile.pool.slice(RUNNER_POOL_PREFIX.length);
+	const current = getWorkspace(db, t.project_id);
+	if (current?.machine === machine) return;
+	const where = `auf der Projektseite /p/${t.ref.split('-')[0]} unter „Workspace“ einen Workspace auf „${machine}“`;
+	if (!current)
+		throw new DomainError(
+			'no_workspace',
+			`${t.ref}: Das Projekt hat keinen Workspace, in dem „${profile.name}“ arbeiten kann.`,
+			`Wähle ${where} — oder starte mit einem Modell-Profil.`
+		);
+	throw new DomainError(
+		'workspace_on_other_machine',
+		`${t.ref}: Der Workspace liegt auf „${current.machine}“, „${profile.name}“ läuft auf „${machine}“.`,
+		`Wähle ${where} oder ein Profil für „${current.machine}“.`
 	);
 }
 

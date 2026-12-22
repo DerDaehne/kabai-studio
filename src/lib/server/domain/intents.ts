@@ -135,14 +135,15 @@ function profileFor(db: DatabaseSync, t: Ticket, chosen: number | undefined): nu
 	);
 }
 
-/** The profile the project's newest run used, else the first by name — the one the Run-Akte preselects. */
+/** The profile the project's newest run used, else the first model profile by name — the one the Run-Akte preselects. */
 export function defaultProfileId(db: DatabaseSync, projectId: number): number | undefined {
 	const row = db
 		.prepare(
 			`SELECT coalesce(
 				(SELECT r.agent_profile_id FROM runs r JOIN tickets t ON t.id = r.ticket_id
 					WHERE t.project_id = ? AND r.agent_profile_id IS NOT NULL ORDER BY r.id DESC LIMIT 1),
-				(SELECT id FROM agent_profiles ORDER BY name LIMIT 1)) AS id`
+				-- a coding agent needs a workspace, so it is never the default of a project that has not run yet
+				(SELECT id FROM agent_profiles ORDER BY executor = 'acp', name LIMIT 1)) AS id`
 		)
 		.get(projectId) as { id: number | null };
 	return row.id ?? undefined;
