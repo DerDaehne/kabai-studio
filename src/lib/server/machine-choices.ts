@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { choiceValue, type MachineChoice, type MachineChoices } from '#lib/machine-choice.ts';
 import { listRunners } from './domain/runners';
-import { isMachineKey } from './domain/runs';
 import { runnerChannel } from './runner-channel';
 
 export function machineChoices(
@@ -12,7 +11,7 @@ export function machineChoices(
 	const connected = runnerChannel().connected();
 	const options = [...connected]
 		.flatMap(([machine, runner]) =>
-			runner[kind].filter(isMachineKey).map((name) => ({ machine, name }))
+			runner[kind].map((name) => ({ machine, name }))
 		)
 		.sort((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
 	if (saved && !options.some((option) => choiceValue(option) === choiceValue(saved)))

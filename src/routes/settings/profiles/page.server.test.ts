@@ -305,15 +305,6 @@ describe('coding agent profiles', () => {
 		expect(listProfiles(db())).toEqual([]);
 	});
 
-	it('offers no key with control or bidi characters and none over 128 characters', async () => {
-		pairMachine();
-		machines.set('box', { agents: ['a\u202Eb', 'x'.repeat(129), 'fine'], workspaces: [] });
-		const { agentChoices } = (await loadEditor('new')) as {
-			agentChoices: { options: unknown[] };
-		};
-		expect(agentChoices.options).toEqual([{ machine: 'box', name: 'fine' }]);
-	});
-
 	it('keeps the saved agent selectable while its machine is away, and says so', async () => {
 		pairMachine();
 		machines.set('box', { agents: ['opencode'], workspaces: [] });

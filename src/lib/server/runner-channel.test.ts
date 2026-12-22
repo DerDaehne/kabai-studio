@@ -164,6 +164,15 @@ describe('hello and welcome', () => {
 		expect(row.last_seen_at).not.toBeNull();
 	});
 
+	it('keeps each key once, without those carrying control or bidi characters', async () => {
+		const keys = ['app', 'a\u202Eb', 'app', 'a\u0007b', 'web'];
+		await join(pair(), { ...HELLO, workspaces: keys, agents: keys });
+		expect(channel.connected().get('workstation')).toMatchObject({
+			workspaces: ['app', 'web'],
+			agents: ['app', 'web']
+		});
+	});
+
 	it('forgets the machine, stamps last seen and publishes when it drops', async () => {
 		const { socket } = await join();
 		db.prepare('UPDATE runners SET last_seen_at = NULL').run();

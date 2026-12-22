@@ -23,6 +23,7 @@ function fakeEndpoint(request: IncomingMessage, response: ServerResponse) {
 		return json(200, { object: 'list', data: [{ id: 'qwen3.6-35b' }, { id: 'gpt-oss-20b' }] });
 	}
 	if (request.url === '/open/v1/models') return json(200, { data: [{ id: 'llama3' }] });
+	if (request.url === '/twice/v1/models') return json(200, { data: [{ id: 'm' }, { id: 'm' }] });
 	if (request.url === '/broken/v1/models') return json(500, { error: 'boom' });
 	if (request.url === '/html/v1/models') return response.end('<html>not a model list</html>');
 	if (request.url === '/slow/v1/models') return; // never answers
@@ -61,6 +62,11 @@ describe('loading the model list of an OpenAI-compatible endpoint', () => {
 		expect(withV1).toEqual({ models: ['gpt-oss-20b', 'qwen3.6-35b'] });
 		expect(withoutV1).toEqual(withV1);
 		expect(received.at(-1)).toBe(`Bearer ${KEY}`);
+	});
+
+	it('lists a model the endpoint reports twice only once', async () => {
+		const result = await listModels(db, { baseUrl: `${base}/twice`, apiKeyRef: null });
+		expect(result).toEqual({ models: ['m'] });
 	});
 
 	it('sends no authorization header without a key reference', async () => {

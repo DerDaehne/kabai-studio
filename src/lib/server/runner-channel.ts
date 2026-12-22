@@ -6,6 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { isLoopbackHost } from './auth';
 import { runnerByCredential } from './domain/runners';
+import { isMachineKey, MACHINE_KEY_MAX } from './domain/runs';
 import { publish } from './events';
 import {
 	ConnectionRuns,
@@ -30,7 +31,6 @@ export const PING_INTERVAL_MS = 10_000;
 export const HELLO_TIMEOUT_MS = 10_000;
 export const REVOKE_GRACE_MS = 1_000;
 const MAX_KEYS = 200;
-const MAX_KEY_LENGTH = 128;
 
 export type ConnectedRunner = {
 	connectedAt: number;
@@ -68,11 +68,15 @@ const bearer = (request: IncomingMessage): string | null => {
 	return match ? match[1] : null;
 };
 
+/**
+ * The machine's input is cleaned here and nowhere later: a key with control or bidi characters is left out, and a key
+ * reported twice counts once, because the pages list machine keys as unique.
+ */
 const keyList = (value: unknown): string[] | null =>
 	Array.isArray(value) &&
 	value.length <= MAX_KEYS &&
-	value.every((key) => typeof key === 'string' && key.length > 0 && key.length <= MAX_KEY_LENGTH)
-		? value
+	value.every((key) => typeof key === 'string' && key.length > 0 && key.length <= MACHINE_KEY_MAX)
+		? [...new Set((value as string[]).filter(isMachineKey))]
 		: null;
 
 /** Null unless the frame is a well-formed `hello`; only keys, numbers and the version are ever accepted. */
@@ -90,7 +94,7 @@ function parseHello(data: string): Hello | null {
 		type !== 'hello' ||
 		typeof protocol !== 'number' ||
 		typeof version !== 'string' ||
-		version.length > MAX_KEY_LENGTH ||
+		version.length > MACHINE_KEY_MAX ||
 		!Number.isInteger(slots) ||
 		(slots as number) < 1 ||
 		!workspaceKeys ||

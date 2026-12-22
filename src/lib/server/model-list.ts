@@ -73,7 +73,7 @@ async function readModels(response: Response, withKey: boolean): Promise<ModelLi
 			'Der Endpunkt meldet keine Modelle.',
 			'Modell auf dem Server bereitstellen oder den Namen frei eingeben.'
 		);
-	return { models: ids.sort() };
+	return { models: [...new Set(ids)].sort() };
 }
 
 function modelIds(text: string): string[] | null {
