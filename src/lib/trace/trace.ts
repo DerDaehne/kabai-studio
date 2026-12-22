@@ -196,9 +196,10 @@ const LOADING_PHASES = new Set(['model_loading', 'model_downloading']);
 export function tickerText(phase: Phase, loadingHint = ''): string {
 	const name = PHASES[phase.name] ? t(PHASES[phase.name]) : phase.name;
 	const parts = [t('trace.phase.since', { phase: name, time: clock(phase.elapsedMs) })];
-	if (phase.tokens !== undefined) parts.push(`${formatCount(phase.tokens)} Tok`);
+	if (phase.tokens !== undefined)
+		parts.push(t('trace.phase.tokens', { count: formatCount(phase.tokens) }));
 	if (phase.tokensPerSecond !== undefined)
-		parts.push(`${formatCount(phase.tokensPerSecond)} Tok/s`);
+		parts.push(t('trace.phase.tokenRate', { count: formatCount(phase.tokensPerSecond) }));
 	const line = LOADING_PHASES.has(phase.name) ? loadingHint : phase.lastLine;
 	return line ? `${parts.join(' · ')} — ${line}` : parts.join(' · ');
 }

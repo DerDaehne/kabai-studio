@@ -281,6 +281,8 @@ export const de: Catalogue = {
 	'trace.noResult': 'Noch kein Ergebnis.',
 	'trace.noReason': 'ohne Begründung',
 	'trace.error': 'Fehler',
+	'trace.phase.tokens': '{count} Tok',
+	'trace.phase.tokenRate': '{count} Tok/s',
 	'trace.phase.since': '{phase} seit {time}',
 	'trace.phase.thinking': 'denkt',
 	'trace.phase.writing': 'schreibt',

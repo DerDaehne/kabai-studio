@@ -278,6 +278,8 @@ export const en = {
 	'trace.noResult': 'No result yet.',
 	'trace.noReason': 'no reason given',
 	'trace.error': 'Error',
+	'trace.phase.tokens': '{count} Tok',
+	'trace.phase.tokenRate': '{count} Tok/s',
 	'trace.phase.since': '{phase} for {time}',
 	'trace.phase.thinking': 'thinking',
 	'trace.phase.writing': 'writing',

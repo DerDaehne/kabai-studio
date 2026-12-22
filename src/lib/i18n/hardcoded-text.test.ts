@@ -3,6 +3,7 @@
 // <script> (e.g. a label constant) slip through. Extend the walk there once the migration is done.
 import { globSync, readFileSync } from 'node:fs';
 import { parse } from 'svelte/compiler';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /** Components that still contain hard-coded text. Migrating one removes it here; never add an entry. */
@@ -137,4 +138,53 @@ describe('hard-coded text in components', () => {
 			expect(textsIn(file)).not.toEqual([]);
 		}
 	);
+});
+
+/** Modules that word what a person reads; their texts are catalogue keys. */
+const TEXT_MODULES = [
+	'src/lib/runs/run-control.ts',
+	'src/lib/shell/banner.svelte.ts',
+	'src/lib/shell/commands.ts',
+	'src/lib/shell/halt.ts',
+	'src/lib/shell/keys.ts',
+	'src/lib/shell/live.svelte.ts',
+	'src/lib/trace/step-series.ts',
+	'src/lib/trace/trace.ts'
+];
+
+const COMMAND_WORD = /^:/;
+const KEY_NAME = /^(Enter|Escape|Arrow\w+|Ctrl\+\w)$/;
+const NON_ASCII_LETTER = /[^\x00-\x7f]/;
+
+const isWording = (text: string) =>
+	!COMMAND_WORD.test(text) &&
+	!KEY_NAME.test(text) &&
+	(/\p{L} \p{L}|^\p{Lu}\p{Ll}/u.test(text) ||
+		[...text].some((char) => NON_ASCII_LETTER.test(char) && LETTER.test(char)));
+
+function wordingsIn(source: string): string[] {
+	const found: string[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+			if (isWording(node.text.trim())) found.push(node.text.trim());
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(ts.createSourceFile('module.ts', source, ts.ScriptTarget.Latest));
+	return found;
+}
+
+describe('hard-coded text in the modules that word the shell, run control and trace', () => {
+	it('finds sentences, words and templates, but not keys, key names or command words', () => {
+		expect(
+			wordingsIn(
+				"const a = ['Gestoppt', 'hält', 'in der Queue', `Run ${n} fortsetzen an alle`];\n" +
+					"const b = ['shell.halt.stopped', 'Escape', 'Ctrl+o', ':set farbschema hell', 'a–z', `${n}`];"
+			)
+		).toEqual(['Gestoppt', 'hält', 'in der Queue', 'Run', 'fortsetzen an alle']);
+	});
+
+	it.each(TEXT_MODULES)('%s takes its texts from the catalogue', (file) => {
+		expect(wordingsIn(readFileSync(file, 'utf8'))).toEqual([]);
+	});
 });
