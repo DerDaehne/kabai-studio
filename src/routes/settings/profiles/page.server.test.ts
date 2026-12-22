@@ -322,11 +322,17 @@ describe('coding agent profiles', () => {
 	it.each(['en', 'de'] as const)('names the way out of every empty case in %s', async (locale) => {
 		state.page.data.locale = locale;
 		const text = {
-			en: ['No machine is paired yet.', 'No machine is connected.', 'No connected machine offers'],
+			en: [
+				'No machine is paired yet.',
+				'No machine is connected.',
+				'No connected machine offers',
+				'“unattended”: true allows coding agents to work in this workspace without asking you first. Without it, no agent starts there for now.'
+			],
 			de: [
 				'Noch kein Rechner gekoppelt.',
 				'Kein Rechner ist verbunden.',
-				'Kein verbundener Rechner bietet'
+				'Kein verbundener Rechner bietet',
+				'„unattended“: true erlaubt Coding-Agents, in diesem Workspace ohne Rückfragen an dich zu arbeiten. Ohne die Angabe startet dort vorerst kein Agent.'
 			]
 		}[locale];
 
@@ -341,6 +347,7 @@ describe('coding agent profiles', () => {
 		const bare = await newPage();
 		expect(bare).toContain(text[2]);
 		expect(bare).toContain('"unattended": true');
+		expect(bare).toContain(text[3]);
 		state.page.data.locale = 'de';
 	});
 });

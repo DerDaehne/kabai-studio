@@ -344,7 +344,7 @@ export const de: Catalogue = {
 	'machineChoice.none.workspaces':
 		'Kein verbundener Rechner bietet einen Workspace an. Trage einen in seine runner.json ein und starte „kabai-studio runner start“ neu, zum Beispiel:',
 	'machineChoice.unattended':
-		'„unattended“: true erlaubt in diesem Workspace Runs, die ohne dich starten, etwa der nächste Schritt oder eine Spaltenregel. Ohne die Angabe nur Runs, die du selbst startest.',
+		'„unattended“: true erlaubt Coding-Agents, in diesem Workspace ohne Rückfragen an dich zu arbeiten. Ohne die Angabe startet dort vorerst kein Agent.',
 
 	'profiles.title': 'Agent-Profile',
 	'profiles.intro':

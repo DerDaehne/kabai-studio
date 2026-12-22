@@ -336,7 +336,7 @@ export const en = {
 	'machineChoice.none.workspaces':
 		'No connected machine offers a workspace. Add one to its runner.json and restart “kabai-studio runner start”, for example:',
 	'machineChoice.unattended':
-		'“unattended”: true allows runs in this workspace that start without you, such as the next step or a column rule. Without it, only runs you start yourself may use it.',
+		'“unattended”: true allows coding agents to work in this workspace without asking you first. Without it, no agent starts there for now.',
 
 	'profiles.title': 'Agent profiles',
 	'profiles.intro':
