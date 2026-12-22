@@ -10,6 +10,19 @@ export const VARIANT_LABELS: Record<Variant, string> = {
 	direct: 'Direkt'
 };
 
+/** All steps in the order the board lays them out across variants. */
+export const STEP_ORDER: readonly Step[] = [
+	'backlog',
+	'refine',
+	'plan',
+	'implement',
+	'research',
+	'draft',
+	'critique',
+	'acceptance',
+	'done'
+];
+
 /** The steps of each variant in board order; a project stores only its variant. */
 export const VARIANTS: Record<Variant, readonly Step[]> = {
 	software: ['backlog', 'refine', 'plan', 'implement', 'critique', 'acceptance', 'done'],

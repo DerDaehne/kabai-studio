@@ -9,7 +9,7 @@ import { acceptTicket, returnTicket, startTicket } from '#lib/server/domain/inte
 import { attempt } from '#lib/server/domain-failure.ts';
 import { projectRef } from '#lib/server/live.ts';
 import { ticketLagen, type TicketLage } from '#lib/server/lagen.ts';
-import { VARIANTS, type Step, type Variant } from '#lib/server/domain/variants.ts';
+import { STEP_ORDER, VARIANTS, type Variant } from '#lib/server/domain/variants.ts';
 import { type BoardColumn, type BoardTicket, type ColumnPhase } from './list';
 import type { RunTraceState } from '#lib/trace/trace.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -62,8 +62,6 @@ const COLUMNS = `
 	SELECT c.id, c.project_id AS projectId, p.variant, c.step, c.phase, c.position
 	FROM columns c JOIN projects p ON p.id = c.project_id WHERE p.archived = 0`;
 
-// The variants list their steps in one common order; this merges them into it.
-const STEP_ORDER = [...new Set(Object.values(VARIANTS).flat())];
 const VARIANT_ORDER = Object.keys(VARIANTS) as Variant[];
 const stepIndex = (column: BoardColumn) => STEP_ORDER.indexOf(column.step);
 const variantIndex = (column: BoardColumn) => VARIANT_ORDER.indexOf(column.variant);

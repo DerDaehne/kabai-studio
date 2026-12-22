@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Page } from '@playwright/test';
+import { translate } from '../../src/lib/i18n/index.ts';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { requestHuman } from '../../src/lib/server/domain/questions.ts';
@@ -34,9 +35,9 @@ async function openBoardAt(page: Page, title: string) {
 
 function ticketIn(db: DatabaseSync, title: string, column: string) {
 	const projectId = Number(process.env.STUDIO_BROWSER_PROJECT_ID);
-	const columnId = db
-		.prepare('SELECT id FROM columns WHERE project_id = ? AND name = ?')
-		.get(projectId, column)!.id as number;
+	const columnId = board
+		.columns(db, projectId)
+		.find((c) => translate('de', `step.${c.step}`) === column)!.id;
 	const ticket = board.createTicket(db, HUMAN, projectId, { title, column_id: columnId });
 	return { ...ticket, ref: `${PROJECT.key}-${ticket.number}` };
 }
