@@ -18,6 +18,8 @@ import {
 	MAX_FRAME_BYTES,
 	PROTOCOL_VERSION,
 	RUNNER_PATH,
+	errorKind,
+	guarded,
 	parseServerFrame,
 	type EndFrame,
 	type RunnerFrame,
@@ -25,18 +27,21 @@ import {
 	type ServerFrame,
 	type SpawnFrame
 } from './runner-protocol.ts';
-import { killTree } from './tree-kill.ts';
+import { killTree, processTable } from './tree-kill.ts';
 
 const MAX_REFUSAL_BODY = 4096;
 export const MIN_BACKOFF_MS = 1_000;
 export const MAX_BACKOFF_MS = 30_000;
+/** How long ending every agent may take; well under the server's time for our hello. */
+export const END_AGENTS_TIMEOUT_MS = 5_000;
 
 /** The agent runs of this machine, as the channel drives them. */
 export type AgentRuns = {
 	/** `reply` reaches studio on the connection the run was spawned on, and nothing once that one is gone. */
-	spawn: (frame: SpawnFrame, reply: (frame: RunnerFrame) => void) => void;
-	acp: (frame: ServerAcpFrame) => void;
-	end: (frame: EndFrame) => void;
+	spawn: (frame: SpawnFrame, reply: (frame: RunnerFrame) => void) => void | Promise<void>;
+	acp: (frame: ServerAcpFrame) => void | Promise<void>;
+	/** Also called for a run that is unknown or whose spawn failed; a failure here costs the connection. */
+	end: (frame: EndFrame) => void | Promise<void>;
 	/** Resolves once no agent process is left; may be called again while a call is still running. */
 	endAll: () => Promise<void>;
 };
@@ -164,6 +169,10 @@ class Connection {
 	private deadMan: ReturnType<typeof setTimeout> | undefined;
 	private readonly agents: Set<number>;
 	private readonly runs: AgentRuns;
+	/** Processes that outlived SIGKILL; they are only watched, their PIDs may get another owner. */
+	private readonly leftovers = new Set<number>();
+	/** A tree was ended without ps: what the agent started cannot be found any more, only a restart clears this. */
+	private childrenUnknown = false;
 	private finished = false;
 
 	constructor(setup: Setup, ctx: StartContext, say: Say, resolve: (result: PairResult) => void) {
@@ -213,11 +222,15 @@ class Connection {
 
 	/** No agent of an earlier connection may work beside a run that studio starts on this one. */
 	private greet(socket: WebSocket) {
-		void this.endAgents().then((gone) => {
-			if (this.socket !== socket || this.finished) return;
-			if (!gone) return socket.terminate();
-			socket.send(JSON.stringify(this.hello()));
-		});
+		guarded(
+			async () => {
+				const gone = await this.endAgents();
+				if (this.socket !== socket || this.finished) return;
+				if (!gone) return socket.terminate();
+				socket.send(JSON.stringify(this.hello()));
+			},
+			() => socket.terminate()
+		);
 	}
 
 	private welcome() {
@@ -230,11 +243,47 @@ class Connection {
 	}
 
 	private dispatch(socket: WebSocket, frame: ServerFrame) {
-		if (frame.type === 'acp') return this.runs.acp(frame);
-		if (frame.type === 'end') return this.runs.end(frame);
-		this.runs.spawn(frame, (reply) => {
-			if (this.socket === socket && !this.finished) socket.send(JSON.stringify(reply));
-		});
+		const { run } = frame;
+		// the runs call this from their own events, so it must not throw into them either
+		const reply = (answer: RunnerFrame) =>
+			guarded(
+				() => {
+					if (this.socket === socket && !this.finished) socket.send(JSON.stringify(answer));
+				},
+				(err) => this.runFailed(socket, run, err)
+			);
+		if (frame.type === 'end') return this.endRun(socket, run);
+		if (frame.type === 'acp')
+			return guarded(
+				() => this.runs.acp(frame),
+				(err) => {
+					this.runFailed(socket, run, err);
+					reply({ type: 'ended', run, reason: 'killed', exitCode: null, stderrTail: '' });
+				}
+			);
+		guarded(
+			() => this.runs.spawn(frame, reply),
+			(err) => {
+				this.runFailed(socket, run, err);
+				reply({ type: 'refused', run, code: 'spawn_failed' });
+			}
+		);
+	}
+
+	private runFailed(socket: WebSocket, run: number, err: unknown) {
+		this.ctx.log(this.say('cli.runner.start.runFailed', { run, kind: errorKind(err) }));
+		this.endRun(socket, run);
+	}
+
+	/** An agent that cannot be ended on its own goes with all the others, before the next hello. */
+	private endRun(socket: WebSocket, run: number) {
+		guarded(
+			() => this.runs.end({ type: 'end', run }),
+			(err) => {
+				this.ctx.log(this.say('cli.runner.start.runFailed', { run, kind: errorKind(err) }));
+				socket.terminate();
+			}
+		);
 	}
 
 	private hello() {
@@ -340,22 +389,51 @@ class Connection {
 		}, DEAD_MAN_MS);
 	}
 
-	/** False when the runs could not say that they are over; the log then has no detail, it could carry a token. */
-	private async endAgents() {
-		const [, runs] = await Promise.allSettled([this.killAgentTrees(), this.runs.endAll()]);
-		if (runs.status === 'fulfilled') return true;
-		this.ctx.log(this.say('cli.runner.start.endRunsFailed'));
-		return false;
+	/** True once no agent process can still be alive; otherwise the log says why. Never rejects, never takes long. */
+	private async endAgents(): Promise<boolean> {
+		const deadline = Promise.withResolvers<string>();
+		const timeout = setTimeout(
+			() => deadline.resolve(this.say('cli.runner.start.endTimedOut')),
+			END_AGENTS_TIMEOUT_MS
+		);
+		const problem = await Promise.race([this.endEveryAgent(), deadline.promise]);
+		clearTimeout(timeout);
+		if (problem) this.ctx.log(problem);
+		return !problem;
 	}
 
+	/** Why an agent may still be alive, if one may. */
+	private async endEveryAgent(): Promise<string | undefined> {
+		const runsEnded = new Promise((resolve) => resolve(this.runs.endAll())).then(
+			() => true,
+			() => false
+		);
+		await this.killAgentTrees();
+		if (!(await runsEnded)) return this.say('cli.runner.start.endRunsFailed');
+		if (this.childrenUnknown) return this.say('cli.runner.start.childrenUnknown');
+		const alive = await this.stillAlive();
+		if (alive.length === 0) return undefined;
+		return this.say('cli.runner.start.agentsAlive', { pids: alive.join(', ') });
+	}
+
+	/** An agent whose kill fails stays in the set, to be tried again before the next hello. */
 	private async killAgentTrees() {
 		const agents = [...this.agents];
 		const ends = await Promise.allSettled(agents.map((pid) => killTree(pid)));
 		ends.forEach((end, index) => {
+			if (end.status === 'rejected') return;
 			this.agents.delete(agents[index]);
-			if (end.status === 'fulfilled' && !end.value.degraded) return;
+			end.value.left.forEach((pid) => this.leftovers.add(pid));
+			if (!end.value.degraded) return;
+			this.childrenUnknown = true;
 			this.ctx.log(this.say('cli.runner.start.treeKillDegraded', { pid: agents[index] }));
 		});
+	}
+
+	private async stillAlive() {
+		const table = this.leftovers.size > 0 ? await processTable() : undefined;
+		for (const pid of this.leftovers) if (table && !table.has(pid)) this.leftovers.delete(pid);
+		return [...this.agents, ...this.leftovers];
 	}
 
 	private rearmDeadline() {

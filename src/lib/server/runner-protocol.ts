@@ -51,7 +51,21 @@ export type EndedFrame = {
 };
 export type RunnerFrame = SpawnedFrame | RefusedFrame | RunnerAcpFrame | EndedFrame;
 
+/**
+ * Runs foreign code from a socket or timer event, where a throw or a rejection would end the whole process. The failure
+ * handler must not log the error's text: it can quote a message, and a message can carry a run token.
+ */
+export const guarded = (action: () => unknown, onFailure: (err: unknown) => void): void =>
+	void new Promise((resolve) => resolve(action())).catch(onFailure);
+
+/** What of an error may be logged: its code or class, never its text. */
+export const errorKind = (err: unknown): string =>
+	(err as { code?: string } | null)?.code ?? (err instanceof Error ? err.name : typeof err);
+
 const MAX_NAME_LENGTH = 256;
+// control and bidi characters: these texts reach terminals, the database and the UI
+const UNPRINTABLE = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u;
+const COMMIT_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const MAX_STDERR_TAIL = 4096;
 const REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;
 
@@ -60,7 +74,10 @@ type Fields = Record<string, unknown>;
 const isObject = (value: unknown): value is Fields =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 const isName = (value: unknown): value is string =>
-	typeof value === 'string' && value.length > 0 && value.length <= MAX_NAME_LENGTH;
+	typeof value === 'string' &&
+	value.length > 0 &&
+	value.length <= MAX_NAME_LENGTH &&
+	!UNPRINTABLE.test(value);
 const isRunId = (value: unknown): value is number =>
 	Number.isSafeInteger(value) && (value as number) > 0;
 
@@ -98,7 +115,9 @@ export function parseRunnerFrame(text: string): RunnerFrame | null {
 }
 
 const parseSpawned = (run: number, { branch, base }: Fields): SpawnedFrame | null =>
-	isName(branch) && isName(base) ? { type: 'spawned', run, branch, base } : null;
+	isName(branch) && typeof base === 'string' && COMMIT_HASH.test(base)
+		? { type: 'spawned', run, branch, base }
+		: null;
 
 const parseRefused = (run: number, { code }: Fields): RefusedFrame | null =>
 	typeof code === 'string' && REFUSAL_CODE.test(code) ? { type: 'refused', run, code } : null;

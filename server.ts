@@ -170,6 +170,8 @@ async function runRunnerStart(): Promise<void> {
 		signal: stop.signal
 	});
 	finish(result.exitCode, result.message);
+	// a hook that never settles may hold the event loop; this unreferenced timer fires only in that case
+	setTimeout(() => process.exit(), 1_000).unref();
 }
 
 /** Re-execs an existing standalone script (reset-password.ts/restore.ts) as a subcommand: trims this

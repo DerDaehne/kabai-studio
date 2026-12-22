@@ -102,7 +102,15 @@ export const de: Catalogue = {
 	'cli.runner.start.treeKillDegraded':
 		'[tree_kill_degraded] ps fehlt oder scheiterte: nur Agent {pid} selbst bekam SIGKILL, von ihm gestartete Prozesse laufen womöglich weiter.',
 	'cli.runner.start.endRunsFailed':
-		'[end_runs_failed] Die Agents dieses Rechners konnten nicht beendet werden. Den Runner neu starten.',
+		'[end_runs_failed] Die Agents dieses Rechners konnten nicht beendet werden. Keine Verbindung, bis sie beendet sind; den Runner neu starten.',
+	'cli.runner.start.endTimedOut':
+		'[end_agents_timeout] Das Beenden der Agents dieses Rechners dauert zu lange. Keine Verbindung, bis sie weg sind; wiederholt sich das, den Runner neu starten.',
+	'cli.runner.start.agentsAlive':
+		'[agents_alive] Läuft noch: Prozess {pids}. Keine Verbindung, bis sie weg sind; beende sie, dann wird erneut geprüft.',
+	'cli.runner.start.childrenUnknown':
+		'[children_unknown] Ohne ps ist unbekannt, was die Agents gestartet haben. Keine Verbindung: übrige Prozesse beenden, dann den Runner neu starten.',
+	'cli.runner.start.runFailed':
+		'[run_failed] Run {run} ist auf diesem Rechner gescheitert ({kind}); er wird beendet.',
 	'cli.runner.start.stopped': 'Runner beendet.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio hat einen Frame gesendet, den diese Version nicht annimmt; die Verbindung wird geschlossen.',

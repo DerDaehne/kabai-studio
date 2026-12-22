@@ -484,7 +484,7 @@ class Runner {
 		if (this.deadMen.has(name)) return;
 		const timer = setTimeout(() => {
 			this.deadMen.delete(name);
-			this.abortAfter(failRunsOfLostMachine(this.db, name, 'absent'));
+			this.endRunsOf(name, 'absent');
 		}, DEAD_MAN_MS + DEAD_MAN_GRACE_MS);
 		timer.unref(); // a server that stops ends these runs anyway (failOrphanedRuns on the next start)
 		this.deadMen.set(name, timer);
@@ -494,10 +494,14 @@ class Runner {
 	private endRunsOfReturnedMachine(name: string) {
 		clearTimeout(this.deadMen.get(name));
 		this.deadMen.delete(name);
+		this.endRunsOf(name, 'interrupted');
+	}
+
+	// called from a timer and from the channel's socket event: a throw would take the server or the connection down
+	private endRunsOf(name: string, loss: MachineLoss) {
 		try {
-			this.abortAfter(failRunsOfLostMachine(this.db, name, 'interrupted'));
+			this.abortAfter(failRunsOfLostMachine(this.db, name, loss));
 		} catch (err) {
-			// this runs inside the channel's socket event, where a throw would take the server down
 			console.error(`Runner: Runs des Rechners ${name} nicht beendet:`, err);
 		}
 	}

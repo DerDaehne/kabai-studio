@@ -17,7 +17,7 @@ import {
 import { migrate, openDb } from './db';
 import { disconnectRunner, issuePairingCode, pairRunner } from './domain/runners';
 import { subscribe } from './events';
-import { createRunnerChannel, type RunnerChannel } from './runner-channel';
+import { createRunnerChannel, HELLO_TIMEOUT_MS, type RunnerChannel } from './runner-channel';
 import { CREDENTIAL_FILE, FLOOR_FILE } from './runner-pair';
 import {
 	CLOSE,
@@ -28,7 +28,9 @@ import {
 	PROTOCOL_VERSION,
 	type RunnerFrame
 } from './runner-protocol';
+import { killTree, processTable, type TreeKill } from './tree-kill';
 import {
+	END_AGENTS_TIMEOUT_MS,
 	MAX_BACKOFF_MS,
 	MIN_BACKOFF_MS,
 	checkPairing,
@@ -36,6 +38,16 @@ import {
 	type AgentRuns,
 	type StartContext
 } from './runner-start';
+
+// passes through to the real functions unless a test says otherwise
+vi.mock(import('./tree-kill'), async (actual) => {
+	const real = await actual();
+	return {
+		...real,
+		killTree: vi.fn(real.killTree),
+		processTable: vi.fn(real.processTable)
+	};
+});
 
 let home: string;
 let configDir: string;
@@ -732,9 +744,9 @@ describe('the runs seam', () => {
 		const calls: unknown[] = [];
 		const replies: ((reply: RunnerFrame) => void)[] = [];
 		const runs: AgentRuns = {
-			spawn: (order, reply) => (calls.push(order), replies.push(reply)),
-			acp: (message) => calls.push(message),
-			end: (order) => calls.push(order),
+			spawn: (order, reply) => void (calls.push(order), replies.push(reply)),
+			acp: (message) => void calls.push(message),
+			end: (order) => void calls.push(order),
 			endAll
 		};
 		return { runs, calls, replies };
@@ -866,6 +878,236 @@ describe('the runs seam', () => {
 
 		expect(result.exitCode).toBe(1);
 		expect(result.message).toMatch(/^\[protocol_mismatch\] .*Update studio/);
+	});
+});
+
+describe('foreign code behind the runs seam', () => {
+	const welcome = Buffer.from(JSON.stringify({ type: 'welcome', name: 'workstation' }));
+	const frame = (body: object) => Buffer.from(JSON.stringify(body));
+	const spawn = {
+		type: 'spawn',
+		run: 1,
+		workspace: 'site',
+		ticket: 'KS-12',
+		agent: 'claude',
+		token: 't'
+	};
+	const acp = { type: 'acp', run: 1, message: {} };
+	const idle: AgentRuns = { spawn() {}, acp() {}, end() {}, endAll: async () => {} };
+
+	function start(runs: Partial<AgentRuns>, agents?: Set<number>) {
+		writeConfig('http://127.0.0.1:3000');
+		const network = fakeNetwork();
+		const running = runnerStartCommand(
+			ctx({ createSocket: network.createSocket, runs: { ...idle, ...runs }, agents })
+		);
+		const socket = network.sockets[0];
+		socket.emit('open');
+		const sent = () => socket.sent.map((text) => JSON.parse(text));
+		return { network, socket, running, sent };
+	}
+
+	async function connected(runs: Partial<AgentRuns>) {
+		const machine = start(runs);
+		await vi.waitFor(() => expect(machine.socket.sent).toHaveLength(1));
+		machine.socket.emit('message', welcome);
+		return machine;
+	}
+
+	const logged = () => everything(...lines);
+	const boom = () => {
+		throw new Error('secret token');
+	};
+	const reject = () => Promise.reject(new Error('secret token'));
+
+	it.each([
+		['throws', boom],
+		['rejects', reject]
+	])('refuses a run whose spawn %s, and ends it', async (_label, spawnHook) => {
+		const ends: unknown[] = [];
+		const m = await connected({ spawn: spawnHook, end: (order) => void ends.push(order) });
+
+		m.socket.emit('message', frame(spawn));
+
+		await vi.waitFor(() =>
+			expect(m.sent()[1]).toEqual({ type: 'refused', run: 1, code: 'spawn_failed' })
+		);
+		expect(ends).toEqual([{ type: 'end', run: 1 }]);
+		expect(logged()).toContain('[run_failed] Run 1');
+		expect(logged()).not.toContain('secret');
+		expect(m.socket.terminated).toBe(false);
+		stop.abort();
+		await m.running;
+	});
+
+	it.each([
+		['throws', boom],
+		['rejects', reject]
+	])('ends only the run whose acp %s', async (_label, acpHook) => {
+		const ends: unknown[] = [];
+		const m = await connected({ acp: acpHook, end: (order) => void ends.push(order) });
+
+		m.socket.emit('message', frame(acp));
+
+		await vi.waitFor(() => expect(m.sent()[1]).toMatchObject({ type: 'ended', run: 1 }));
+		expect(ends).toEqual([{ type: 'end', run: 1 }]);
+		expect(logged()).not.toContain('secret');
+		expect(m.socket.terminated).toBe(false);
+		stop.abort();
+		await m.running;
+	});
+
+	it.each([
+		['throws', boom],
+		['rejects', reject]
+	])('drops the connection, so that everything is ended, when end %s', async (_label, endHook) => {
+		const m = await connected({ end: endHook });
+
+		m.socket.emit('message', frame({ type: 'end', run: 1 }));
+
+		await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
+		expect(logged()).toContain('[run_failed] Run 1');
+		expect(logged()).not.toContain('secret');
+		stop.abort();
+		await m.running;
+	});
+
+	it('does not let a reply that cannot be sent throw back into the runs', async () => {
+		let answer!: (frame: RunnerFrame) => void;
+		const m = await connected({ spawn: (_order, reply) => void (answer = reply) });
+		m.socket.emit('message', frame(spawn));
+		const message: Record<string, unknown> = {};
+		message.self = message;
+
+		expect(() => answer({ type: 'acp', run: 1, message })).not.toThrow();
+
+		await vi.waitFor(() => expect(logged()).toContain('[run_failed] Run 1'));
+		stop.abort();
+		await m.running;
+	});
+
+	it('logs that endAll throws synchronously, sends no hello and still stops', async () => {
+		const m = start({ endAll: boom });
+
+		await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
+		stop.abort();
+
+		expect((await m.running).exitCode).toBe(0);
+		expect(m.socket.sent).toEqual([]);
+		expect(logged()).toContain('[end_runs_failed]');
+		expect(logged()).not.toContain('secret');
+	});
+
+	it('gives a hanging endAll 5 s, well within the time studio waits for hello, then names the cause', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const m = start({ endAll: () => new Promise(() => {}) });
+		const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+		await vi.advanceTimersByTimeAsync(END_AGENTS_TIMEOUT_MS - 1);
+		expect(m.socket.terminated).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(m.socket.terminated).toBe(true);
+		expect(m.socket.sent).toEqual([]);
+		expect(logged()).toContain('[end_agents_timeout]');
+		expect(END_AGENTS_TIMEOUT_MS).toBeLessThan(HELLO_TIMEOUT_MS);
+		stop.abort();
+		await vi.advanceTimersByTimeAsync(END_AGENTS_TIMEOUT_MS);
+		await settle();
+		expect((await m.running).exitCode).toBe(0);
+	});
+
+	it.each([
+		['the runner stops', () => stop.abort()],
+		['the connection stays lost for 30 s', () => vi.advanceTimersByTime(DEAD_MAN_MS)]
+	])('calls endAll when %s', async (_label, happen) => {
+		let calls = 0;
+		const m = await connected({ endAll: async () => void calls++ });
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		if (_label !== 'the runner stops') m.socket.emit('close', 1006, Buffer.alloc(0));
+		const before = calls;
+
+		happen();
+
+		expect(calls).toBeGreaterThan(before);
+		stop.abort();
+		await m.running;
+	});
+
+	it('sends no hello after the connection it would greet is gone', async () => {
+		const ending = Promise.withResolvers<void>();
+		const m = start({ endAll: () => ending.promise });
+
+		m.socket.emit('close', 1006, Buffer.alloc(0));
+		ending.resolve();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(m.socket.sent).toEqual([]);
+		stop.abort();
+		await m.running;
+	});
+
+	describe('a tree that may still live', () => {
+		const survivor = (patch: Partial<TreeKill>): TreeKill => ({
+			tree: [424242],
+			sigkilled: [424242],
+			left: [],
+			degraded: false,
+			...patch
+		});
+
+		afterEach(() => vi.mocked(killTree).mockReset());
+
+		async function expectNoHello(agents: Set<number>, code: string) {
+			const m = start({}, agents);
+			await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
+			expect(m.socket.sent).toEqual([]);
+			expect(logged()).toContain(code);
+			return m;
+		}
+
+		it('keeps the agent and sends no hello when its tree cannot be killed', async () => {
+			vi.mocked(killTree).mockRejectedValue(new Error('refused'));
+			const agents = new Set([424242]);
+
+			const m = await expectNoHello(agents, '[agents_alive] Still running: process 424242.');
+
+			expect([...agents]).toEqual([424242]);
+			stop.abort();
+			await m.running;
+		});
+
+		it('sends no hello while a process outlives SIGKILL, and connects once it is gone', async () => {
+			vi.mocked(killTree).mockResolvedValue(survivor({ left: [process.pid] }));
+			const agents = new Set([424242]);
+			const m = await expectNoHello(agents, `process ${process.pid}.`);
+			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(2), { timeout: 3_000 });
+			m.network.sockets[1].emit('open');
+			await vi.waitFor(() => expect(m.network.sockets[1].terminated).toBe(true));
+			expect(m.network.sockets[1].sent).toEqual([]);
+
+			vi.mocked(processTable).mockResolvedValueOnce(new Map());
+			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(3), { timeout: 5_000 });
+			m.network.sockets[2].emit('open');
+
+			await vi.waitFor(() => expect(m.network.sockets[2].sent).toHaveLength(1));
+			stop.abort();
+			await m.running;
+		});
+
+		it('sends no hello again after a tree was ended without ps', async () => {
+			vi.mocked(killTree).mockResolvedValue(survivor({ degraded: true }));
+			const m = await expectNoHello(new Set([424242]), '[children_unknown]');
+			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(2), { timeout: 3_000 });
+
+			m.network.sockets[1].emit('open');
+
+			await vi.waitFor(() => expect(m.network.sockets[1].terminated).toBe(true));
+			expect(m.network.sockets[1].sent).toEqual([]);
+			expect(logged()).toContain('[tree_kill_degraded]');
+			stop.abort();
+			await m.running;
+		});
 	});
 });
 

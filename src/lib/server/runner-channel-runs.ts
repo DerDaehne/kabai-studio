@@ -3,9 +3,12 @@ import { DomainError } from './domain/error';
 import {
 	DEAD_MAN_GRACE_MS,
 	DEAD_MAN_MS,
+	errorKind,
+	guarded,
 	type AcpMessage,
 	type EndedFrame,
 	type RefusedFrame,
+	type RunnerAcpFrame,
 	type RunnerFrame,
 	type ServerFrame,
 	type SpawnOrder,
@@ -90,7 +93,7 @@ export class ConnectionRuns {
 	receive(frame: RunnerFrame) {
 		const run = this.openRuns.get(frame.run);
 		if (!run) return;
-		if (frame.type === 'acp') return run.hooks.onMessage(frame.message, frame.inWorktree);
+		if (frame.type === 'acp') return this.deliver(frame.run, run, frame);
 		if (frame.type === 'spawned') {
 			run.hasSpawned = true;
 			return run.spawned.resolve(frame);
@@ -129,6 +132,28 @@ export class ConnectionRuns {
 		hooks.signal.addEventListener('abort', run.onAbort, { once: true });
 		this.openRuns.set(id, run);
 		return run;
+	}
+
+	private deliver(id: number, run: OpenRun, { message, inWorktree }: RunnerAcpFrame) {
+		guarded(
+			() => run.hooks.onMessage(message, inWorktree),
+			(err) => this.drop(id, errorKind(err))
+		);
+	}
+
+	/** The listener failed on a message, so this run cannot go on; the others and the connection are untouched. */
+	private drop(id: number, kind: string) {
+		if (!this.openRuns.has(id)) return;
+		console.error(`runner channel: run ${id} could not take a message from its machine (${kind})`);
+		this.sendTo(id, { type: 'end', run: id });
+		this.reject(
+			id,
+			new DomainError(
+				'runner_message_failed',
+				`Eine Nachricht von Rechner „${this.machine}“ konnte nicht verarbeitet werden.`,
+				'Den Run neu starten.'
+			)
+		);
 	}
 
 	private end(id: number) {

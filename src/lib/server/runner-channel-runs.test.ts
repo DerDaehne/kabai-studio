@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { migrate, openDb } from './db';
 import { issuePairingCode, pairRunner } from './domain/runners';
+import { subscribe } from './events';
 import { createRunnerChannel, type RunnerChannel } from './runner-channel';
 import { END_GRACE_MS, LOSS_GRACE_MS } from './runner-channel-runs';
 import { CREDENTIAL_FILE, FLOOR_FILE } from './runner-pair';
@@ -19,6 +20,7 @@ import {
 	DEAD_MAN_MS,
 	MAX_FRAME_BYTES,
 	PROTOCOL_VERSION,
+	parseRunnerFrame,
 	type RunnerFrame,
 	type ServerFrame,
 	type SpawnFrame,
@@ -376,6 +378,108 @@ describe('frames from a machine', () => {
 
 		expect(received.map((frame) => String(frame.type))).toEqual(['welcome', 'spawn', 'spawn']);
 	});
+});
+
+describe('what the frame parser lets through', () => {
+	const spawned = { type: 'spawned', run: 1, branch: 'studio/KS-1', base: BASE };
+	const refused = (code: string) => ({ type: 'refused', run: 1, code });
+	const parse = (frame: object) => parseRunnerFrame(JSON.stringify(frame));
+
+	it('takes names of 256 characters, codes of 64 and both hash lengths', () => {
+		expect(parse({ ...spawned, branch: 'b'.repeat(256) })).not.toBeNull();
+		expect(parse({ ...spawned, base: 'f'.repeat(64) })).not.toBeNull();
+		expect(parse(refused('a'.repeat(64)))).not.toBeNull();
+	});
+
+	it.each([
+		['a run of 0', { ...spawned, run: 0 }],
+		['a negative run', { ...spawned, run: -1 }],
+		['a run that is no safe integer', { ...spawned, run: 2 ** 53 }],
+		['a branch of 257 characters', { ...spawned, branch: 'b'.repeat(257) }],
+		['a branch with an escape sequence', { ...spawned, branch: 'a\u001b[2J' }],
+		['a branch with a line break', { ...spawned, branch: 'a\nb' }],
+		['a branch with a bidi override', { ...spawned, branch: 'a\u202eb' }],
+		['a spawned without a base', { ...spawned, base: undefined }],
+		['a base that is no commit hash', { ...spawned, base: 'main' }],
+		['a base one character short', { ...spawned, base: 'a'.repeat(39) }],
+		['a code of 65 characters', refused('a'.repeat(65))],
+		['a code with a tail', refused('ok then')]
+	])('rejects %s', (_label, frame) => {
+		expect(parse(frame)).toBeNull();
+	});
+});
+
+describe('a listener that fails', () => {
+	const acp = (run: number, message: object) => ({ type: 'acp', run, message });
+
+	it('ends only its run; the connection and the other runs go on', async () => {
+		const machine = await rawMachine(pair().credential);
+		const failing = open(7, () => {
+			throw new Error('secret token');
+		});
+		const other = open(8);
+
+		machine.send(acp(7, {}));
+		machine.send(acp(8, { n: 1 }));
+
+		await expect(failing.ended).rejects.toMatchObject({ code: 'runner_message_failed' });
+		await vi.waitFor(() => expect(other.messages).toEqual([{ n: 1 }]));
+		expect(channel.connected().size).toBe(1);
+		await vi.waitFor(() => expect(machine.received.at(-1)).toEqual({ type: 'end', run: 7 }));
+		expect(logged.join('\n')).not.toContain('secret');
+	});
+
+	it('survives a message nested too deeply to handle, and so does another machine', async () => {
+		const machine = await rawMachine(pair().credential);
+		const bystander = await rawMachine(pair('other').credential);
+		const run = open(7, (message) => void JSON.stringify(message));
+		const depth = 1_000_000;
+		const nested = `${'['.repeat(depth)}${']'.repeat(depth)}`;
+
+		machine.socket.send(`{"type":"acp","run":7,"message":{"a":${nested}}}`);
+
+		await expect(run.ended).rejects.toMatchObject({ code: 'runner_message_failed' });
+		expect(channel.connected().size).toBe(2);
+		expect(bystander.socket.readyState).toBe(WebSocket.OPEN);
+	});
+
+	it.each(['machine.connected', 'machine.disconnected'])(
+		'costs only the connection when a listener of %s throws',
+		async (type) => {
+			const unsubscribe = subscribe((event) => {
+				if (event.type === type) throw new Error('bus listener');
+			});
+			const runner = pair();
+			const socket = new WebSocket(`ws://${origin}/runner`, {
+				headers: { authorization: `Bearer ${runner.credential}` }
+			});
+			sockets.push(socket);
+			await new Promise((resolve) => socket.once('open', resolve));
+			const closed = closeCode(socket);
+			const hello = { type: 'hello', protocol: PROTOCOL_VERSION, version: '1', slots: 1 };
+			socket.send(JSON.stringify({ ...hello, workspaces: [], agents: [] }));
+			if (type === 'machine.disconnected') {
+				await new Promise((resolve) => socket.once('message', resolve));
+				socket.close();
+			}
+
+			await closed;
+			await vi.waitFor(() => expect(logged.join('\n')).toContain('dropped (Error)'));
+			unsubscribe();
+		}
+	);
+});
+
+it('takes nothing more from a connection after a frame it could not read', async () => {
+	const machine = await rawMachine(pair().credential);
+	const run = open();
+	run.ended.catch(() => {});
+
+	machine.socket.send('nonsense');
+	machine.send({ type: 'acp', run: 7, message: { n: 1 } });
+	await closeCode(machine.socket);
+
+	expect(run.messages).toEqual([]);
 });
 
 describe('a run whose connection is lost', () => {

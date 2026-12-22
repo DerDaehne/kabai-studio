@@ -3,7 +3,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { DatabaseSync } from 'node:sqlite';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { isLoopbackHost } from './auth';
 import { runnerByCredential } from './domain/runners';
 import { publish } from './events';
@@ -19,6 +19,8 @@ import {
 	MAX_FRAME_BYTES,
 	PROTOCOL_VERSION,
 	RUNNER_PATH,
+	errorKind,
+	guarded,
 	parseRunnerFrame,
 	type ServerFrame,
 	type SpawnOrder
@@ -205,8 +207,16 @@ class Channel implements RunnerChannel {
 		let greeted = false;
 
 		socket.on('pong', heard);
-		socket.on('message', (data, isBinary) => {
+		// whatever a socket event reaches, a bus listener included, costs at most this connection
+		const safely = (action: () => void) =>
+			guarded(action, (err) => {
+				console.error(`runner channel: connection of ${name} dropped (${errorKind(err)})`);
+				socket.terminate();
+			});
+		const onMessage = (data: RawData, isBinary: boolean) => {
 			heard();
+			// ws still delivers what was already on the way after this end asked to close
+			if (socket.readyState !== WebSocket.OPEN) return;
 			const text = isBinary ? '' : data.toString();
 			if (greeted) return this.receive(socket, name, text);
 			const hello = parseHello(text);
@@ -217,12 +227,13 @@ class Channel implements RunnerChannel {
 			greeted = true;
 			clearTimeout(helloTimer);
 			this.register(socket, name, hello);
-		});
+		};
+		socket.on('message', (data, isBinary) => safely(() => onMessage(data, isBinary)));
 		socket.on('close', () => {
 			clearTimeout(helloTimer);
 			clearInterval(pinger);
 			this.open.delete(socket);
-			this.unregister(socket, name);
+			safely(() => this.unregister(socket, name));
 		});
 		socket.on('error', () => socket.terminate());
 	}

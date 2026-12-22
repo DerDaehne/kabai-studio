@@ -569,6 +569,26 @@ describe('a run that talks to its machine', () => {
 	});
 });
 
+describe('the end of a lost machine’s runs that cannot be written', () => {
+	it('is logged and leaves server and connection standing', async () => {
+		setup();
+		const { credential } = pair();
+		start(hangingExecutor().executor);
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const prepare = db.prepare.bind(db);
+		vi.spyOn(db, 'prepare').mockImplementation((sql) => {
+			if (sql.includes('p.pool = ?')) throw new Error('database is locked');
+			return prepare(sql);
+		});
+
+		const socket = await connect(credential);
+
+		expect(socket.readyState).toBe(WebSocket.OPEN);
+		expect(errors.mock.calls.map(String).join()).toContain('database is locked');
+		vi.restoreAllMocks();
+	});
+});
+
 describe('taking an answer back on a paired machine', () => {
 	it('cancels the follow-up run working on the machine: its token is gone before its executor sees the abort, and its slot frees', async () => {
 		const s = setup();
