@@ -133,10 +133,6 @@ describe('messages to the agent', () => {
 		['another jsonrpc', { jsonrpc: '1.0', id: 1, method: 'session/new' }],
 		['a method hidden in a response', { ...request(1, 'session/new'), result: {} }],
 		['a method hidden in an error', { ...request(1, 'session/new'), error: {} }],
-		['an object as id', request({}, 'session/new')],
-		['null as id', request(null, 'session/new')],
-		['a fraction as id', request(1.5, 'session/new')],
-		['an endless id', request('x'.repeat(129), 'session/new')],
 		['a method that is no text', request(1, ['session/new'] as unknown as string)],
 		['a request method sent as notification', notification('session/new', {})],
 		['a cancel without session', notification('session/cancel', {})]
@@ -394,6 +390,49 @@ describe('requests of the agent', () => {
 		const [message] = gate.fromStudio(select(1, 'once')).toAgent;
 		const back = JSON.stringify({ type: 'acp', run: 7, message });
 		expect(parseServerFrame(back)).toMatchObject({ message });
+	});
+});
+
+describe('a request under an id that cannot be answered', () => {
+	const unanswered = {
+		jsonrpc: '2.0',
+		id: null,
+		error: { code: -32600, message: 'Request id not usable.' }
+	};
+	const ids: [string, unknown][] = [
+		['null', null],
+		['an object', {}],
+		['a fraction', 1.5],
+		['an unsafe integer', 2 ** 53],
+		['129 characters long', 'x'.repeat(129)]
+	];
+
+	it.each(ids)('tells the agent so under id null if its id is %s', (_name, id) => {
+		expect(gate.fromAgent(permission(id))).toEqual({ toAgent: [unanswered], toStudio: [] });
+	});
+
+	it.each(ids)('tells studio so under id null if its id is %s', (_name, id) => {
+		const verdict = gate.fromStudio(request(id, 'session/new'));
+		expect(verdict.toAgent).toEqual([]);
+		expect(sent(verdict)).toEqual([unanswered]);
+	});
+
+	it('tells studio the same when the message is also nested too deep', () => {
+		const params = JSON.parse(`${'['.repeat(100)}${']'.repeat(100)}`) as unknown;
+		expect(sent(gate.fromStudio(request(null, 'session/new', params)))).toEqual([unanswered]);
+	});
+
+	it('takes an id of 128 characters', () => {
+		expect(gate.fromAgent(permission('x'.repeat(128))).toStudio).toHaveLength(1);
+	});
+
+	it.each([
+		['a result', response(null, {})],
+		['an error', { jsonrpc: '2.0', id: null, error: { code: -1, message: 'no' } }]
+	])('never answers %s', (_name, message) => {
+		const nothing = { toAgent: [], toStudio: [] };
+		expect(gate.fromStudio(message)).toEqual(nothing);
+		expect(gate.fromAgent(message)).toEqual(nothing);
 	});
 });
 

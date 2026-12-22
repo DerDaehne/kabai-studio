@@ -30,7 +30,8 @@ type Id = string | number;
 type Envelope =
 	| { kind: 'request'; id: Id; method: string; params: unknown }
 	| { kind: 'notification'; method: string; params: unknown }
-	| { kind: 'response'; id: Id; answer: { result: unknown } | { error: unknown } };
+	| { kind: 'response'; id: Id; answer: { result: unknown } | { error: unknown } }
+	| { kind: 'unusableId' };
 
 const MAX_DEPTH = 64;
 const MAX_ID_LENGTH = 128;
@@ -185,7 +186,7 @@ function classify(message: unknown): Envelope | null {
 	if (has('method')) {
 		if (has('result') || has('error') || typeof method !== 'string') return null;
 		if (!has('id')) return { kind: 'notification', method, params };
-		return isId(id) ? { kind: 'request', id, method, params } : null;
+		return isId(id) ? { kind: 'request', id, method, params } : { kind: 'unusableId' };
 	}
 	if (!isId(id) || has('result') === has('error')) return null;
 	return { kind: 'response', id, answer: has('result') ? { result } : { error } };
@@ -202,8 +203,11 @@ function tooDeep(value: unknown): boolean {
 	return false;
 }
 
-const reply = (id: Id, body: Fields): AcpMessage => ({ jsonrpc: '2.0', id, ...body });
-const refusal = (id: Id, code: number, message: string) => reply(id, { error: { code, message } });
+const reply = (id: Id | null, body: Fields): AcpMessage => ({ jsonrpc: '2.0', id, ...body });
+const refusal = (id: Id | null, code: number, message: string) =>
+	reply(id, { error: { code, message } });
+// JSON-RPC: a request whose id cannot be used is answered under id null
+const UNUSABLE_ID = refusal(null, INVALID_REQUEST, 'Request id not usable.');
 
 // ---- what must not leave the machine
 
@@ -385,6 +389,10 @@ class Gate {
 	fromStudio(message: unknown): Verdict {
 		const verdict: Verdict = { toAgent: [], toStudio: [] };
 		const envelope = classify(message);
+		if (envelope?.kind === 'unusableId') {
+			this.send(verdict, UNUSABLE_ID);
+			return verdict;
+		}
 		if (tooDeep(message)) {
 			if (envelope?.kind === 'request')
 				this.send(verdict, refusal(envelope.id, INVALID_REQUEST, 'Message nested too deeply.'));
@@ -483,6 +491,7 @@ class Gate {
 		const envelope = classify(message);
 		if (envelope?.kind === 'response') this.answerStudio(verdict, envelope);
 		else if (envelope?.kind === 'request') this.askStudio(verdict, envelope);
+		else if (envelope?.kind === 'unusableId') verdict.toAgent.push(UNUSABLE_ID);
 		else if (envelope?.method === 'session/update') this.update(verdict, envelope.params);
 		return verdict;
 	}
