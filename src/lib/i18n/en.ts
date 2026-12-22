@@ -98,13 +98,15 @@ export const en = {
 	'cli.runner.start.deadMan':
 		'[dead_man] No connection to studio for {seconds} s: ended {count} agent(s) here; studio fails their runs.',
 	'cli.runner.start.treeKillDegraded':
-		'[tree_kill_degraded] ps is missing or failed: only agent {pid} itself got SIGKILL, processes it started may still run.',
+		'[tree_kill_degraded] ps failed after agent {pid} got SIGTERM: nothing more was signalled, it and what it started may still run. Check what runs, end it yourself, then restart the runner.',
+	'cli.runner.start.treeKillRefused':
+		'[tree_kill_refused] Agent {pid} was not signalled ({cause}). Make sure ps works on this machine, or check what process {pid} is before ending it yourself.',
 	'cli.runner.start.endRunsFailed':
 		'[end_runs_failed] The agents of this machine could not be ended. Not connecting until they are; restart the runner.',
 	'cli.runner.start.endTimedOut':
 		'[end_agents_timeout] Ending the agents of this machine takes too long. Not connecting until they are gone; restart the runner if this repeats.',
 	'cli.runner.start.agentsAlive':
-		'[agents_alive] Still running: process {pids}. Not connecting until they are gone; end them, then they are checked again.',
+		'[agents_alive] Still running: process {pids}. Not connecting until they are gone; check what they are before ending them, then they are checked again.',
 	'cli.runner.start.childrenUnknown':
 		'[children_unknown] Without ps it is unknown what the agents started. Not connecting: end leftover processes, then restart the runner.',
 	'cli.runner.start.runFailed':

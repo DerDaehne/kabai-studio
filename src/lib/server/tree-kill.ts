@@ -20,7 +20,7 @@ export type TreeKill = {
 	sigkilled: number[];
 	/** Processes of the tree still alive after SIGKILL. */
 	left: number[];
-	/** ps was missing or failed, so only the agent itself got SIGKILL. */
+	/** ps failed after the SIGTERM: nothing more was signalled, because nobody can tell whose the PIDs are by now. */
 	degraded: boolean;
 };
 export type TreeKillOptions = {
@@ -114,12 +114,13 @@ const signaller =
 		}
 	};
 
-const killAgentAlone = (pid: number, signal: Signal): TreeKill => ({
-	tree: [pid],
-	sigkilled: signal(pid, 'SIGKILL') ? [pid] : [],
-	left: [],
-	degraded: true
-});
+const refusal = (code: string, pid: number) =>
+	Object.assign(new Error(`refusing to end process ${pid}: ${code}`), { code });
+
+const unchecked = (captured: ProcessEntry[]): TreeKill => {
+	const pids = captured.map((entry) => entry.pid);
+	return { tree: pids, sigkilled: [], left: pids, degraded: true };
+};
 
 async function endTree(
 	pid: number,
@@ -131,7 +132,7 @@ async function endTree(
 ): Promise<TreeKill> {
 	const signal = signaller(kill);
 	const before = await processTable(ps);
-	if (!before) return killAgentAlone(pid, signal);
+	if (!before) throw refusal('process_list_unreadable', pid);
 	const agent = before.get(pid);
 	if (!agent) return { tree: [], sigkilled: [], left: [], degraded: false };
 	const captured = [agent, ...descendantsOf(before, [pid])].filter((entry) => mayKill(entry.pid));
@@ -139,7 +140,7 @@ async function endTree(
 
 	await sleep(graceMs);
 	const after = await processTable(ps);
-	if (!after) return killAgentAlone(pid, signal);
+	if (!after) return unchecked(captured);
 	const survivors = captured.filter((entry) => isStill(after, entry));
 	const startedMeanwhile = descendantsOf(
 		after,

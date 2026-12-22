@@ -181,11 +181,27 @@ describe('killTree against a given process table', () => {
 			async () => Promise.reject(Object.assign(new Error('spawn ps ENOENT'), { code: 'ENOENT' }))
 		],
 		['unreadable', async () => 'ps: unknown option -- o']
-	])('falls back to SIGKILL for the agent alone when ps is %s', async (_case, ps) => {
+	])('signals nothing when ps is %s, since nobody can tell whose PID it is', async (_case, ps) => {
 		const { signals, kill } = recorder();
+		await expect(killTree(500, { ps, kill, graceMs: 0 })).rejects.toMatchObject({
+			code: 'process_list_unreadable'
+		});
+		expect(signals).toEqual([]);
+	});
+
+	it('signals nothing after the SIGTERM when ps fails by then, and reports the whole tree as left', async () => {
+		const { signals, kill } = recorder();
+		const table = psSequence([
+			[500, 1, BOOT],
+			[501, 500, BOOT]
+		]);
+		let reads = 0;
+		const ps = async () => (reads++ === 0 ? table() : Promise.reject(new Error('ps failed')));
+
 		const result = await killTree(500, { ps, kill, graceMs: 0 });
-		expect(signals).toEqual([[500, 'SIGKILL']]);
-		expect(result).toEqual({ tree: [500], sigkilled: [500], left: [], degraded: true });
+
+		expect(signals).toEqual([[500, 'SIGTERM']]);
+		expect(result).toEqual({ tree: [500, 501], sigkilled: [], left: [500, 501], degraded: true });
 	});
 
 	it('does nothing for an agent that is gone already', async () => {

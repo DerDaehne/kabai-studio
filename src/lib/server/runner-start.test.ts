@@ -1064,8 +1064,9 @@ describe('foreign code behind the runs seam', () => {
 			return m;
 		}
 
-		it('keeps the agent and sends no hello when its tree cannot be killed', async () => {
-			const processes = fakeProcesses(() => Promise.reject(new Error('refused')));
+		it('keeps the agent, names the cause and sends no hello when its tree cannot be killed', async () => {
+			const refused = Object.assign(new Error('no ps'), { code: 'process_list_unreadable' });
+			const processes = fakeProcesses(() => Promise.reject(refused));
 			const agents = new Set([424242]);
 
 			const m = await expectNoHello(
@@ -1075,6 +1076,9 @@ describe('foreign code behind the runs seam', () => {
 			);
 
 			expect([...agents]).toEqual([424242]);
+			expect(logged()).toContain(
+				'[tree_kill_refused] Agent 424242 was not signalled (process_list_unreadable)'
+			);
 			stop.abort();
 			await m.running;
 		});

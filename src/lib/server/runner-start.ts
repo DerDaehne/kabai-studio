@@ -427,7 +427,13 @@ class Connection {
 		const agents = [...this.agents];
 		const ends = await Promise.allSettled(agents.map((pid) => this.processes.killTree(pid)));
 		ends.forEach((end, index) => {
-			if (end.status === 'rejected') return;
+			if (end.status === 'rejected')
+				return this.ctx.log(
+					this.say('cli.runner.start.treeKillRefused', {
+						pid: agents[index],
+						cause: errorKind(end.reason)
+					})
+				);
 			this.agents.delete(agents[index]);
 			end.value.left.forEach((pid) => this.leftovers.add(pid));
 			if (!end.value.degraded) return;

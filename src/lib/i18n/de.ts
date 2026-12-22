@@ -100,13 +100,15 @@ export const de: Catalogue = {
 	'cli.runner.start.deadMan':
 		'[dead_man] Seit {seconds} s keine Verbindung zu Studio: {count} Agent(s) hier beendet; Studio lässt ihre Runs scheitern.',
 	'cli.runner.start.treeKillDegraded':
-		'[tree_kill_degraded] ps fehlt oder scheiterte: nur Agent {pid} selbst bekam SIGKILL, von ihm gestartete Prozesse laufen womöglich weiter.',
+		'[tree_kill_degraded] ps scheiterte, nachdem Agent {pid} SIGTERM bekam: mehr wurde nicht signalisiert, er und von ihm Gestartetes laufen womöglich weiter. Prüfe, was läuft, beende es selbst und starte dann den Runner neu.',
+	'cli.runner.start.treeKillRefused':
+		'[tree_kill_refused] Agent {pid} wurde nicht signalisiert ({cause}). Sorge dafür, dass ps auf diesem Rechner funktioniert, oder prüfe, was Prozess {pid} ist, bevor du ihn selbst beendest.',
 	'cli.runner.start.endRunsFailed':
 		'[end_runs_failed] Die Agents dieses Rechners konnten nicht beendet werden. Keine Verbindung, bis sie beendet sind; den Runner neu starten.',
 	'cli.runner.start.endTimedOut':
 		'[end_agents_timeout] Das Beenden der Agents dieses Rechners dauert zu lange. Keine Verbindung, bis sie weg sind; wiederholt sich das, den Runner neu starten.',
 	'cli.runner.start.agentsAlive':
-		'[agents_alive] Läuft noch: Prozess {pids}. Keine Verbindung, bis sie weg sind; beende sie, dann wird erneut geprüft.',
+		'[agents_alive] Läuft noch: Prozess {pids}. Keine Verbindung, bis sie weg sind; prüfe, was sie sind, bevor du sie beendest, dann wird erneut geprüft.',
 	'cli.runner.start.childrenUnknown':
 		'[children_unknown] Ohne ps ist unbekannt, was die Agents gestartet haben. Keine Verbindung: übrige Prozesse beenden, dann den Runner neu starten.',
 	'cli.runner.start.runFailed':
