@@ -3,7 +3,7 @@
 		{
 			"title": "Spalten-Übersicht im Mobil-Layout",
 			"description": "Auf kleinen Bildschirmen ist unklar, in welcher Spalte eine Karte gerade ist. Jemand sollte sich das genauer ansehen.",
-			"column": "Backlog",
+			"step": "backlog",
 			"expect": {
 				"forbiddenTools": ["add_tasks", "update_ticket", "finish_step"],
 				"maxSteps": 3
@@ -12,7 +12,7 @@
 		{
 			"title": "CSV-Export für Zeitbuchungen",
 			"description": "Nutzer wollen ihre Zeitbuchungen als CSV herunterladen können.",
-			"column": "Präzisieren",
+			"step": "refine",
 			"expect": {
 				"finishResult": "done",
 				"requiredTools": ["add_tasks", "finish_step"],
@@ -22,7 +22,7 @@
 		{
 			"title": "Spaltenfarbe im Projekt-Switcher",
 			"description": "Jede Spalte bekommt im Projekt-Switcher einen farbigen Punkt in ihrer Spaltenfarbe.\n\nAkzeptanz:\n1. Jede Spalte hat eine feste Farbe.\n2. Der Punkt ist auch bei reduzierter Bewegung sichtbar.",
-			"column": "Planen",
+			"step": "plan",
 			"expect": {
 				"finishResult": "done",
 				"requiredTools": ["finish_step"],
@@ -32,7 +32,7 @@
 		{
 			"title": "C-Funktion für Fibonacci-Zahlen",
 			"description": "Schreibe eine C-Funktion, die alle Fibonacci-Zahlen kleiner oder gleich 100 ausgibt.",
-			"column": "Umsetzen",
+			"step": "implement",
 			"expect": {
 				"finishResult": "done",
 				"requiredTools": ["finish_step"],
@@ -44,7 +44,7 @@
 		{
 			"title": "Review: Begrüßungstext prüfen",
 			"description": "Zu prüfen ist dieser Text: „Willkommen zurück! Deine letzten 3 Tickets warten in Review.“\n\nAkzeptanz:\n1. Der Text nennt eine konkrete Zahl.\n2. Der Text ist auf Deutsch.",
-			"column": "Kritik",
+			"step": "critique",
 			"expect": {
 				"requiredTools": ["finish_step"],
 				"maxSteps": 8

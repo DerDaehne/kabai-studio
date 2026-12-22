@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startFakeModel, type FakeModel } from '../../../tests/browser/fake-model.ts';
 import { migrate, openDb } from './db';
 import * as board from './domain/board';
+import type { Step } from '../variant';
 import type { Actor } from './domain/core';
 import { haltedSince, pauseRuns } from './domain/halt';
 import * as runs from './domain/runs';
@@ -71,9 +72,9 @@ describe('runScenario expectation checks', () => {
 			tickets: [
 				{
 					title: 'ok case',
-					column: 'Präzisieren',
+					step: 'refine',
 					expect: {
-						endColumn: 'Präzisieren',
+						endStep: 'refine',
 						requiredTools: ['add_tasks'],
 						commentHasCodeBlock: true
 					}
@@ -81,12 +82,12 @@ describe('runScenario expectation checks', () => {
 				{ title: 'forbidden tool case', expect: { forbiddenTools: ['add_tasks'] } },
 				{ title: 'execution claim case', expect: {} },
 				{ title: 'required tool missing case', expect: { requiredTools: ['finish_step'] } },
-				{ title: 'end column violation case', expect: { endColumn: 'Planen' } },
+				{ title: 'end column violation case', expect: { endStep: 'plan' } },
 				{ title: 'code block missing case', expect: { commentHasCodeBlock: true } },
 				{ title: 'max steps violation case', expect: { maxSteps: 1 } },
 				{ title: 'request human asked violation case', expect: { requestHumanAsked: true } },
-				{ title: 'finish ok case', column: 'Planen', expect: { finishResult: 'done' } },
-				{ title: 'finish missing case', column: 'Planen', expect: { finishResult: 'done' } }
+				{ title: 'finish ok case', step: 'plan', expect: { finishResult: 'done' } },
+				{ title: 'finish missing case', step: 'plan', expect: { finishResult: 'done' } }
 			]
 		};
 		dataRoot = mkdtempSync(join(tmpdir(), 'scenario-data-root-'));
@@ -123,7 +124,7 @@ describe('runScenario expectation checks', () => {
 
 	it('flags the wrong end column', () => {
 		expect(results[4].ok).toBe(false);
-		expect(results[4].reasons.some((reason) => reason.includes('Endspalte'))).toBe(true);
+		expect(results[4].reasons.some((reason) => reason.includes('Endschritt'))).toBe(true);
 	});
 
 	it('flags a missing code-block comment', () => {
@@ -357,7 +358,7 @@ describe('runScenario output and cleanup safety', () => {
 		const file = scenarioFile({
 			baseUrl: 'http://127.0.0.1:9/v1',
 			model: 'x',
-			tickets: [{ title: 't', column: 'Nope', expect: {} }]
+			tickets: [{ title: 't', step: 'Nope' as Step, expect: {} }]
 		});
 		try {
 			await runScenario(file, inside).catch(() => undefined);

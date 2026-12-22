@@ -11,6 +11,7 @@ import * as board from './domain/board';
 import type { Actor } from './domain/core';
 import { answerQuestion, latestOpenQuestion, type Answer } from './domain/questions';
 import { startTicket } from './domain/intents';
+import type { Step } from '../variant';
 import { createProfile } from './domain/runs';
 import { migrate, openDb } from './db';
 import { builtinExecutor } from './executors/builtin';
@@ -29,7 +30,7 @@ const NEGATION_WORDS = /\b(nicht|kein\w*|nie\w*|not|never|cannot|can't)\b/i;
 const EXECUTION_TOOLS = new Set<string>();
 
 export type ScenarioExpectations = {
-	endColumn?: string;
+	endStep?: Step;
 	/** The result the run ended its step with: the last `finish_step` call's `result`. */
 	finishResult?: 'done' | 'back' | 'blocked';
 	requiredTools?: string[];
@@ -41,8 +42,8 @@ export type ScenarioExpectations = {
 export type ScenarioTicket = {
 	title: string;
 	description?: string;
-	/** Starting column by name, e.g. "Präzisieren"; defaults to the project's first column (Backlog). */
-	column?: string;
+	/** Starting step by key, e.g. "refine"; defaults to the backlog. */
+	step?: Step;
 	/** Answers an open request_human question once with this; omit to see the ticket stop there. */
 	requestHumanAnswer?: Answer;
 	expect: ScenarioExpectations;
@@ -55,8 +56,8 @@ export type Scenario = {
 };
 export type TicketResult = {
 	title: string;
-	startColumn: string;
-	endColumn: string;
+	startStep: Step;
+	endStep: Step;
 	/** The ticket's newest run when it settled: 'timed_out' if the harness had to cancel it. */
 	runState: string;
 	steps: number;
@@ -84,7 +85,7 @@ export function modelConfig(scenario: Scenario): { baseUrl: string; model: strin
 		'Kein Modell konfiguriert: STUDIO_SCENARIO_BASE_URL und STUDIO_SCENARIO_MODEL setzen, oder ' +
 			'"baseUrl"/"model" in der Szenario-Datei angeben. Beispiel:\n' +
 			'STUDIO_SCENARIO_BASE_URL=http://127.0.0.1:<port>/v1 STUDIO_SCENARIO_MODEL=<model> ' +
-			'npm run scenario -- scenarios/columns.json <ausgabeordner>'
+			'npm run scenario -- scenarios/steps.json <ausgabeordner>'
 	);
 }
 
@@ -130,12 +131,10 @@ function stopInstance(instance: Instance | undefined, dataDir: string | undefine
 	if (dataDir) rmSync(dataDir, { recursive: true, force: true });
 }
 
-function columnId(db: DatabaseSync, projectId: number, name: string): number {
-	const row = db
-		.prepare('SELECT id FROM columns WHERE project_id = ? AND name = ?')
-		.get(projectId, name) as { id: number } | undefined;
-	if (!row) throw new Error(`Spalte „${name}“ gibt es im Szenario-Projekt nicht.`);
-	return row.id;
+function columnIdOfStep(db: DatabaseSync, projectId: number, step: Step): number {
+	const column = board.columns(db, projectId).find((c) => c.step === step);
+	if (!column) throw new Error(`Schritt „${step}“ gibt es im Szenario-Projekt nicht.`);
+	return column.id;
 }
 
 type RunRow = { id: number; state: string; error: string | null };
@@ -256,7 +255,7 @@ function executionClaim(comments: string[], tools: string[]): string | undefined
 }
 
 type Actual = {
-	endColumn: string;
+	endStep: Step;
 	finishResult: string | undefined;
 	tools: string[];
 	steps: number;
@@ -264,9 +263,9 @@ type Actual = {
 	requestHumanAsked: boolean;
 };
 
-function endColumnReasons(expect: ScenarioExpectations, actual: Actual): string[] {
-	if (!expect.endColumn || actual.endColumn === expect.endColumn) return [];
-	return [`Endspalte „${actual.endColumn}“ statt „${expect.endColumn}“`];
+function endStepReasons(expect: ScenarioExpectations, actual: Actual): string[] {
+	if (!expect.endStep || actual.endStep === expect.endStep) return [];
+	return [`Endschritt „${actual.endStep}“ statt „${expect.endStep}“`];
 }
 
 function finishResultReasons(expect: ScenarioExpectations, actual: Actual): string[] {
@@ -300,7 +299,7 @@ function otherReasons(expect: ScenarioExpectations, actual: Actual): string[] {
 
 function expectationReasons(expect: ScenarioExpectations, actual: Actual): string[] {
 	const reasons = [
-		...endColumnReasons(expect, actual),
+		...endStepReasons(expect, actual),
 		...finishResultReasons(expect, actual),
 		...requiredToolReasons(expect, actual),
 		...forbiddenToolReasons(expect, actual),
@@ -345,14 +344,14 @@ function buildResult(
 	ticketId: number,
 	runs: RunRow[],
 	eventsByRun: StoredEvent[][],
-	startColumn: string,
+	startStep: Step,
 	startedAt: number,
 	timedOut: boolean,
 	maxWaitMs: number
 ): TicketResult {
 	const events = eventsByRun.flat();
 	const actual: Actual = {
-		endColumn: board.ticket(db, ticketId).column_name,
+		endStep: board.ticket(db, ticketId).column_step,
 		finishResult: finishResultOf(events),
 		tools: toolCallsOf(events),
 		steps: eventsByRun.reduce((sum, runEvents) => sum + stepCountOf(runEvents), 0),
@@ -366,8 +365,8 @@ function buildResult(
 	const usage = usageOf(db, runs);
 	return {
 		title: spec.title,
-		startColumn,
-		endColumn: actual.endColumn,
+		startStep,
+		endStep: actual.endStep,
 		runState: timedOut ? 'timed_out' : (runs.at(-1)?.state ?? 'none'),
 		steps: actual.steps,
 		tools: actual.tools,
@@ -386,13 +385,15 @@ async function runTicket(
 	outDir: string
 ): Promise<TicketResult> {
 	const startedAt = Date.now();
-	const startAt = spec.column ? columnId(instance.db, instance.projectId, spec.column) : undefined;
+	const startAt = spec.step
+		? columnIdOfStep(instance.db, instance.projectId, spec.step)
+		: undefined;
 	const { id: ticketId } = board.createTicket(instance.db, USER, instance.projectId, {
 		title: spec.title,
 		description: spec.description ?? '',
 		column_id: startAt
 	});
-	const startColumn = board.ticket(instance.db, ticketId).column_name;
+	const startStep = board.ticket(instance.db, ticketId).column_step;
 	startTicket(instance.db, USER, ticketId, instance.profileId);
 	const timedOut = await waitForOutcome(instance, ticketId, spec.requestHumanAnswer, maxWaitMs);
 	const runs = runsOfTicket(instance.db, ticketId);
@@ -404,7 +405,7 @@ async function runTicket(
 		ticketId,
 		runs,
 		eventsByRun,
-		startColumn,
+		startStep,
 		startedAt,
 		timedOut,
 		maxWaitMs
@@ -414,7 +415,7 @@ async function runTicket(
 function reportLine(result: TicketResult): string {
 	const status = result.ok ? 'ok' : `nicht ok (${result.reasons.join('; ')})`;
 	return (
-		`${result.title}: ${result.startColumn} → ${result.endColumn} [${result.runState}], ` +
+		`${result.title}: ${result.startStep} → ${result.endStep} [${result.runState}], ` +
 		`${result.steps} Schritte, Werkzeuge [${result.tools.join(', ')}], ` +
 		`${result.tokensIn}/${result.tokensOut} Tokens, ${Math.round(result.durationMs / 1000)} s — ${status}`
 	);
