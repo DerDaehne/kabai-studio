@@ -506,6 +506,7 @@ function directRuns(context: Partial<AgentRunsContext> = {}) {
 			studioOrigin: origin,
 			slots: 2,
 			envAllow: ['PATH', 'HOME'],
+			stdioMcp: {},
 			workspaces: { app: { path: repo, unattended: true } },
 			agents
 		},
@@ -558,7 +559,7 @@ describe('the start and the end of a run crossing each other', () => {
 		const spawning = runs.spawn(order(1), collect);
 		await vi.waitFor(() => expect(held).toBeDefined(), { timeout: 8_000 });
 
-		await runs.end({ run: 1 });
+		await runs.end({ type: 'end', run: 1 });
 		await spawning;
 
 		expect(types()).toEqual(['ended']);
@@ -576,7 +577,7 @@ describe('the start and the end of a run crossing each other', () => {
 		const spawning = runs.spawn(order(1), collect);
 		await agentStarted();
 
-		const ending = runs.end({ run: 1 });
+		const ending = runs.end({ type: 'end', run: 1 });
 		await sleep(200);
 		looked.resolve();
 		await Promise.all([spawning, ending]);
@@ -599,6 +600,7 @@ describe('the start and the end of a run crossing each other', () => {
 				studioOrigin: origin,
 				slots: 1,
 				envAllow: [],
+				stdioMcp: {},
 				workspaces: { app: { path: repo, unattended: true } },
 				agents: {
 					fake: {
