@@ -495,7 +495,7 @@ describe('startRunner', () => {
 		]);
 	});
 
-	it('fails a run with executor_unavailable instead of leaving it queued, and the way out names the installed executors', async () => {
+	it('fails a coding agent run instead of leaving it queued, and points to a model profile', async () => {
 		const s = setup();
 		const acp = runs.createProfile(s.db, user, {
 			name: 'ACP',
@@ -508,13 +508,13 @@ describe('startRunner', () => {
 		const id = s.queue(acp);
 		await flush();
 		expect(s.row(id).error).toBe(
-			'[executor_unavailable] Für „acp“-Profile ist kein Executor installiert.'
+			'[executor_unavailable] Diese Version kann Coding-Agents noch nicht ausführen.'
 		);
 		expect(s.comments()).toEqual([
 			{
 				author_kind: 'system',
 				run_id: id,
-				body: `Run ${id} ist fehlgeschlagen: [executor_unavailable] Für „acp“-Profile ist kein Executor installiert.\nAusweg: Wähle ein Profil mit einem installierten Executor: builtin.`
+				body: `Run ${id} ist fehlgeschlagen: [executor_unavailable] Diese Version kann Coding-Agents noch nicht ausführen.\nAusweg: Starte den Run mit einem Modell-Profil.`
 			}
 		]);
 	});

@@ -365,6 +365,8 @@ export const en = {
 		'Ended runs keep their history. While runs with this profile wait or work, it cannot be deleted.',
 	'profiles.save': 'Save',
 	'profiles.cancel': 'Cancel',
+	'profiles.agent.notRunnableYet':
+		'This version cannot run coding agents yet: a run with this profile fails. Use a model profile until then.',
 	'profiles.agent.name': 'Name',
 	'profiles.agent.choice': 'Agent',
 	'profiles.agent.extraPrompt': 'Additional instruction',

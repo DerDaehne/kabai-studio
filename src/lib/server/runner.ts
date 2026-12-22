@@ -146,6 +146,13 @@ function executorFor(
 ): Executor {
 	const executor = executors[profile.executor];
 	if (executor) return executor;
+	// goes once the server has an executor for coding agents
+	if (profile.executor === 'acp')
+		throw new DomainError(
+			'executor_unavailable',
+			'Diese Version kann Coding-Agents noch nicht ausführen.',
+			'Starte den Run mit einem Modell-Profil.'
+		);
 	const installed = Object.keys(executors);
 	throw new DomainError(
 		'executor_unavailable',

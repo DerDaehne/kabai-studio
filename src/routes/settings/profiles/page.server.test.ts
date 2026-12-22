@@ -285,6 +285,7 @@ describe('coding agent profiles', () => {
 		pairMachine();
 		machines.set('box', { agents: ['opencode'], workspaces: [] });
 		expect(await newPage()).toContain('opencode auf box');
+		expect(await newPage()).toContain('Diese Version kann Coding-Agents noch nicht ausführen');
 
 		expect(await save(AGENT)).toMatchObject({ status: 303 });
 

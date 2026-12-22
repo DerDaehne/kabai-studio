@@ -11,9 +11,7 @@ export function machineChoices(
 	const connected = runnerChannel().connected();
 	const paired = listRunners(db).map((runner) => runner.name);
 	const options = [...connected]
-		.flatMap(([machine, runner]) =>
-			runner[kind].map((name) => ({ machine, name }))
-		)
+		.flatMap(([machine, runner]) => runner[kind].map((name) => ({ machine, name })))
 		.sort((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
 	if (saved && !options.some((option) => choiceValue(option) === choiceValue(saved)))
 		options.unshift(saved);

@@ -373,6 +373,8 @@ export const de: Catalogue = {
 		'Beendete Runs behalten ihren Verlauf. Solange Runs mit diesem Profil warten oder laufen, lässt es sich nicht löschen.',
 	'profiles.save': 'Speichern',
 	'profiles.cancel': 'Abbrechen',
+	'profiles.agent.notRunnableYet':
+		'Diese Version kann Coding-Agents noch nicht ausführen: Ein Run mit diesem Profil schlägt fehl. Nimm bis dahin ein Modell-Profil.',
 	'profiles.agent.name': 'Name',
 	'profiles.agent.choice': 'Agent',
 	'profiles.agent.extraPrompt': 'Zusätzliche Anweisung',

@@ -36,6 +36,8 @@
 >
 	<ErrorSummary errors={fieldErrors} message={form?.field === '' ? form.message : undefined} />
 	<input type="hidden" name="kind" value="agent" />
+	<!-- goes once the server has an executor for coding agents -->
+	<p class="rk-empty">{t('profiles.agent.notRunnableYet')}</p>
 
 	<FormField label={t('profiles.agent.name')} error={errorFor('name')}>
 		{#snippet children(attrs)}
