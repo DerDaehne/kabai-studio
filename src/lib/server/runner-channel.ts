@@ -106,6 +106,23 @@ function parseHello(data: string): Hello | null {
 	};
 }
 
+/** Pings the peer and drops it after `DEAD_AFTER_MS` of silence. */
+function keepAlive(socket: WebSocket) {
+	let lastHeard = Date.now();
+	const pinger = setInterval(() => {
+		if (Date.now() - lastHeard >= DEAD_AFTER_MS) return socket.terminate();
+		socket.ping();
+	}, PING_INTERVAL_MS);
+	return { heard: () => (lastHeard = Date.now()), stopPinging: () => clearInterval(pinger) };
+}
+
+/** Whatever a socket event reaches, a bus listener included, costs at most this connection. */
+const dropOnFailure = (socket: WebSocket, name: string) => (action: () => void) =>
+	guarded(action, (err) => {
+		console.error(`runner channel: connection of ${name} dropped (${errorKind(err)})`);
+		socket.terminate();
+	});
+
 class Channel implements RunnerChannel {
 	private readonly wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
 	private readonly runners = new Map<string, ConnectedRunner>();
@@ -194,25 +211,15 @@ class Channel implements RunnerChannel {
 
 	private admit(socket: WebSocket, { id, name }: { id: number; name: string }) {
 		this.open.set(socket, name);
-		let lastHeard = Date.now();
-		const heard = () => (lastHeard = Date.now());
+		const { heard, stopPinging } = keepAlive(socket);
 		const helloTimer = setTimeout(
 			() => socket.close(CLOSE.badFrame, 'hello_timeout'),
 			HELLO_TIMEOUT_MS
 		);
-		const pinger = setInterval(() => {
-			if (Date.now() - lastHeard >= DEAD_AFTER_MS) return socket.terminate();
-			socket.ping();
-		}, PING_INTERVAL_MS);
 		let greeted = false;
 
 		socket.on('pong', heard);
-		// whatever a socket event reaches, a bus listener included, costs at most this connection
-		const safely = (action: () => void) =>
-			guarded(action, (err) => {
-				console.error(`runner channel: connection of ${name} dropped (${errorKind(err)})`);
-				socket.terminate();
-			});
+		const safely = dropOnFailure(socket, name);
 		const onMessage = (data: RawData, isBinary: boolean) => {
 			heard();
 			// ws still delivers what was already on the way after this end asked to close
@@ -231,7 +238,7 @@ class Channel implements RunnerChannel {
 		socket.on('message', (data, isBinary) => safely(() => onMessage(data, isBinary)));
 		socket.on('close', () => {
 			clearTimeout(helloTimer);
-			clearInterval(pinger);
+			stopPinging();
 			this.open.delete(socket);
 			safely(() => this.unregister(socket, name));
 		});
