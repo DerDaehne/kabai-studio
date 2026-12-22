@@ -243,36 +243,36 @@ it('names the runner in one word: a halt before an agent that holds, before one 
 	const { runnerState } = await import('./live.svelte');
 	const working = chip(1, 'running');
 	const holding = chip(2, 'waiting');
-	expect(runnerState('stop', [holding])).toEqual({ word: 'not-aus', tone: 'error' });
+	expect(runnerState('stop', [holding])).toEqual({ word: 'gestoppt', tone: 'error' });
 	expect(runnerState('pause', [holding])).toEqual({ word: 'angehalten', tone: 'warning' });
-	expect(runnerState(null, [working, holding])).toEqual({ word: 'hält', tone: 'warning' });
+	expect(runnerState(null, [working, holding])).toEqual({ word: 'wartet', tone: 'warning' });
 	expect(runnerState(null, [working])).toEqual({ word: 'arbeitet', tone: 'info' });
 	expect(runnerState(null, [])).toEqual({ word: 'frei', tone: 'neutral' });
 	expect(runnerState(null, [working], 'offline')).toEqual({ word: 'getrennt', tone: 'warning' });
 	expect(runnerState(null, [working], 'expired')).toEqual({ word: 'abgemeldet', tone: 'error' });
 	expect(runnerState('pause', [], 'offline').word).toBe('angehalten');
-	expect(runnerState('stop', [], 'expired').word).toBe('not-aus');
+	expect(runnerState('stop', [], 'expired').word).toBe('gestoppt');
 });
 
 it('names the runs a stop cancels in its confirmation, and how the waiting ones go on', async () => {
 	const { stopQuestion } = await import('./halt');
 	expect(stopQuestion(0)).toBe(
-		'Gerade läuft kein Run. Wartende Runs bleiben in der Queue, bis du fortsetzt (:fortsetzen all).'
+		'Gerade läuft kein Durchlauf. Wartende Durchläufe bleiben in der Warteschlange, bis du fortsetzt (:fortsetzen all).'
 	);
 	expect(stopQuestion(1)).toBe(
-		'1 Run läuft und wird sofort abgebrochen. Wartende Runs bleiben in der Queue, bis du fortsetzt (:fortsetzen all).'
+		'1 Durchlauf läuft und wird sofort abgebrochen. Wartende Durchläufe bleiben in der Warteschlange, bis du fortsetzt (:fortsetzen all).'
 	);
 	expect(stopQuestion(3)).toBe(
-		'3 Runs laufen und werden sofort abgebrochen. Wartende Runs bleiben in der Queue, bis du fortsetzt (:fortsetzen all).'
+		'3 Durchläufe laufen und werden sofort abgebrochen. Wartende Durchläufe bleiben in der Warteschlange, bis du fortsetzt (:fortsetzen all).'
 	);
 });
 
 it('names the runs a pause halts in its confirmation, what they lose and how everything goes on', async () => {
 	const { pauseQuestion } = await import('./halt');
 	expect(pauseQuestion(0)).toBe(
-		'Gerade läuft kein Run. Wartende Runs bleiben in der Queue, bis du fortsetzt (:fortsetzen all).'
+		'Gerade läuft kein Durchlauf. Wartende Durchläufe bleiben in der Warteschlange, bis du fortsetzt (:fortsetzen all).'
 	);
 	expect(pauseQuestion(2)).toBe(
-		'2 Runs laufen und werden sofort angehalten. Der angefangene Schritt wird verworfen, :fortsetzen all setzt die Arbeit fort. Wartende Runs bleiben in der Queue, bis du fortsetzt (:fortsetzen all).'
+		'2 Durchläufe laufen und werden sofort angehalten. Der angefangene Schritt wird verworfen, :fortsetzen all setzt die Arbeit fort. Wartende Durchläufe bleiben in der Warteschlange, bis du fortsetzt (:fortsetzen all).'
 	);
 });

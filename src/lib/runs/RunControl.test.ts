@@ -45,7 +45,7 @@ it('offers to start a run with the preselected profile chosen', () => {
 	expect(body).toMatch(/<form[^>]*action="\?\/start"/);
 	expect(body).toMatch(/<option value="2"[^>]*selected[^>]*>Lokal<\/option>/);
 	expect(body).not.toMatch(/<option value="1"[^>]*selected/);
-	expect(text(body)).toContain('Run starten');
+	expect(text(body)).toContain('Starten');
 });
 
 it('leads to creating a profile instead of a start without any profile', () => {
@@ -69,7 +69,7 @@ it('shows each run as a tab with state as symbol and text, profile, duration, to
 		/data-tone="running">(<!--[^>]*-->|\s)*<span class="dot[^>]*><\/span>(<!--[^>]*-->|\s)*läuft/
 	);
 	expect(text(tabs[0])).toContain('Cloud');
-	expect(text(tabs[1])).toContain('Run 8');
+	expect(text(tabs[1])).toContain('Durchlauf 8');
 	expect(text(tabs[1])).toContain('fertig');
 	expect(text(tabs[1])).toContain('Lokal · 1:05 · Tokens 12.300 ein · 800 aus · 0,25 $');
 	expect(text(tabs[2])).toContain('fehlgeschlagen');
@@ -85,13 +85,15 @@ it('names where a continuation run comes from and links its predecessor', () => 
 		tab({ id: 3 })
 	];
 	const tabs = html({ runs }).split('<li').slice(1);
-	expect(text(tabs[0])).toContain('frischer Run nach Stillstand oder Längenlimit · aus Run 4');
-	expect(tabs[0]).toMatch(/<a href="\?run=4"[^>]*>aus Run 4<\/a>/);
-	expect(text(tabs[1])).toContain('Fortsetzung nach deiner Antwort · aus Run 3');
-	expect(text(html({ runs: [tab({ id: 6, resumedFrom: 5, resumeReason: 'halt' })] }))).toContain(
-		'Fortsetzung nach Anhalten · aus Run 5'
+	expect(text(tabs[0])).toContain(
+		'neuer Durchlauf nach Stillstand oder Längenlimit · aus Durchlauf 4'
 	);
-	expect(text(tabs[2])).not.toContain('aus Run');
+	expect(tabs[0]).toMatch(/<a href="\?run=4"[^>]*>aus Durchlauf 4<\/a>/);
+	expect(text(tabs[1])).toContain('Fortsetzung nach deiner Antwort · aus Durchlauf 3');
+	expect(text(html({ runs: [tab({ id: 6, resumedFrom: 5, resumeReason: 'halt' })] }))).toContain(
+		'Fortsetzung nach Anhalten · aus Durchlauf 5'
+	);
+	expect(text(tabs[2])).not.toContain('aus Durchlauf');
 });
 
 it('says why a queued run waits', () => {
@@ -135,11 +137,11 @@ it('offers „Anhalten“ for a working run and „Fortsetzen“ for a halted on
 	const tabs = html({ runs }).split('<li').slice(1).map(text);
 	expect(tabs[0]).toContain('Anhalten');
 	expect(tabs[1]).not.toContain('Anhalten');
-	expect(tabs[2]).toContain('Run 3 angehalten');
+	expect(tabs[2]).toContain('Durchlauf 3 angehalten');
 	expect(tabs[2]).toContain('Fortsetzen');
-	expect(tabs[3]).toContain('Run 2 angehalten');
+	expect(tabs[3]).toContain('Durchlauf 2 angehalten');
 	expect(tabs[3]).not.toContain('Fortsetzen');
-	expect(tabs[4]).toContain('Run 1 pausiert');
+	expect(tabs[4]).toContain('Durchlauf 1 pausiert');
 	for (const shown of [tabs[0], tabs[1], tabs[4]]) expect(shown).not.toContain('Fortsetzen');
 });
 

@@ -66,7 +66,7 @@ describe('the project page', () => {
 		expect(markup).toMatch(/<h1[^>]*>.*Studio<\/h1>/s);
 		expect(text(markup)).toContain('STU');
 		expect(text(markup)).toContain('Variante Software');
-		expect(text(markup)).toContain('Backlog Präzisieren Planen Umsetzen Kritik Abnahme Fertig');
+		expect(text(markup)).toContain('Backlog Präzisieren Planen Umsetzen Prüfen Freigabe Fertig');
 		expect(markup).toMatch(/<label [^>]*>Titel<\/label>/);
 		expect(markup).toMatch(/<button [^>]*type="submit"[^>]*>\s*Ticket anlegen<\/button>/);
 		expect(markup).toMatch(/<a [^>]*href="\/projects"/);
@@ -77,13 +77,13 @@ describe('the project page', () => {
 		const shown = text(html(loaded('STU')));
 		state.page.data.locale = 'de';
 		expect(shown).toContain('The Software variant');
-		expect(shown).toContain('Backlog Refine Plan Implement Critique Acceptance Done');
+		expect(shown).toContain('Backlog Refine Plan Implement Review Approval Done');
 	});
 
 	it('shows the steps of the other variants and no role text of any step', () => {
 		const knowledge = text(html(loaded('WIS')));
 		expect(knowledge).toContain('Variante Wissen');
-		expect(knowledge).toContain('Backlog Recherchieren Entwerfen Kritik Abnahme Fertig');
+		expect(knowledge).toContain('Backlog Recherchieren Entwerfen Prüfen Freigabe Fertig');
 		for (const role of Object.values(ROLES)) expect(knowledge).not.toContain(role.slice(0, 40));
 		expect(knowledge).not.toContain('Do: ');
 	});

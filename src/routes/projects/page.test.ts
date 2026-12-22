@@ -123,8 +123,8 @@ describe('creating a project', () => {
 			'Präzisieren',
 			'Planen',
 			'Umsetzen',
-			'Kritik',
-			'Abnahme',
+			'Prüfen',
+			'Freigabe',
 			'Fertig'
 		]);
 	});

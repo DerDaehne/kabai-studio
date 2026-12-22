@@ -76,7 +76,7 @@ const cutOff = (): Reply => ({
 	chunks: [{ reasoning: 'Let me reconsider.\n' }],
 	finish: 'length'
 });
-const runLabel = (text: string) => text.replace(/(Run |run |run=)\d+/g, '$1<run>');
+const runLabel = (text: string) => text.replace(/(Durchlauf |run |run=)\d+/g, '$1<run>');
 
 const SCENARIOS: Scenario[] = [
 	{
@@ -176,7 +176,7 @@ const SCENARIOS: Scenario[] = [
 			nextStep: null,
 			question: null,
 			failureComment:
-				'Run <run> ist fehlgeschlagen: [step_limit] Der Run hat nach 2 Schritten aufgehört, ohne seinen Schritt mit finish_step abzuschließen.\nAusweg: Prüfe im Run-Log, ob der Agent finish_step erreicht hat, und erhöhe max_steps im Agent-Profil oder schneide das Ticket kleiner, dann starte einen neuen Run.',
+				'Durchlauf <run> ist fehlgeschlagen: [step_limit] Der Durchlauf hat nach 2 Schritten aufgehört, ohne seinen Schritt mit finish_step abzuschließen.\nAusweg: Prüfe im Verlauf, ob der Agent finish_step erreicht hat, und erhöhe max_steps im Agent-Profil oder schneide das Ticket kleiner, dann starte einen neuen Durchlauf.',
 			answerComments: 0
 		}
 	},
@@ -323,7 +323,7 @@ const SCENARIOS: Scenario[] = [
 			followUp: null,
 			nextStep: null,
 			question:
-				'Run <run> kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\nSeine Kette hat den frischen Run schon verbraucht (höchstens 1 je Kette). 2 Hinweise in diesem Run, zuletzt: „Your answer hit the output limit. Your plan was good, do not re-plan: think briefly, then take the smallest next action. Decide, change, verify.“. Den Stand zeigt die Run-Akte: /p/STU/t/1?run=<run>.',
+				'Durchlauf <run> kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\nSeine Kette hat den frischen Durchlauf schon verbraucht (höchstens 1 je Kette). 2 Hinweise in diesem Durchlauf, zuletzt: „Your answer hit the output limit. Your plan was good, do not re-plan: think briefly, then take the smallest next action. Decide, change, verify.“. Den Stand zeigt das Ticket: /p/STU/t/1?run=<run>.',
 			failureComment: null,
 			answerComments: 0
 		}

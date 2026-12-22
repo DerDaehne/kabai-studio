@@ -55,7 +55,7 @@ describe("Rekta's view transition and breakpoints", () => {
 
 	it('puts the wide pivot where the studio does', () => {
 		expect(styles('rekta.tokens.css')).toMatch(/--rk-pivot-wide: 1300px;/);
-		for (const file of ['src/lib/ui/Pivot.svelte', 'src/routes/takt/+page.svelte'])
+		for (const file of ['src/lib/ui/Pivot.svelte', 'src/routes/activity/+page.svelte'])
 			expect(readFileSync(file, 'utf8')).toContain('min-width: 1300px');
 	});
 });

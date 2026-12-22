@@ -150,7 +150,7 @@ describe('createProject / createTicket', () => {
 			caught(() => board.createTicket(db, user, projectId, { title: 'X', column_id: col.done }))
 				.code
 		).toBe('invalid_column');
-		board.createTicket(db, dev, projectId, { title: 'Abnahme', column_id: col.acceptance });
+		board.createTicket(db, dev, projectId, { title: 'Freigabe', column_id: col.acceptance });
 		expect(
 			db.prepare('SELECT count(*) AS n FROM tickets WHERE project_id = ?').get(projectId)?.n
 		).toBe(1);
@@ -254,7 +254,7 @@ describe('createProject / createTicket', () => {
 			'the %s role names no column and no way to move the ticket, only finish_step',
 			(step) => {
 				const prompt = role(step as Step);
-				expect(prompt).not.toMatch(/Backlog|Refine|Ready|In Arbeit|Review|Abnahme|Done|move/);
+				expect(prompt).not.toMatch(/Backlog|Refine|Ready|In Arbeit|Review|Freigabe|Done|move/);
 				expect(prompt).toContain('finish_step');
 			}
 		);
@@ -380,7 +380,7 @@ describe('moveTicket', () => {
 		}
 		place(id, 'refine');
 		expect(caught(() => acceptTicket(db, user, id)).message).toBe(
-			'STU-1 liegt in „Präzisieren“, nicht in der Abnahme.'
+			'STU-1 liegt in „Präzisieren“, nicht in der Freigabe.'
 		);
 	});
 
@@ -489,7 +489,7 @@ describe('allowedMoves', () => {
 			['Präzisieren', 'work', []],
 			['Planen', 'work', []],
 			['Umsetzen', 'work', []],
-			['Kritik', 'work', []],
+			['Prüfen', 'work', []],
 			['Fertig', 'done', ['open_tasks']]
 		]);
 		expect(board.allowedMoves(db, id, user)[5].blockers[0].hint).toContain('completeTask');

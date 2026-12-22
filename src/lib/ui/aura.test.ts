@@ -158,7 +158,7 @@ describe('AuraList', () => {
 			render: () => `<span>${entry().key}</span>`
 		}));
 		const { body } = render(AuraList<AuraCandidate>, {
-			props: { items, aurae: assignAurae(items), item, label: 'Runs' }
+			props: { items, aurae: assignAurae(items), item, label: 'Durchläufe' }
 		});
 
 		const glows = [...body.matchAll(/<li class="glow[^"]*" aria-hidden="true"([^>]*)>/g)].map(

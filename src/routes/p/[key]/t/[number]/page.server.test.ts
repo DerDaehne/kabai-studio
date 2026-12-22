@@ -72,7 +72,7 @@ describe('load', () => {
 
 	it('loads the newest run of the ticket as its trace, and none before the first run', async () => {
 		const { number, id } = board.createTicket(db(), user, projectId, {
-			title: 'Mit Runs',
+			title: 'Mit Durchläufe',
 			column_id: board.columns(db(), projectId).find((c) => c.step === 'implement')!.id
 		});
 		expect((await loadTicket(number)).trace).toBeUndefined();
@@ -90,11 +90,11 @@ describe('load', () => {
 	});
 
 	it('404s with a message for a selected run that does not belong to the ticket', async () => {
-		const { number } = board.createTicket(db(), user, projectId, { title: 'Ohne Runs' });
+		const { number } = board.createTicket(db(), user, projectId, { title: 'Ohne Durchläufe' });
 		const err = await loadTicket(number, '?run=4711').catch((e: unknown) => e);
 		expect(err).toMatchObject({
 			status: 404,
-			body: { message: 'Run 4711 gehört nicht zu diesem Ticket.' }
+			body: { message: 'Durchlauf 4711 gehört nicht zu diesem Ticket.' }
 		});
 		expect(await loadTicket(number, '?run=abc').catch((e: unknown) => e)).toMatchObject({
 			status: 404
@@ -197,10 +197,10 @@ describe('actions', () => {
 
 	it('move takes the human into any column, with the blocker reported on a refused move', async () => {
 		const { number, id } = board.createTicket(db(), user, projectId, { title: 'T' });
-		const abnahme = findColumn(id, 'Abnahme'); // three steps on from Backlog: the human may skip steps
+		const abnahme = findColumn(id, 'Freigabe'); // three steps on from Backlog: the human may skip steps
 		await post('move', number, { columnId: String(abnahme) });
 		expect(translate('de', `step.${(await loadTicket(number)).ticket.column.step}`)).toBe(
-			'Abnahme'
+			'Freigabe'
 		);
 
 		board.addTask(db(), user, id, 'offen');

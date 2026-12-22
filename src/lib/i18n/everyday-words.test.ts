@@ -51,6 +51,10 @@ const EXCEPTIONS: Record<string, { word: string; reason: string }> = {
 	'de cli.runner.start.runFailed': { word: 'Run', reason: 'renamed with the runner start rework' },
 	'src/lib/server/restore.ts': { word: 'Run', reason: 'a shell command: npm run restore' },
 	'src/lib/server/mcp.ts': { word: 'Run', reason: 'the run token is a technical term' },
+	'src/lib/server/agents/base-prompt.ts': {
+		word: 'Run',
+		reason: 'tells agents which word the human reads for run'
+	},
 	'src/lib/server/domain/core.ts': {
 		word: 'Run',
 		reason: 'the stored author label "agent (Run 3)"'

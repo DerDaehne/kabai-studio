@@ -274,7 +274,7 @@ describe('an answer continues the paused run', () => {
 		expect(s.followUps()).toEqual([]);
 		expect(
 			s.db.prepare('SELECT body FROM comments ORDER BY id DESC LIMIT 1').get()!.body
-		).toContain('setzt keinen Run fort');
+		).toContain('setzt keinen Durchlauf fort');
 	});
 
 	it('keeps the ticket in its step and queues the follow-up with human priority and no start time', () => {
@@ -347,7 +347,7 @@ describe('an answer continues the paused run', () => {
 
 		expect(s.answer()).toBeNull();
 		expect(s.followUps()).toMatchObject([{ id: followUp, state: 'cancelled' }]);
-		expect(s.comments().at(-1)?.body).toContain(`Run ${followUp} abgebrochen`);
+		expect(s.comments().at(-1)?.body).toContain(`Durchlauf ${followUp} abgebrochen`);
 	});
 
 	it('cancels a follow-up run that already collected the answer, reopens the question with a fresh collection and names the retracted answer on the ticket', () => {
@@ -369,7 +369,7 @@ describe('an answer continues the paused run', () => {
 		expect(s.comments().at(-1)).toEqual({
 			author_kind: 'system',
 			author: 'system',
-			body: `Antwort „1. A“ auf Frage ${s.id} zurückgenommen, Run ${followUp} abgebrochen. Was Run ${followUp} getan hat, steht in seiner Spur.`
+			body: `Antwort „1. A“ auf Frage ${s.id} zurückgenommen, Durchlauf ${followUp} abgebrochen. Was Durchlauf ${followUp} getan hat, steht in seinem Verlauf.`
 		});
 	});
 
@@ -407,7 +407,7 @@ describe('an answer continues the paused run', () => {
 		const refused = caught(() => questions.retractAnswer(s.db, user, s.id));
 
 		expect(refused.code).toBe('answer_collected');
-		expect(refused.message).toContain(`Run ${followUp}`);
+		expect(refused.message).toContain(`Durchlauf ${followUp}`);
 		expect(refused.hint).toContain('zurück (r)');
 		expect(s.answer()).toBe('{"option":1}');
 		expect(s.followUps()).toMatchObject([{ id: followUp, state: 'running' }]);
@@ -428,7 +428,7 @@ describe('an answer continues the paused run', () => {
 			const refused = caught(() => questions.retractAnswer(s.db, user, s.id));
 
 			expect(refused.code).toBe('answer_collected');
-			expect(refused.message).toContain(`Run ${followUp}`);
+			expect(refused.message).toContain(`Durchlauf ${followUp}`);
 			expect(refused.hint).toContain('zurück (r)');
 			expect(s.answer()).toBe('{"option":1}');
 			expect(s.followUps()).toMatchObject([{ id: followUp, state: end }]);
@@ -504,12 +504,12 @@ describe('an answer continues the paused run', () => {
 			case: 'a question no run asked',
 			ask: (s: ReturnType<typeof setup>) =>
 				questions.requestHuman(s.db, user, s.ticketId, { question: 'A oder B?' }).id,
-			reason: 'die Frage stammt aus keinem Run'
+			reason: 'die Frage stammt aus keinem Durchlauf'
 		},
 		{
 			case: 'a run that is not paused',
 			ask: (s: ReturnType<typeof setup>) => s.ask(),
-			reason: 'Run 1 ist „queued“, nicht pausiert'
+			reason: 'Durchlauf 1 ist „queued“, nicht pausiert'
 		},
 		{
 			case: 'a paused run whose profile was deleted',
@@ -520,7 +520,7 @@ describe('an answer continues the paused run', () => {
 				runs.deleteProfile(s.db, user, s.profileId);
 				return id;
 			},
-			reason: 'das Agent-Profil von Run 1 ist gelöscht'
+			reason: 'das Agent-Profil von Durchlauf 1 ist gelöscht'
 		}
 	])(
 		'keeps the answer to $case, leaves the ticket in its step and says how to go on',
@@ -538,7 +538,7 @@ describe('an answer continues the paused run', () => {
 			expect(s.comments().at(-1)).toEqual({
 				author_kind: 'system',
 				author: 'system',
-				body: `Die Antwort auf Frage ${id} setzt keinen Run fort: ${reason}.\nAusweg: Starte einen Run für das Ticket, er liest die Antwort.`
+				body: `Die Antwort auf Frage ${id} setzt keinen Durchlauf fort: ${reason}.\nAusweg: Starte einen Durchlauf für das Ticket, er liest die Antwort.`
 			});
 		}
 	);

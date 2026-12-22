@@ -79,7 +79,7 @@ test.describe('below 1300 px', () => {
 		seedTicket
 	}) => {
 		asked(db, seedTicket('Pivot question'), 'Which pivot question?', ['Yes']);
-		await open(page, '/takt');
+		await open(page, '/activity');
 
 		const names = await page.getByRole('tab').allTextContents();
 		expect(names.map((name) => name.replace(/\s+/g, ' ').trim().replace(/ \d+$/, ''))).toEqual([
@@ -112,7 +112,7 @@ test.describe('below 1300 px', () => {
 	}) => {
 		const ticket = seedTicket('A working run');
 		fakeModel.reply('hang');
-		await open(page, '/takt');
+		await open(page, '/activity');
 		await queueRun(db, page, ticket.id, fakeModel);
 
 		await expect(page.getByTestId('live-column')).toBeHidden();
@@ -131,7 +131,7 @@ test.describe('below 1300 px', () => {
 		const first = seedTicket('First paused');
 		const second = seedTicket('Second paused');
 		fakeModel.reply('hang', 'hang');
-		await open(page, '/takt');
+		await open(page, '/activity');
 		await queueRun(db, page, first.id, fakeModel);
 		const firstRun = await runWorking(db, first.id);
 		const { profileId } = db
@@ -153,7 +153,7 @@ test.describe('below 1300 px', () => {
 
 		await page.getByRole('button', { name: 'Alle fortsetzen' }).click();
 		await expect(page.getByTestId('paused-runs')).toBeHidden();
-		await expect(page.getByText('Kein Run ist angehalten.')).toBeVisible();
+		await expect(page.getByText('Kein Durchlauf ist angehalten.')).toBeVisible();
 	});
 
 	test('the facet fertig shows ended runs with their state and the way out of a failure', async ({
@@ -163,7 +163,7 @@ test.describe('below 1300 px', () => {
 	}) => {
 		const ticket = seedTicket('Ended badly');
 		await failedRun(page, db, ticket.id);
-		await open(page, '/takt');
+		await open(page, '/activity');
 
 		await tab(page, /^fertig/).click();
 		const row = page.getByTestId('finished-runs').locator('li', { hasText: ticket.ref });
@@ -182,7 +182,7 @@ test('a question is answered with i as free text and s moves it behind the next,
 	const second = seedTicket('Newer question');
 	asked(db, first, 'Which one comes first?', ['A', 'B', 'C']);
 	asked(db, second, 'Which one comes second?', ['A']);
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await expect(decision(page)).toContainText('Which one comes first?');
 
 	await page.keyboard.press('s');
@@ -214,7 +214,7 @@ test('the next card slides in, without a tilt, and with reduced motion nothing m
 }) => {
 	asked(db, seedTicket('Slide one'), 'Slide first?', ['A']);
 	asked(db, seedTicket('Slide two'), 'Slide second?', ['A']);
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await page.keyboard.press('s');
 	await expect(decision(page)).toContainText('Slide second?');
 	expect(await decision(page).evaluate((card) => card.getAnimations().length)).toBeGreaterThan(0);
@@ -239,7 +239,7 @@ test.describe('from 1300 px', () => {
 	}) => {
 		asked(db, seedTicket('Clip one'), 'Clip first?', ['A']);
 		asked(db, seedTicket('Clip two'), 'Clip second?', ['A']);
-		await open(page, '/takt');
+		await open(page, '/activity');
 		await page.keyboard.press('s');
 
 		expect(await decision(page).evaluate((card) => card.getAnimations().length)).toBeGreaterThan(0);
@@ -255,7 +255,7 @@ test.describe('from 1300 px', () => {
 		const ticket = seedTicket('A run at work');
 		asked(db, seedTicket('Beside the column'), 'Is the column beside me?', ['Yes']);
 		fakeModel.reply('hang');
-		await open(page, '/takt');
+		await open(page, '/activity');
 		await queueRun(db, page, ticket.id, fakeModel);
 
 		await expect(page.getByRole('tab')).toHaveCount(0);
@@ -280,7 +280,7 @@ test('on a phone one decision stands alone: tap to answer, undo from the notice,
 	asked(db, seedTicket('Phone one'), 'Phone first?', ['Go', 'Stop']);
 	asked(db, seedTicket('Phone two'), 'Phone second?', ['Go']);
 	await open(page, '/');
-	await page.goto('/takt');
+	await page.goto('/activity');
 
 	await expect(page.getByTestId('decision')).toHaveCount(1);
 	await expect(decision(page)).toContainText('Phone first?');
@@ -300,7 +300,7 @@ test('on a phone one decision stands alone: tap to answer, undo from the notice,
 });
 
 for (const viewport of WIDTHS) {
-	test(`the Takt fits ${viewport.width} px and scrolls sideways only inside its panorama`, async ({
+	test(`the Aktivität fits ${viewport.width} px and scrolls sideways only inside its panorama`, async ({
 		page,
 		db,
 		seedTicket
@@ -309,7 +309,7 @@ for (const viewport of WIDTHS) {
 		asked(db, seedTicket('A question with a rather long title that has to wrap'), 'Does it fit?', [
 			'A fairly long option label that wraps on a phone screen'
 		]);
-		await open(page, '/takt');
+		await open(page, '/activity');
 		await expect(decision(page)).toBeVisible();
 
 		expect(await sidewaysScrollers(page)).toEqual([]);
@@ -335,7 +335,7 @@ test('a run that holds for an answer stands in läuft with its state', async ({
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const ticket = seedTicket('Holding run');
 	asked(db, ticket, 'Does it hold?', ['Yes']);
-	await open(page, '/takt');
+	await open(page, '/activity');
 
 	const row = page.getByTestId('live-column').locator('li', { hasText: ticket.ref });
 	await expect(row).toBeVisible();
@@ -351,7 +351,7 @@ test('the live column shows the tool of the latest step as the ticker line', asy
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const ticket = seedTicket('Live ticker');
 	fakeModel.reply({ call: { name: 'no_such_tool', args: {} } }, 'hang');
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await queueRun(db, page, ticket.id, fakeModel);
 
 	const row = page.getByTestId('live-column').locator('li', { hasText: ticket.ref });
@@ -370,12 +370,12 @@ test('the card does not animate on arrival, only after an answer moves the queue
 }) => {
 	asked(db, seedTicket('Arrival one'), 'Arrival first?', ['A']);
 	asked(db, seedTicket('Arrival two'), 'Arrival second?', ['A']);
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await expect(decision(page)).toBeVisible();
 	expect(await cardAnimations(page)).toEqual([]);
 
 	await open(page, '/');
-	await page.getByRole('link', { name: /^Takt/ }).click();
+	await page.getByRole('link', { name: /^Aktivität/ }).click();
 	await expect(decision(page)).toBeVisible();
 	expect(await cardAnimations(page)).toEqual([]);
 
@@ -390,7 +390,7 @@ test('options are rows on the ground, not boxes, and their focus ring holds 3:1'
 	seedTicket
 }) => {
 	asked(db, seedTicket('Plain rows'), 'Rows?', ['A', 'B']);
-	await open(page, '/takt');
+	await open(page, '/activity');
 	const option = page.locator('.option').first();
 	await option.focus();
 	await page.keyboard.press('Shift+Tab');

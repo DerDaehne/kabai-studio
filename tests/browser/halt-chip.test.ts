@@ -71,7 +71,10 @@ test('the stop chip appears after :stop at every width and disappears with a toa
 	for (const view of [page, wide, phone]) {
 		await expect(chipOf(view)).toBeHidden();
 	}
-	await expectToast(page, '0 Runs setzen fort. Not-Aus gelöst: wartende Runs starten wieder.');
+	await expectToast(
+		page,
+		'0 Durchläufe setzen fort. Es geht weiter: wartende Durchläufe starten wieder.'
+	);
 
 	await wideContext.close();
 	await phoneContext.close();
@@ -93,12 +96,12 @@ test('the pause chip counts the runs :anhalten paused, and its Fortsetzen resume
 
 	await expect(chipOf(page)).toHaveText('Angehalten 1 pausiert');
 	await expect(runnerOf(page)).toHaveText('angehalten');
-	await expectToast(page, 'Angehalten: 1 Run pausiert. :fortsetzen all setzt fort.');
+	await expectToast(page, 'Angehalten: 1 Durchlauf pausiert. :fortsetzen all setzt fort.');
 
 	await page.getByRole('button', { name: 'Fortsetzen' }).click();
 
 	await expect(chipOf(page)).toBeHidden();
-	await expectToast(page, '1 Run setzt fort. Wartende Runs starten wieder.');
+	await expectToast(page, '1 Durchlauf setzt fort. Wartende Durchläufe starten wieder.');
 	await expect(runnerOf(page)).toHaveText('arbeitet');
 });
 
@@ -122,7 +125,7 @@ test(':fortsetzen all reports a halted run whose profile is gone instead of leav
 
 	await expectToast(
 		page,
-		`0 Runs setzen fort. Run ${halted} übersprungen: Das Agent-Profil von Run ${halted} gibt es nicht mehr. Ausweg: Starte in der Run-Akte einen neuen Run mit einem anderen Profil (:run).`,
+		`0 Durchläufe setzen fort. Durchlauf ${halted} übersprungen: Das Agent-Profil von Durchlauf ${halted} gibt es nicht mehr. Ausweg: Starte im Ticket einen neuen Durchlauf mit einem anderen Profil (:starten).`,
 		'error'
 	);
 });
@@ -147,21 +150,22 @@ test(':fortsetzen alone names the way out and offers the halted runs; an unknown
 	// closing the toast would move the focus out of the command line, and its suggestions with it
 	await expect(
 		page.locator('.rk-toast', {
-			hasText: 'Welchen Run? :fortsetzen N setzt einen angehaltenen fort, :fortsetzen all alle.'
+			hasText:
+				'Welchen Durchlauf? :fortsetzen N setzt einen angehaltenen fort, :fortsetzen all alle.'
 		})
 	).toBeVisible();
 	const offered = page.getByRole('listbox').getByRole('option', { name: `:fortsetzen ${halted}` });
-	await expect(offered).toContainText(`Run ${halted} · ${ticket.ref} fortsetzen`);
+	await expect(offered).toContainText(`Durchlauf ${halted} · ${ticket.ref} fortsetzen`);
 
 	await page.keyboard.press('Escape'); // clears the line, which stays focused
 	await page.keyboard.type(':fortsetzen 99999');
 	await page.keyboard.press('Enter');
 	await expectToast(
 		page,
-		'Run 99999 gibt es nicht. Ausweg: :fortsetzen zeigt die angehaltenen Runs; :fortsetzen all setzt alle fort.'
+		'Durchlauf 99999 gibt es nicht. Ausweg: :fortsetzen zeigt die angehaltenen Durchläufe; :fortsetzen all setzt alle fort.'
 	);
 
 	await command(page, `fortsetzen ${halted}`);
-	await expectToast(page, '1 Run setzt fort.');
+	await expectToast(page, '1 Durchlauf setzt fort.');
 	await expect(runnerOf(page)).toHaveText('arbeitet');
 });

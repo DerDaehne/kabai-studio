@@ -182,7 +182,7 @@ describe('stop', () => {
 			data: {
 				action: 'stop',
 				code: 'invalid_run_transition',
-				message: expect.stringContaining(`Run ${runId}`),
+				message: expect.stringContaining(`Durchlauf ${runId}`),
 				hint: expect.any(String)
 			}
 		});
@@ -200,7 +200,7 @@ describe('stop', () => {
 		}).id;
 		await expect(post('stop', number, { runId: String(foreign) })).rejects.toMatchObject({
 			status: 404,
-			body: { message: `Run ${foreign} gehört nicht zu diesem Ticket.` }
+			body: { message: `Durchlauf ${foreign} gehört nicht zu diesem Ticket.` }
 		});
 		expect(shown(other.number).runs[0].state).toBe('queued');
 	});

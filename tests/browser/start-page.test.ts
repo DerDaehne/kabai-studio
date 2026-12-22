@@ -235,7 +235,7 @@ test.describe('at 1440 px', () => {
 
 		await page.keyboard.press('g');
 		await page.keyboard.press('t');
-		await expect(page).toHaveURL('/takt');
+		await expect(page).toHaveURL('/activity');
 	});
 
 	test('answering a question lifts the tile out and the tile behind it glides into its place', async ({
@@ -391,7 +391,9 @@ test.describe('at 1440 px', () => {
 
 		await tile.locator('[data-item]').focus();
 		await page.keyboard.press('x');
-		const sheet = page.getByRole('dialog', { name: `Run ${runIdOf(db, ticket.id)} abbrechen?` });
+		const sheet = page.getByRole('dialog', {
+			name: `Durchlauf ${runIdOf(db, ticket.id)} abbrechen?`
+		});
 		await expect(sheet).toBeVisible();
 		await expect(sheet).toHaveClass(/sheet/);
 		await page.keyboard.press('y');
@@ -800,7 +802,7 @@ test.describe('at 1440 px', () => {
 		});
 		db.prepare(
 			"INSERT INTO comments (ticket_id, author_kind, author, body, run_id) VALUES (?, 'system', 'studio', ?, ?)"
-		).run(failedTicket.id, 'Run fehlgeschlagen.\nAusweg: Modellserver starten.', failed);
+		).run(failedTicket.id, 'Durchlauf fehlgeschlagen.\nAusweg: Modellserver starten.', failed);
 		const waiting = seedTicket('A ticket whose run waits');
 		haltRuns(db, HUMAN);
 		intoWorkStep(db, waiting.id);
@@ -809,7 +811,7 @@ test.describe('at 1440 px', () => {
 			await open(page, '/');
 			const operations = section(page, 'betrieb');
 			await expect(operations.getByRole('listitem').filter({ hasText: waiting.ref })).toContainText(
-				'Not-Aus aktiv'
+				'alles gestoppt'
 			);
 			const row = operations.getByRole('listitem').filter({ hasText: failedTicket.ref });
 			await expect(row).toContainText('fehlgeschlagen');
@@ -835,7 +837,7 @@ test('at 1920 px all four sections fit, at 2560 px the tiles take six columns an
 	fakeModel
 }) => {
 	fakeModel.reply('hang');
-	const ticket = seedTicket('Run on a wide screen');
+	const ticket = seedTicket('Durchlauf on a wide screen');
 	await page.setViewportSize({ width: 1920, height: 1080 });
 	await open(page, '/');
 	await queueRun(db, page, ticket.id, fakeModel);

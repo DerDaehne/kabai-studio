@@ -69,7 +69,7 @@ const rejection = (fn: () => unknown): DomainError => {
 /** What a human sees when a second run is refused; run numbers differ between the ways, the wording must not. */
 const wording = (err: DomainError) => ({
 	code: err.code,
-	message: err.message.replace(/Run \d+/g, 'Run N').replace(/ADM-\d+/g, 'ADM-N'),
+	message: err.message.replace(/Durchlauf \d+/g, 'Durchlauf N').replace(/ADM-\d+/g, 'ADM-N'),
 	hint: err.hint.replace(/\d+/g, 'N')
 });
 
@@ -249,10 +249,10 @@ describe('every way to create a run is admitted in createRun', () => {
 					author_kind: 'system',
 					body: expect.stringContaining('Ausweg')
 				});
-				expect(commentsOf(w, ticketId).at(-1)!.body).toContain(`Run ${other}`);
+				expect(commentsOf(w, ticketId).at(-1)!.body).toContain(`Durchlauf ${other}`);
 				expect(lastResult).toEqual({ resumesRun: false });
-				expect(commentsOf(w, ticketId).at(-1)!.body).not.toContain('Starte einen Run');
-				expect(commentsOf(w, ticketId).at(-1)!.body).toContain('brich ihn in der Run-Akte ab');
+				expect(commentsOf(w, ticketId).at(-1)!.body).not.toContain('Starte einen Durchlauf');
+				expect(commentsOf(w, ticketId).at(-1)!.body).toContain('brich ihn im Ticket ab');
 			}
 		});
 
@@ -426,7 +426,7 @@ describe('a run the human paused', () => {
 		expect(droppedRunComment(w, ticketId, halted)).toEqual([
 			{
 				body: expect.stringMatching(
-					new RegExp(`^Run ${halted} \\(angehalten\\) wird nicht fortgesetzt.*neu gestartet`)
+					new RegExp(`^Durchlauf ${halted} \\(angehalten\\) wird nicht fortgesetzt.*neu gestartet`)
 				)
 			}
 		]);
@@ -445,7 +445,7 @@ describe('a run the human paused', () => {
 		expect(liveState(w.db).runs.map((r) => r.id)).not.toContain(halted);
 		expect(resumeAll(w.db, user).skipped).toEqual([]);
 		expect(droppedRunComment(w, ticketId, halted)).toEqual([
-			{ body: expect.stringContaining('abgenommen') }
+			{ body: expect.stringContaining('freigegeben') }
 		]);
 	});
 

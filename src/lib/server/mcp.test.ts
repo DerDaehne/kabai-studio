@@ -273,7 +273,7 @@ describe('get_ticket', () => {
 		const { token } = startRun(own);
 		const blocking = async () => (await call(token, 'get_ticket')).body.waits_for[0].blocking;
 		expect(await blocking()).toBe(true);
-		board.moveTicket(db, user, predecessor, col.Abnahme);
+		board.moveTicket(db, user, predecessor, col.Freigabe);
 		expect(await blocking()).toBe(false);
 		board.moveTicket(db, user, predecessor, col.Umsetzen);
 		expect(await blocking()).toBe(true);
@@ -1019,7 +1019,7 @@ describe('idempotency_key', () => {
 			(await call(third.token, 'add_comment', { text: 'B', idempotency_key: 'k' })).body
 		).toMatchObject({
 			error: 'idempotency_key_reused',
-			message: expect.stringContaining('einem Run, den er fortsetzt')
+			message: expect.stringContaining('einem Durchlauf, den er fortsetzt')
 		});
 		expect(count(db, 'comments')).toBe(1);
 		runs.finishRun(db, system, third.runId, { state: 'succeeded' });

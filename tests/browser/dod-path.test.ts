@@ -41,7 +41,7 @@ const LIVE = { timeout: 15_000 };
 
 const spurOf = (page: Page) => page.getByRole('tabpanel', { name: /^spur/ });
 const tabsOf = (page: Page) =>
-	page.getByRole('navigation', { name: 'Runs dieses Tickets' }).getByRole('listitem');
+	page.getByRole('navigation', { name: 'Durchläufe dieses Tickets' }).getByRole('listitem');
 
 /**
  * Once a ticket has run tabs, their own row is meant to scroll sideways inside itself rather than widen the page
@@ -112,7 +112,7 @@ test('the whole product works keyboard-only end to end: a new project and ticket
 
 	scriptStuckRun(fakeModel);
 	fakeModel.reply({ text: 'Nothing changed yet; the ticket stays where it is.' });
-	await runCommand(page, `Run starten mit „${chosenName}“`);
+	await runCommand(page, `Starten mit „${chosenName}“`);
 	await expectStuckRunRecovers(
 		page,
 		ticket,
@@ -126,7 +126,7 @@ test('the whole product works keyboard-only end to end: a new project and ticket
 	fakeModel.reply({
 		call: { name: 'request_human', args: { question: QUESTION, options: [{ label: 'Jetzt' }] } }
 	});
-	await runCommand(page, `Run starten mit „${chosenName}“`);
+	await runCommand(page, `Starten mit „${chosenName}“`);
 	const askingRunId = await askAndAnswerQuestion(page, db, ticket, fakeModel);
 
 	await page.goBack();
@@ -181,7 +181,7 @@ async function runCommand(page: Page, expectedDetail: string) {
 	await page.keyboard.press('Enter');
 	// requestSubmit() fires the enhanced form's fetch without waiting for it, so a step right after this one must
 	// wait for visible proof the run exists instead of racing a DB read or a navigation against that fetch.
-	await expect(tabsOf(page).first()).toContainText(/Run \d+/);
+	await expect(tabsOf(page).first()).toContainText(/Durchlauf \d+/);
 }
 
 /**
@@ -198,7 +198,7 @@ async function expectStuckRunRecovers(
 ) {
 	const spur = spurOf(page);
 	await expect(tabsOf(page).first()).toContainText(
-		'frischer Run nach Stillstand oder Längenlimit',
+		'neuer Durchlauf nach Stillstand oder Längenlimit',
 		LIVE
 	);
 	await expect(spur.getByRole('heading', { name: 'Abschlussbericht' })).toBeVisible(LIVE);
@@ -217,7 +217,7 @@ async function expectStuckRunRecovers(
 	await expect(link).toBeVisible();
 	await activate(link);
 	await expect(page).toHaveURL(new RegExp(`${ticket.path}\\?run=\\d+$`));
-	await expect(page.getByRole('button', { name: 'Run starten (:run)' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Starten (:run)' })).toBeVisible();
 }
 
 /** Answers the queued question and returns the asking run's id, to target its resume row precisely afterwards. */
@@ -230,8 +230,8 @@ async function askAndAnswerQuestion(
 	const spur = spurOf(page);
 	await expect(spur).toContainText('wartet auf deine Antwort', LIVE);
 	const askingRunId = newestRunId(db, ticket.id);
-	await focusAndEnter(page, spur.getByRole('link', { name: /Takt/ }));
-	await expect(page).toHaveURL('/takt');
+	await focusAndEnter(page, spur.getByRole('link', { name: /Aktivität/ }));
+	await expect(page).toHaveURL('/activity');
 
 	const card = page.getByRole('heading', { name: QUESTION });
 	await expect(card).toBeVisible(LIVE);
@@ -310,8 +310,8 @@ test.describe('on a phone', () => {
 
 		scriptStuckRun(fakeModel);
 		fakeModel.reply({ text: 'Nothing changed yet; the ticket stays where it is.' });
-		await tapVisible(page.getByRole('button', { name: 'Run starten (:run)' }));
-		await expect(tabsOf(page).first()).toContainText(/Run \d+/);
+		await tapVisible(page.getByRole('button', { name: 'Starten (:run)' }));
+		await expect(tabsOf(page).first()).toContainText(/Durchlauf \d+/);
 		await expectStuckRunRecovers(page, ticket, tapVisible, async () => {
 			await tapVisible(
 				page
@@ -352,14 +352,14 @@ async function askAndAnswerQuestionByTap(
 	model.reply({
 		call: { name: 'request_human', args: { question: QUESTION, options: [{ label: 'Jetzt' }] } }
 	});
-	await tapVisible(page.getByRole('button', { name: 'Run starten (:run)' }));
+	await tapVisible(page.getByRole('button', { name: 'Starten (:run)' }));
 	await expect(spurOf(page)).toContainText('wartet auf deine Antwort', LIVE);
 	const askingRunId = newestRunId(db, ticket.id);
 
 	await tapVisible(
-		page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: /Takt/ })
+		page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: /Aktivität/ })
 	);
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	const card = page.getByRole('heading', { name: QUESTION });
 	await expect(card).toBeVisible(LIVE);
 	model.reply('hang');

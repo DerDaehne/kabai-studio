@@ -227,7 +227,9 @@ describe('endExecutedRun', () => {
 			expect(w.row(fresh.id).state).toBe('paused');
 			expect(w.resumedFrom(fresh.id)).toEqual([]);
 			expect(w.questions(fresh.id)).toHaveLength(1);
-			expect(w.questions(fresh.id)[0].question).toContain(`Run ${fresh.id} kommt nicht weiter`);
+			expect(w.questions(fresh.id)[0].question).toContain(
+				`Durchlauf ${fresh.id} kommt nicht weiter`
+			);
 		});
 
 		it('succeeds when the run finished its step before it stalled', () => {

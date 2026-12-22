@@ -81,7 +81,7 @@ async function loaded() {
 async function post(action: 'answer' | 'retract', fields: Record<string, string | number>) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, String(value));
-	const request = new Request('http://localhost/takt', { method: 'POST', body });
+	const request = new Request('http://localhost/activity', { method: 'POST', body });
 	return (await actions[action]({ request } as never)) as Record<string, unknown>;
 }
 
@@ -162,7 +162,7 @@ describe('answering in Takt', () => {
 	it('says when an answer continues no run, so the notice does not promise one', async () => {
 		const p = project('Studio');
 		const ticketId = board.createTicket(db(), user, p.id, { title: 'T' }).id;
-		const id = requestHuman(db(), user, ticketId, { question: 'Ohne Run?' }).id;
+		const id = requestHuman(db(), user, ticketId, { question: 'Ohne Durchlauf?' }).id;
 		expect(await post('answer', { question: id, text: 'ja' })).toEqual({ resumesRun: false });
 	});
 
@@ -208,7 +208,7 @@ describe('taking an answer back in Takt', () => {
 		const result = await post('retract', { question: q.id });
 		expect(result.status).toBe(409);
 		const { message } = result.data as { message: string };
-		expect(message).toContain(`Run ${started} hat die Antwort`);
+		expect(message).toContain(`Durchlauf ${started} hat die Antwort`);
 		expect(message).toContain('zurück (r)');
 	});
 });
@@ -247,6 +247,6 @@ describe('the Takt page', () => {
 	it('with an empty queue says that nothing waits and leads to the start view', async () => {
 		const markup = html((await loaded()).data);
 		expect(text(markup)).toContain('Nichts wartet auf dich');
-		expect(markup).toMatch(/<a [^>]*href="\/"[^>]*>[^<]*Zum kabai studio/);
+		expect(markup).toMatch(/<a [^>]*href="\/"[^>]*>[^<]*Zur Übersicht/);
 	});
 });

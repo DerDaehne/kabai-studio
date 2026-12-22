@@ -22,10 +22,10 @@ describe('Tile', () => {
 
 	it('is a link with href, a button with onclick and a plain container otherwise', () => {
 		const children = text('run');
-		const link = render(Tile, { props: { href: '/takt', children } }).body;
+		const link = render(Tile, { props: { href: '/activity', children } }).body;
 		const button = render(Tile, { props: { onclick: () => {}, children } }).body;
 		const container = render(Tile, { props: { children } }).body;
-		expect(link).toMatch(/<a href="\/takt" class="tile /);
+		expect(link).toMatch(/<a href="\/activity" class="tile /);
 		expect(button).toMatch(/<button type="button" class="tile /);
 		expect(container).toMatch(/<div class="tile /);
 	});

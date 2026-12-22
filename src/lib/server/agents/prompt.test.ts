@@ -60,7 +60,7 @@ function world() {
 	};
 
 	const parser = ticket('Write the config parser', 'Umsetzen', 'Parse the config file into a map.');
-	const format = ticket('Define the config format', 'Kritik');
+	const format = ticket('Define the config format', 'Prüfen');
 	const docs = ticket('Document the config file', 'Backlog');
 	board.linkRelation(db, user, format, parser, 'blocks');
 	board.linkRelation(db, user, parser, docs, 'blocks');

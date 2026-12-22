@@ -142,7 +142,7 @@ test('on a phone the pivot is a tab list: each title carries its count, one pane
 	await page.setViewportSize(PHONE);
 	await open(page, '/dev/ui');
 	const pivot = showcaseOf(page);
-	await expect(pivot.getByRole('tablist', { name: 'Takt-Facetten' })).toBeVisible();
+	await expect(pivot.getByRole('tablist', { name: 'Aktivität-Facetten' })).toBeVisible();
 	for (const name of NAMES)
 		await expect(tabOf(page, name.split(' ')[0])).toHaveAccessibleName(name);
 	await expect(pivot.getByRole('tabpanel')).toHaveCount(1);

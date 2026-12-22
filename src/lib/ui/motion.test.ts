@@ -84,7 +84,10 @@ describe('with full motion', () => {
 	it('takes a transition that a newer navigation aborts or skips in its stride, with no unhandled rejection', async () => {
 		const unhandled = vi.fn();
 		process.on('unhandledRejection', unhandled);
-		const aborted = { ...navigation('/', '/takt'), complete: Promise.reject(new Error('aborted')) };
+		const aborted = {
+			...navigation('/', '/activity'),
+			complete: Promise.reject(new Error('aborted'))
+		};
 		const skipped = () => Promise.reject(new DOMException('Transition was skipped', 'AbortError'));
 		startViewTransition.mockImplementationOnce((update) => {
 			void update().catch(() => {});

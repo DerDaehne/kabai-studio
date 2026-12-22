@@ -26,7 +26,7 @@ test('an agent question arrives live in Takt, 1 answers it and u takes the answe
 		'hang'
 	);
 	const ticket = seedTicket('Choose the export format');
-	await open(page, '/takt');
+	await open(page, '/activity');
 
 	await queueRun(db, page, ticket.id, fakeModel);
 	const card = page.getByRole('heading', { name: question });
@@ -61,7 +61,7 @@ test('the answer notice is a plain status notice: no countdown, a button that ch
 		'hang'
 	);
 	const ticket = seedTicket('Answer notice');
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await queueRun(db, page, ticket.id, fakeModel);
 	await expect(page.getByRole('heading', { name: question })).toBeVisible();
 	await page.keyboard.press('1');
@@ -95,7 +95,7 @@ test("the loop-guard escalation's three fixed options answer with 1, and its Run
 	];
 	fakeModel.reply({ call: { name: 'request_human', args: { question, options } } });
 	const ticket = seedTicket('Escalate after the recovery chain is used up');
-	await open(page, '/takt');
+	await open(page, '/activity');
 
 	await queueRun(db, page, ticket.id, fakeModel);
 	const card = page.getByRole('heading', { name: question });
@@ -109,15 +109,15 @@ test("the loop-guard escalation's three fixed options answer with 1, and its Run
 			id: number;
 		}
 	).id;
-	const runAkte = page.getByRole('link', { name: 'Run-Akte' });
+	const runAkte = page.getByRole('link', { name: 'Ticket' });
 	await expect(runAkte).toHaveAttribute('href', `${ticket.path}?run=${runId}`);
 	await runAkte.click();
-	await expect(page.locator('a.tab', { hasText: `Run ${runId}` })).toHaveAttribute(
+	await expect(page.locator('a.tab', { hasText: `Durchlauf ${runId}` })).toHaveAttribute(
 		'aria-current',
 		'page'
 	);
 
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await expect(page.getByRole('heading', { name: question })).toBeVisible();
 	await page.keyboard.press('1');
 	await expect(page.getByText(`Antwort gesendet · ${ticket.ref}`)).toBeVisible();
@@ -133,7 +133,7 @@ test('the live column catches up after a reload that the stream has overtaken', 
 	const call = { name: 'no_such_tool', args: {} };
 	fakeModel.reply({ call, after: step.promise }, 'hang');
 	const ticket = seedTicket('Overtaken live column');
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await queueRun(db, page, ticket.id, fakeModel);
 	await page.getByRole('tab', { name: /^läuft/ }).click();
 	const ticker = page

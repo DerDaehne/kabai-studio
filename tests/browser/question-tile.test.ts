@@ -82,7 +82,7 @@ test.describe('at 1440 px', () => {
 		const ticket = seedTicket('Announce the short form');
 		askWithFinding(db, ticket, SHORT, `- erster Punkt\n- zweiter Punkt\n\n${FINDING}`);
 
-		await open(page, '/takt');
+		await open(page, '/activity');
 		const announced = page.locator('[aria-live="polite"]').filter({ hasText: ticket.ref });
 		await expect(announced).toHaveText(`${ticket.ref}: ${SHORT}`);
 		await expect(page.getByRole('heading', { name: SHORT, level: 2 })).toBeVisible();

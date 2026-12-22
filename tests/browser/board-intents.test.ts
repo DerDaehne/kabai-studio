@@ -98,11 +98,11 @@ test('a accepts a ticket in the acceptance and it moves to Fertig; the row keeps
 	db
 }) => {
 	const title = `Accept by key ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	try {
 		await openBoardAt(page, title);
 		await press(page, 'a');
-		await expect(page.getByText(`${ticket.ref} abgenommen`)).toBeVisible();
+		await expect(page.getByText(`${ticket.ref} freigegeben`)).toBeVisible();
 		await expect(rowIn(page, 'Fertig', title)).toHaveCount(1);
 		await expect(selected(page)).toBeFocused();
 		expect(await selected(page).evaluate((li) => getComputedStyle(li).outlineStyle)).toBe('solid');
@@ -113,11 +113,11 @@ test('a accepts a ticket in the acceptance and it moves to Fertig; the row keeps
 
 test('the Abnehmen button accepts with the pointer', async ({ page, db }) => {
 	const title = `Accept by button ${randomUUID()}`;
-	ticketIn(db, title, 'Abnahme');
+	ticketIn(db, title, 'Freigabe');
 	try {
 		await open(page, '/board');
-		await rowIn(page, 'Zur Abnahme', title)
-			.getByRole('button', { name: /^Abnehmen/ })
+		await rowIn(page, 'Zur Freigabe', title)
+			.getByRole('button', { name: /^Freigeben/ })
 			.click();
 		await expect(rowIn(page, 'Fertig', title)).toHaveCount(1);
 	} finally {
@@ -130,12 +130,12 @@ test('accepting with an open task shows the refusal and its way out at the row',
 	db
 }) => {
 	const title = `Accept with task ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	board.addTask(db, HUMAN, ticket.id, 'Check the numbers');
 	try {
 		await openBoardAt(page, title);
 		await press(page, 'a');
-		const refusal = rowIn(page, 'Zur Abnahme', title).getByRole('alert');
+		const refusal = rowIn(page, 'Zur Freigabe', title).getByRole('alert');
 		await expect(refusal).toContainText(`${ticket.ref} hat 1 offene Tasks`);
 		await expect(refusal).toContainText('Hake die offenen Tasks ab oder lösche sie');
 		await expect(refusal).not.toContainText('completeTask');
@@ -151,7 +151,7 @@ test('r asks for a comment, refuses an empty one with the way out, and returns t
 }) => {
 	anyProfile(db);
 	const title = `Give back ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	try {
 		await openBoardAt(page, title);
 		await press(page, 'r');
@@ -159,7 +159,7 @@ test('r asks for a comment, refuses an empty one with the way out, and returns t
 		await expect(comment).toBeFocused();
 
 		await press(page, 'Enter');
-		const refusal = rowIn(page, 'Zur Abnahme', title).getByRole('alert');
+		const refusal = rowIn(page, 'Zur Freigabe', title).getByRole('alert');
 		await expect(refusal).toContainText('Zurückgeben geht nur mit Kommentar');
 		await expect(refusal).toContainText('Schreib, was fehlt');
 		await expect(comment).toBeVisible();
@@ -167,7 +167,7 @@ test('r asks for a comment, refuses an empty one with the way out, and returns t
 		await comment.fill('The totals are wrong');
 		await press(page, 'Enter');
 		await expect(page.getByText(`${ticket.ref} zurückgegeben`)).toBeVisible();
-		await expect(rowIn(page, 'Zur Abnahme', title)).toHaveCount(0);
+		await expect(rowIn(page, 'Zur Freigabe', title)).toHaveCount(0);
 		expect(runsOf(db, ticket.id)).toBe(1);
 		const texts = db.prepare('SELECT body FROM comments WHERE ticket_id = ?').all(ticket.id);
 		expect(texts.map((row) => row.body)).toContain('The totals are wrong');
@@ -182,15 +182,15 @@ test('Escape leaves the return comment without returning, and the Zurückgeben b
 	db
 }) => {
 	const title = `Give back cancelled ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	try {
 		await open(page, '/board');
-		await rowIn(page, 'Zur Abnahme', title)
+		await rowIn(page, 'Zur Freigabe', title)
 			.getByRole('button', { name: /^Zurückgeben/ })
 			.click();
 		await expect(page.getByLabel(`Kommentar zum Zurückgeben von ${ticket.ref}`)).toBeFocused();
 		await press(page, 'Escape');
-		await expect(rowIn(page, 'Zur Abnahme', title)).toHaveCount(1);
+		await expect(rowIn(page, 'Zur Freigabe', title)).toHaveCount(1);
 		await expect(page.getByLabel(`Kommentar zum Zurückgeben von ${ticket.ref}`)).toHaveCount(0);
 		await expect(selected(page)).toBeFocused();
 	} finally {
@@ -214,19 +214,19 @@ test('the overview lists the intent keys that fit the selected ticket', async ({
 	const backlog = `Keys backlog ${randomUUID()}`;
 	const acceptance = `Keys acceptance ${randomUUID()}`;
 	ticketIn(db, backlog, 'Backlog');
-	ticketIn(db, acceptance, 'Abnahme');
+	ticketIn(db, acceptance, 'Freigabe');
 	try {
 		await openBoardAt(page, backlog);
 		await press(page, '?');
 		const keyBar = page.getByRole('list', { name: 'Gültige Tasten' });
 		await expect(keyBar).toContainText('los');
-		await expect(keyBar).not.toContainText('abnehmen');
+		await expect(keyBar).not.toContainText('freigeben');
 		await expect(keyBar).not.toContainText('zurückgeben');
 		await page.keyboard.press('Escape');
 
 		await openBoardAt(page, acceptance);
 		await press(page, '?');
-		await expect(keyBar).toContainText('abnehmen');
+		await expect(keyBar).toContainText('freigeben');
 		await expect(keyBar).toContainText('zurückgeben');
 		await expect(keyBar).not.toContainText('los');
 		await page.keyboard.press('Escape');
@@ -241,16 +241,16 @@ test('after the empty-comment refusal the focus stays in the field, so dd types 
 	db
 }) => {
 	const title = `Keep focus ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	try {
 		await openBoardAt(page, title);
 		await press(page, 'r', 'Enter');
-		await expect(rowIn(page, 'Zur Abnahme', title).getByRole('alert')).toBeVisible();
+		await expect(rowIn(page, 'Zur Freigabe', title).getByRole('alert')).toBeVisible();
 		const comment = page.getByLabel(`Kommentar zum Zurückgeben von ${ticket.ref}`);
 		await expect(comment).toBeFocused();
 		await page.keyboard.type('dd');
 		await expect(comment).toHaveValue('dd');
-		await expect(rowIn(page, 'Zur Abnahme', title)).toHaveCount(1);
+		await expect(rowIn(page, 'Zur Freigabe', title)).toHaveCount(1);
 	} finally {
 		cleanUp(db, title);
 	}
@@ -259,11 +259,11 @@ test('after the empty-comment refusal the focus stays in the field, so dd types 
 test('a button on another row makes that row the selected one', async ({ page, db }) => {
 	const first = `Selected first ${randomUUID()}`;
 	const second = `Clicked second ${randomUUID()}`;
-	ticketIn(db, first, 'Abnahme');
-	const clicked = ticketIn(db, second, 'Abnahme');
+	ticketIn(db, first, 'Freigabe');
+	const clicked = ticketIn(db, second, 'Freigabe');
 	try {
 		await openBoardAt(page, first);
-		await rowIn(page, 'Zur Abnahme', second)
+		await rowIn(page, 'Zur Freigabe', second)
 			.getByRole('button', { name: /^Zurückgeben/ })
 			.click();
 		await press(page, 'Escape', 'r');
@@ -338,7 +338,7 @@ test('the comment field is wide and the row buttons are touch targets on a phone
 	db
 }) => {
 	const title = `Layout ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	try {
 		await openBoardAt(page, title);
 		await press(page, 'r');
@@ -346,7 +346,7 @@ test('the comment field is wide and the row buttons are touch targets on a phone
 		expect((await field.boundingBox())!.width).toBeGreaterThanOrEqual(200);
 		await press(page, 'Escape');
 		await page.setViewportSize({ width: 375, height: 667 });
-		const button = rowIn(page, 'Zur Abnahme', title).getByRole('button', { name: /^Abnehmen/ });
+		const button = rowIn(page, 'Zur Freigabe', title).getByRole('button', { name: /^Freigeben/ });
 		expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	} finally {
 		cleanUp(db, title);
@@ -359,13 +359,13 @@ test('a row that another tab moves keeps the focus that sat on its button', asyn
 	db
 }) => {
 	const title = `Moved under focus ${randomUUID()}`;
-	const ticket = ticketIn(db, title, 'Abnahme');
+	const ticket = ticketIn(db, title, 'Freigabe');
 	const otherContext = await browser.newContext();
 	const other = await otherContext.newPage();
 	try {
 		await openBoardAt(page, title);
-		await rowIn(page, 'Zur Abnahme', title)
-			.getByRole('button', { name: /^Abnehmen/ })
+		await rowIn(page, 'Zur Freigabe', title)
+			.getByRole('button', { name: /^Freigeben/ })
 			.focus();
 
 		// This tab accepts nothing itself: only the reload its live event triggers can bring the focus back.

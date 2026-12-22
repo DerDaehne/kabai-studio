@@ -103,12 +103,12 @@ it('puts the Lage with its reason and the step under the title, and the column o
 it('offers the facets trace, file and runs, and question only while one is open', () => {
 	const names = (body: string) =>
 		[...body.matchAll(/role="tab"[^>]*>\s*([a-z]+)/g)].map((match) => match[1]);
-	expect(names(page(base))).toEqual(['trace', 'file', 'runs']);
+	expect(names(page(base))).toEqual(['history', 'details', 'runs']);
 	const asked = page({
 		...base,
 		openQuestion: { id: 1, question: 'Weiter so?', options: [], answer: null }
 	});
-	expect(names(asked)).toEqual(['question', 'trace', 'file', 'runs']);
+	expect(names(asked)).toEqual(['question', 'history', 'details', 'runs']);
 });
 
 it('renders the description as markdown and never as executable HTML or a javascript: link', () => {
@@ -155,7 +155,7 @@ it('groups relations under a label and marks a still-blocking predecessor', () =
 
 it('offers every allowedMoves target, a button for the open one, the reason for the blocked one', () => {
 	const body = page(base);
-	expect(body).toMatch(/action="\?\/move"[\s\S]*?value="11"[\s\S]*?>Critique</);
+	expect(body).toMatch(/action="\?\/move"[\s\S]*?value="11"[\s\S]*?>Review</);
 	expect(body).toContain('STU-1 hat 1 offene Tasks.');
 	expect(body).toContain('Erledige sie zuerst.');
 	expect(body).not.toMatch(/action="\?\/move"[\s\S]*?value="12"/); // Abnahme is blocked: no submit form for it
@@ -167,7 +167,7 @@ it('highlights an open question above the fold with a link to the Takt', () => {
 		openQuestion: { id: 1, question: 'Weiter so?', options: [], answer: null }
 	});
 	expect(withQuestion).toContain('Weiter so?');
-	expect(withQuestion).toContain('href="/takt"');
+	expect(withQuestion).toContain('href="/activity"');
 	expect(page(base)).not.toContain('Open question');
 });
 

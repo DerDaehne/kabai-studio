@@ -236,7 +236,7 @@ test.describe('the facet in the address', () => {
 		await page.goto(`${ticket.path}?facet=runs`);
 		const shown = page.locator('[role="tabpanel"]:not([hidden])');
 		await expect(shown).toHaveCount(1);
-		await expect(shown).toContainText('Noch keine Runs.');
+		await expect(shown).toContainText('Noch keine Durchläufe.');
 		await context.close();
 	});
 
@@ -258,7 +258,7 @@ test.describe('the facet in the address', () => {
 		const [run] = runIds(db, ended.id);
 		await open(page, `${ended.path}?run=${run}`);
 		await expect(selectedTab(page)).toContainText('spur');
-		await expect(page.getByRole('heading', { name: `Run ${run}` })).toBeVisible();
+		await expect(page.getByRole('heading', { name: `Durchlauf ${run}` })).toBeVisible();
 		await tab(page, /^akte/).click();
 		await expect(page).toHaveURL(`${ended.path}?run=${run}&facet=akte`);
 
@@ -501,10 +501,14 @@ test('a run link in the runs facet brings its trace in front, and back returns t
 	seedTicket,
 	fakeModel
 }) => {
-	const ticket = seedTicket('Run link inside the file');
+	const ticket = seedTicket('Durchlauf link inside the file');
 	await endedTicket(page, db, fakeModel, ticket);
 	await open(page, `${ticket.path}?facet=runs`);
-	await page.getByRole('list', { name: 'Runs dieses Tickets' }).getByRole('link').first().click();
+	await page
+		.getByRole('list', { name: 'Durchläufe dieses Tickets' })
+		.getByRole('link')
+		.first()
+		.click();
 	await expect(page).toHaveURL(/\?run=\d+&facet=spur$/);
 	await expect(selectedTab(page)).toContainText('spur');
 	await page.goBack();
@@ -526,7 +530,7 @@ test('a question answered elsewhere takes frage away and the default facet comes
 
 	const other = await browser.newContext();
 	const takt = await other.newPage();
-	await open(takt, '/takt');
+	await open(takt, '/activity');
 	await expect(takt.getByRole('heading', { name: QUESTION })).toBeVisible();
 	await takt.keyboard.press('1');
 	await expect(takt.getByText(/Antwort gesendet/)).toBeVisible();
@@ -559,7 +563,7 @@ test('back to the file at 1440 px brings the facet and the scroll position of th
 	await page.evaluate(() => scrollTo(0, 400));
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
 	await page.getByRole('link', { name: 'takt' }).first().click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
 	await expect(selectedTab(page)).toContainText('akte');
@@ -578,11 +582,11 @@ test('going back before the next view is drawn leaves the file and its scroll po
 	await page.evaluate(() => scrollTo(0, 400));
 	await holdNextViewTransition(page);
 	await page.getByRole('link', { name: 'takt' }).first().click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
 	await releaseViewTransition(page);
-	await expect(page.getByRole('heading', { level: 1, name: /^Takt/ })).toHaveCount(0);
+	await expect(page.getByRole('heading', { level: 1, name: /^Aktivität/ })).toHaveCount(0);
 	await expect(selectedTab(page)).toContainText('akte');
 	expect(await page.evaluate(() => scrollY)).toBe(400);
 });

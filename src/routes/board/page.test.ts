@@ -40,7 +40,7 @@ const tasks = create(studio, 'Tasks halb erledigt', 'Planen');
 board.linkRelation(db(), user, epic.id, tasks.id, 'parent_of');
 board.completeTask(db(), user, board.addTask(db(), user, tasks.id, 'Eins').id);
 board.addTask(db(), user, tasks.id, 'Zwei');
-const accepted = create(studio, 'Wartet auf Abnahme', 'Abnahme');
+const accepted = create(studio, 'Wartet auf Freigabe', 'Freigabe');
 board.addTask(db(), user, accepted.id, 'Noch offen');
 const shopTicket = create(shop, 'Warenkorb', 'Planen');
 create(archive, 'Archiviert');
@@ -139,9 +139,9 @@ describe('the board load', () => {
 	});
 
 	it('gives each ticket the state and profile of its newest run', async () => {
-		const bare = create(shop, 'Ohne Run', 'Umsetzen');
+		const bare = create(shop, 'Ohne Durchlauf', 'Umsetzen');
 		expect((await loadedTicket(bare.id)).run).toBeNull();
-		const ticket = queuedRun('Mit Run');
+		const ticket = queuedRun('Mit Durchlauf');
 		expect((await loadedTicket(ticket.id)).run).toEqual({ state: 'queued', profile: 'newest-run' });
 	});
 
@@ -219,7 +219,7 @@ describe('the Lage on the board load', () => {
 			reason: { kind: 'question' }
 		});
 
-		await post('move', { ticketId: ticket.id, columnId: columnId(studio, 'Abnahme') });
+		await post('move', { ticketId: ticket.id, columnId: columnId(studio, 'Freigabe') });
 		const moved = await loadedTicket(ticket.id);
 		expect(moved).toMatchObject({ step: 'acceptance', reason: { kind: 'question' } });
 	});
@@ -238,7 +238,7 @@ describe('the board actions', () => {
 	});
 
 	it('refuses a move the workflow does not allow, with the reason and the way out', async () => {
-		const ticket = create(studio, 'Gesperrt', 'Abnahme');
+		const ticket = create(studio, 'Gesperrt', 'Freigabe');
 		board.addTask(db(), user, ticket.id, 'Offen');
 		const refused = await post('move', {
 			ticketId: ticket.id,
@@ -249,7 +249,7 @@ describe('the board actions', () => {
 		expect(message).toMatch(/offen.*\. .+/i);
 		expect(message).toContain('Hake die offenen Tasks ab oder lösche sie.');
 		expect(message).not.toContain('completeTask');
-		expect(translate('de', `step.${board.ticket(db(), ticket.id).column_step}`)).toBe('Abnahme');
+		expect(translate('de', `step.${board.ticket(db(), ticket.id).column_step}`)).toBe('Freigabe');
 	});
 
 	it('creates a ticket in the current project and column and names it', async () => {
@@ -305,7 +305,7 @@ describe('the board view', () => {
 		[...markup.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map((match) =>
 			text(match[1]).trim().replace(/ \d+$/, '')
 		);
-	const COLUMN_NAMES = ['Backlog', 'Präzisieren', 'Planen', 'Umsetzen', 'Kritik'];
+	const COLUMN_NAMES = ['Backlog', 'Präzisieren', 'Planen', 'Umsetzen', 'Prüfen'];
 
 	it('shows the five Lagen in fixed order, what waits for the human first, and no column name', async () => {
 		const { data } = await loaded();
@@ -314,7 +314,7 @@ describe('the board view', () => {
 			'Wartet auf dich',
 			'In Arbeit',
 			'Offen',
-			'Zur Abnahme',
+			'Zur Freigabe',
 			'Fertig'
 		]);
 		for (const name of COLUMN_NAMES) expect(text(markup)).not.toContain(name);
@@ -325,7 +325,7 @@ describe('the board view', () => {
 		const markup = html({ ...data, live: live() });
 		expect(markup).toMatch(/<a [^>]*href="\/p\/STU\/t\/2"[^>]*>Tasks halb erledigt<\/a>/);
 		expect(text(markup)).toMatch(
-			/STU STU-2 Tasks halb erledigt Vorgehen festlegen Bereit zum Start/
+			/STU STU-2 Tasks halb erledigt Vorgehen festlegen Bereit zum Starten/
 		);
 		const track =
 			markup.match(
@@ -365,16 +365,18 @@ describe('the board view', () => {
 			}
 		};
 		const markup = html({ tickets: [queued], live: live() });
-		expect(text(markup)).toContain('Pool „local“ ist voll (1 von 1 aktiv), 2 vor ihm in der Queue');
+		expect(text(markup)).toContain(
+			'Pool „local“ ist voll (1 von 1 aktiv), 2 vor ihm in der Warteschlange'
+		);
 		pageData.locale = 'en';
 		try {
 			const english = html({ tickets: [queued], live: live() });
-			expect(text(english)).toContain('Pool "local" is full (1 of 1 active), 2 ahead in the queue');
+			expect(text(english)).toContain('Pool "local" is full (1 of 1 active), 2 ahead of it');
 			expect(headings(english)).toEqual([
 				'Waiting for you',
 				'In progress',
 				'Open',
-				'For acceptance',
+				'For approval',
 				'Done'
 			]);
 		} finally {
@@ -383,7 +385,7 @@ describe('the board view', () => {
 	});
 
 	it('shows the expert view with the columns, the Lage, the newest run with its profile, task progress and epic', async () => {
-		queuedRun('Mit Run');
+		queuedRun('Mit Durchlauf');
 		const { data } = await loaded();
 		const markup = html({ ...data, flow: true, live: live() });
 		expect(headings(markup)).toEqual([
@@ -391,14 +393,14 @@ describe('the board view', () => {
 			'Präzisieren',
 			'Planen',
 			'Umsetzen',
-			'Kritik',
-			'Abnahme',
+			'Prüfen',
+			'Freigabe',
 			'Fertig'
 		]);
 		expect(text(markup)).toMatch(
-			/STU-2 Tasks halb erledigt Offen · Bereit zum Start 1\/2 Tasks erledigt Epic STU-1/
+			/STU-2 Tasks halb erledigt Offen · Bereit zum Starten 1\/2 Tasks erledigt Epic STU-1/
 		);
-		expect(text(markup)).toMatch(/Mit Run Offen · .* in der Queue · newest-run/);
+		expect(text(markup)).toMatch(/Mit Durchlauf Offen · .* wartet · newest-run/);
 	});
 
 	it('shows "Noch kein Ticket" with the hint on o while a project has no tickets', () => {

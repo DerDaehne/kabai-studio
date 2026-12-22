@@ -97,7 +97,7 @@ test('a head pivot that fits holds still: only the old and the new active title 
 	expect(start.scroll).toBe(0);
 
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	const takt = await settledHead(page, 'takt');
 	expect(takt.scroll, 'a row that fits does not glide').toBe(0);
 	expect(takt.head.height).toBe(start.head.height);
@@ -236,7 +236,7 @@ for (const [viewport, commands, moved] of [
 test('the command sheet closes when the browser goes back to another page', async ({ page }) => {
 	await open(page, '/');
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await page.keyboard.press(':');
 	const sheet = page.getByRole('dialog', { name: 'Befehlszeile' });
 	await expect(sheet).toBeVisible();
@@ -248,7 +248,7 @@ test('the command sheet closes when the browser goes back to another page', asyn
 test('the keys sheet closes when the browser goes back to another page', async ({ page }) => {
 	await open(page, '/');
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await page.keyboard.press('?');
 	const sheet = page.getByRole('dialog', { name: 'Alle Tasten' });
 	await expect(sheet).toBeVisible();
@@ -266,7 +266,9 @@ function actRightAfterAddressChange(page: Page, act: 'keys' | 'command' | 'halt'
 			history.pushState = push;
 			setTimeout(() => {
 				if (what === 'halt')
-					document.querySelector<HTMLButtonElement>('button[title^="Alle Runs anhalten"]')!.click();
+					document
+						.querySelector<HTMLButtonElement>('button[title^="Alle Durchläufe anhalten"]')!
+						.click();
 				else
 					document.body.dispatchEvent(
 						new KeyboardEvent('keydown', {
@@ -303,7 +305,7 @@ test('the halt confirmation sheet closes when the browser goes back to another p
 }) => {
 	await open(page, '/');
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await appBarOf(page).getByRole('button', { name: 'anhalten' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Alle Agents anhalten?' });
 	await expect(sheet).toBeVisible();
@@ -318,7 +320,7 @@ test('on a phone zurück is the first command and goes back to where you came fr
 	await page.setViewportSize(PHONE);
 	await open(page, '/');
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await appBarOf(page).getByRole('button', { name: 'zurück' }).click();
 	await expect(page).toHaveURL('/');
 });
@@ -405,7 +407,7 @@ test('a change of place turns the page like a turnstile; a change within the sam
 	await open(page, '/');
 
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await expect.poll(() => viewTransitions(page)).toHaveLength(1);
 	expect((await viewTransitions(page))[0]).toEqual(
 		expect.arrayContaining(['turnstile-out 400', 'turnstile-in 400'])
@@ -489,7 +491,7 @@ test('a new place starts at the top, back restores the scroll position, also fro
 	expect(Math.round(bar.y + bar.height), 'the app bar stays on the bottom edge').toBe(600);
 
 	await titleOf(page, 'takt').click();
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await expect.poll(scrollY).toBe(0);
 	await page.goBack();
 	await expect(page).toHaveURL(ticket.path);
@@ -507,7 +509,7 @@ test('every page has the skip link as its first tab stop, and the attribution si
 	seedTicket
 }) => {
 	const ticket = seedTicket('Skip link everywhere');
-	for (const path of ['/', '/takt', '/board', '/projects', '/settings', ticket.path]) {
+	for (const path of ['/', '/activity', '/board', '/projects', '/settings', ticket.path]) {
 		await open(page, path);
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: 'Zum Inhalt springen' }), path).toBeFocused();
@@ -537,7 +539,7 @@ test('the window does not scroll vertically on the start page and the board', as
 test('the start view is called kabai studio everywhere, and g s still leads there', async ({
 	page
 }) => {
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await page.keyboard.press('g');
 	await page.keyboard.press('s');
 	await expect(page).toHaveURL('/');
@@ -555,7 +557,7 @@ test('no page of the shell shows Stellwerk or names it in an aria-label, the Run
 	const ticket = seedTicket('A ticket whose crumb leads home');
 	for (const path of [
 		'/',
-		'/takt',
+		'/activity',
 		'/board',
 		'/projects',
 		'/p/WEB',

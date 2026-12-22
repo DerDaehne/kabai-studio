@@ -86,7 +86,7 @@ describe('ticketDetail', () => {
 		const { db, projectId, columnId } = setup();
 		const { id } = board.createTicket(db, user, projectId, {
 			title: 'T',
-			column_id: columnId('Abnahme')
+			column_id: columnId('Freigabe')
 		});
 		board.addTask(db, user, id, 'offen');
 		const moves = ticketDetail(db, user, id).moves;
@@ -95,7 +95,7 @@ describe('ticketDetail', () => {
 			['Präzisieren', 1, 'work'],
 			['Planen', 2, 'work'],
 			['Umsetzen', 3, 'work'],
-			['Kritik', 4, 'work'],
+			['Prüfen', 4, 'work'],
 			['Fertig', 6, 'done']
 		]);
 		const toDone = moves.find((m) => m.step === 'done');
@@ -212,14 +212,14 @@ describe('runTrace', () => {
 		const { db, ticketId, newRun } = withRuns();
 		const runId = newRun();
 		const fail = async () => {
-			throw new DomainError('step_limit', 'Der Run hat aufgehört.', 'Erhöhe max_steps.');
+			throw new DomainError('step_limit', 'Der Durchlauf hat aufgehört.', 'Erhöhe max_steps.');
 		};
 		stops.push(startRunner(db, { builtin: { execute: fail } }).stop);
 		while (runTrace(db, ticketId)?.state !== 'failed')
 			await new Promise((resolve) => setImmediate(resolve));
 		expect(runTrace(db, ticketId)?.failure).toEqual({
 			code: 'step_limit',
-			message: 'Der Run hat aufgehört.',
+			message: 'Der Durchlauf hat aufgehört.',
 			wayOut: 'Erhöhe max_steps.'
 		});
 		expect(runTrace(db, ticketId, runId)?.continuedBy).toBeUndefined();

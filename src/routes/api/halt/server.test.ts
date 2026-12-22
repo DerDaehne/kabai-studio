@@ -96,7 +96,7 @@ it('pauses every run on POST /api/pause, and DELETE resumes it ahead of the wait
 it('maps a DomainError that resumeAll itself did not turn into a skipped run to 400 with code, message and hint, instead of a 500', async () => {
 	const refusal = new DomainError(
 		'requires_human',
-		'Angehaltene Runs setzt nur der Mensch fort.',
+		'Angehaltene Durchläufe setzt nur der Mensch fort.',
 		'x'
 	);
 	const resumeAll = vi.spyOn(halt, 'resumeAll').mockImplementationOnce(() => {
@@ -108,7 +108,7 @@ it('maps a DomainError that resumeAll itself did not turn into a skipped run to 
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({
 			code: 'requires_human',
-			message: 'Angehaltene Runs setzt nur der Mensch fort.',
+			message: 'Angehaltene Durchläufe setzt nur der Mensch fort.',
 			hint: 'x'
 		});
 	} finally {
@@ -117,7 +117,7 @@ it('maps a DomainError that resumeAll itself did not turn into a skipped run to 
 });
 
 it('maps a DomainError from POST /api/halt (the kill switch) to 400 with code, message and hint, instead of a 500', async () => {
-	const refusal = new DomainError('requires_human', 'Den Not-Aus setzt nur der Mensch.', 'x');
+	const refusal = new DomainError('requires_human', '„Alles stoppen“ kann nur der Mensch.', 'x');
 	const haltRuns = vi.spyOn(halt, 'haltRuns').mockImplementationOnce(() => {
 		throw refusal;
 	});
@@ -127,7 +127,7 @@ it('maps a DomainError from POST /api/halt (the kill switch) to 400 with code, m
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({
 			code: 'requires_human',
-			message: 'Den Not-Aus setzt nur der Mensch.',
+			message: '„Alles stoppen“ kann nur der Mensch.',
 			hint: 'x'
 		});
 	} finally {
@@ -136,7 +136,7 @@ it('maps a DomainError from POST /api/halt (the kill switch) to 400 with code, m
 });
 
 it('maps a DomainError from POST /api/pause to 400 with code, message and hint, instead of a 500', async () => {
-	const refusal = new DomainError('requires_human', 'Runs hält nur der Mensch an.', 'x');
+	const refusal = new DomainError('requires_human', 'Durchläufe hält nur der Mensch an.', 'x');
 	const pauseRuns = vi.spyOn(halt, 'pauseRuns').mockImplementationOnce(() => {
 		throw refusal;
 	});
@@ -146,7 +146,7 @@ it('maps a DomainError from POST /api/pause to 400 with code, message and hint, 
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({
 			code: 'requires_human',
-			message: 'Runs hält nur der Mensch an.',
+			message: 'Durchläufe hält nur der Mensch an.',
 			hint: 'x'
 		});
 	} finally {

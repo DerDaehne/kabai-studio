@@ -60,7 +60,7 @@ proxiedTest(
 				document.documentElement.dataset.restoredFromCache = String(event.persisted);
 			})
 		);
-		const paths = ['/', '/takt', '/board', '/settings'];
+		const paths = ['/', '/activity', '/board', '/settings'];
 
 		for (let navigation = 0; navigation < 10; navigation++) {
 			await open(page, streams.origin + paths[navigation % paths.length]);

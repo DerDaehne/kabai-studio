@@ -253,7 +253,7 @@ test.describe('the toast', () => {
 		await undoDemo(page).click();
 		await page.getByRole('button', { name: 'Info-Meldung' }).click();
 		await expect(toastOf(page)).toHaveCount(1);
-		await expect(toastOf(page)).toContainText('Run STU-41 gestartet');
+		await expect(toastOf(page)).toContainText('Durchlauf STU-41 gestartet');
 	});
 
 	test('an error goes after the same window instead of staying for good', async ({ page }) => {
@@ -334,7 +334,7 @@ test.describe('the toast', () => {
 		await expect(toastOf(page)).toHaveCount(1);
 		await expect(toastOf(page)).toHaveAttribute('data-status', 'error');
 		await expect(page.getByRole('alert').and(toastOf(page))).toContainText(
-			'Run STU-37 fehlgeschlagen'
+			'Durchlauf STU-37 fehlgeschlagen'
 		);
 		await expect(toastOf(page)).not.toHaveCSS('background-color', plainFill);
 	});
@@ -351,7 +351,7 @@ test.describe('the toast', () => {
 		expect(Number(await left())).toBeCloseTo(0.7, 5);
 
 		await page.getByRole('button', { name: 'Info-Meldung' }).click();
-		await expect(toastOf(page).filter({ hasText: 'Run STU-41 gestartet' })).toHaveCount(1);
+		await expect(toastOf(page).filter({ hasText: 'Durchlauf STU-41 gestartet' })).toHaveCount(1);
 		await expect(toastOf(page).locator('.rk-toast-line')).toHaveCount(0);
 	});
 

@@ -179,7 +179,7 @@ describe('startTicket („los“)', () => {
 
 		expect(caught(() => resumeRun(s.db, user, halted))).toMatchObject({
 			code: 'run_pending',
-			message: expect.stringContaining(`Run ${other}`)
+			message: expect.stringContaining(`Durchlauf ${other}`)
 		});
 		expect(resumeAll(s.db, user)).toMatchObject({
 			resumed: [],
@@ -234,7 +234,7 @@ describe('acceptTicket („abnehmen“)', () => {
 		const working = s.ticket('implement');
 		expect(caught(() => acceptTicket(s.db, user, working))).toMatchObject({
 			code: 'not_in_acceptance',
-			hint: expect.stringContaining('Abnahme')
+			hint: expect.stringContaining('Freigabe')
 		});
 		expect(caught(() => acceptTicket(s.db, agent, s.ticket('acceptance'))).code).toBe(
 			'requires_human'

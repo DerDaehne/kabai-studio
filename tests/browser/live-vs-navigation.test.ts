@@ -34,20 +34,24 @@ const pathOf = (url: string) => new URL(url).pathname;
 async function navigateToTaktDuringLiveEvent(page: Page, db: DatabaseSync, ticketId: number) {
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
-	await page.route('**/takt/__data.json*', async (route) => {
+	await page.route('**/activity/__data.json*', async (route) => {
 		await held;
 		await route.continue();
 	});
-	const requested = page.waitForRequest((request) => pathOf(request.url()) === '/takt/__data.json');
+	const requested = page.waitForRequest(
+		(request) => pathOf(request.url()) === '/activity/__data.json'
+	);
 	await page.keyboard.press('g');
 	await page.keyboard.press('t');
 	await requested;
 	await moveTicketLive(page, db, ticketId, 'Präzisieren');
 	await page.waitForTimeout(300); // time for the event to reach the page before the held load resolves
 
-	const replayed = page.waitForRequest((request) => pathOf(request.url()) === '/takt/__data.json');
+	const replayed = page.waitForRequest(
+		(request) => pathOf(request.url()) === '/activity/__data.json'
+	);
 	release();
-	await expect(page).toHaveURL('/takt', { timeout: 5000 });
+	await expect(page).toHaveURL('/activity', { timeout: 5000 });
 	await replayed;
 }
 
@@ -85,7 +89,7 @@ test('a live event reloads the page data after a return from the back/forward ca
 		})
 	);
 	await open(page, '/');
-	await open(page, '/takt');
+	await open(page, '/activity');
 	const reconnected = page.waitForResponse((response) => isLiveConnection(response.url()));
 	await page.goBack({ waitUntil: 'commit' });
 	await expect(page.locator('html')).toHaveAttribute('data-restored-from-cache', 'true');
@@ -112,13 +116,13 @@ test('a live event reloads the page data after a bfcache return, when the naviga
 	await open(page, '/');
 
 	// The client navigation's data request fails (offline, server restarting), so SvelteKit loads the page natively.
-	await page.route('**/takt/__data.json*', (route) => route.abort('internetdisconnected'));
+	await page.route('**/activity/__data.json*', (route) => route.abort('internetdisconnected'));
 	const taktConnected = page.waitForResponse((response) => isLiveConnection(response.url()));
 	await page.keyboard.press('g');
 	await page.keyboard.press('t');
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await taktConnected;
-	await page.unroute('**/takt/__data.json*');
+	await page.unroute('**/activity/__data.json*');
 
 	const reconnected = page.waitForResponse((response) => isLiveConnection(response.url()));
 	await page.goBack({ waitUntil: 'commit' });
@@ -171,7 +175,7 @@ test('a keyboard navigation in flight still arrives after a form submit, and a l
 	);
 	let releaseTakt = () => {};
 	const taktHeld = new Promise<void>((resolve) => (releaseTakt = resolve));
-	await page.route('**/takt/__data.json*', async (route) => {
+	await page.route('**/activity/__data.json*', async (route) => {
 		await taktHeld;
 		await route.continue();
 	});
@@ -183,7 +187,7 @@ test('a keyboard navigation in flight still arrives after a form submit, and a l
 	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 	const taktRequested = page.waitForRequest(
-		(request) => pathOf(request.url()) === '/takt/__data.json'
+		(request) => pathOf(request.url()) === '/activity/__data.json'
 	);
 	await page.keyboard.press('g');
 	await page.keyboard.press('t');
@@ -191,15 +195,18 @@ test('a keyboard navigation in flight still arrives after a form submit, and a l
 
 	releaseAction();
 	releaseTakt();
-	await expect(page).toHaveURL('/takt', { timeout: 5000 });
+	await expect(page).toHaveURL('/activity', { timeout: 5000 });
 	const created = db
 		.prepare('SELECT COUNT(*) AS n FROM tasks WHERE ticket_id = ? AND title = ?')
 		.get(ticket.id, 'Elsewhere task');
 	expect(created).toEqual({ n: 1 });
 
-	const reloaded = page.waitForRequest((request) => pathOf(request.url()) === '/takt/__data.json', {
-		timeout: 5000
-	});
+	const reloaded = page.waitForRequest(
+		(request) => pathOf(request.url()) === '/activity/__data.json',
+		{
+			timeout: 5000
+		}
+	);
 	await moveTicketLive(page, db, ticket.id, 'Präzisieren');
 	await reloaded;
 });
@@ -217,11 +224,13 @@ test('a live event reloads the page data after a step back within the page overt
 
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
-	await page.route('**/takt/__data.json*', async (route) => {
+	await page.route('**/activity/__data.json*', async (route) => {
 		await held;
 		await route.continue();
 	});
-	const requested = page.waitForRequest((request) => pathOf(request.url()) === '/takt/__data.json');
+	const requested = page.waitForRequest(
+		(request) => pathOf(request.url()) === '/activity/__data.json'
+	);
 	await page.keyboard.press('g');
 	await page.keyboard.press('t');
 	await requested;
@@ -229,7 +238,9 @@ test('a live event reloads the page data after a step back within the page overt
 	// Back to the entry without #main: the same page, so SvelteKit drops the navigation and runs no afterNavigate.
 	await page.goBack();
 	await expect(page).toHaveURL('/');
-	const loaded = page.waitForResponse((response) => pathOf(response.url()) === '/takt/__data.json');
+	const loaded = page.waitForResponse(
+		(response) => pathOf(response.url()) === '/activity/__data.json'
+	);
 	release();
 	await loaded;
 	await page.waitForTimeout(300); // time for the dropped navigation's rejection to be handled
@@ -252,7 +263,7 @@ test('a live event does not abort a newer navigation that superseded the one the
 
 	let releaseTakt = () => {};
 	const taktHeld = new Promise<void>((resolve) => (releaseTakt = resolve));
-	await page.route('**/takt/__data.json*', async (route) => {
+	await page.route('**/activity/__data.json*', async (route) => {
 		await taktHeld;
 		await route.continue();
 	});
@@ -264,7 +275,7 @@ test('a live event does not abort a newer navigation that superseded the one the
 	});
 
 	const taktRequested = page.waitForRequest(
-		(request) => pathOf(request.url()) === '/takt/__data.json'
+		(request) => pathOf(request.url()) === '/activity/__data.json'
 	);
 	await page.keyboard.press('g');
 	await page.keyboard.press('t');

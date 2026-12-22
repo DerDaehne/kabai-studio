@@ -26,7 +26,7 @@ test('g-prefixed keys switch views, and the app bar shows the pending prefix unt
 	await page.keyboard.press('g');
 	await expect(appBar).toContainText('abbrechen');
 	await page.keyboard.press('t');
-	await expect(page).toHaveURL('/takt');
+	await expect(page).toHaveURL('/activity');
 	await expect(appBar).not.toContainText('abbrechen');
 
 	await page.keyboard.press('g');

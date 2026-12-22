@@ -191,7 +191,7 @@ describe('tokensSeriesText', () => {
 			{ minute: 'b', steps: 2 }
 		];
 		expect(tokensSeriesText(points, 30)).toBe(
-			'Keine Token-Daten für die letzten 30 min (alter Run ohne Aufzeichnung).'
+			'Keine Token-Daten für die letzten 30 min (alter Durchlauf ohne Aufzeichnung).'
 		);
 	});
 

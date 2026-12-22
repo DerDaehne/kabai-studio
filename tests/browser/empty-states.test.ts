@@ -36,7 +36,7 @@ test('a 404 for an address that matched no route points its way out at the Stell
 	page
 }) => {
 	await page.goto('/this-view-was-never-built');
-	const way = page.getByRole('link', { name: 'Zum kabai studio' });
+	const way = page.getByRole('link', { name: 'Zur Übersicht' });
 	await expect(way).toBeVisible();
 	await expect(way).toHaveAttribute('href', '/');
 	await expect(page.getByText('Fehler-ID')).toHaveCount(0);
@@ -73,10 +73,10 @@ test('without a project the board says so and leads to creating one, same as the
 });
 
 test('Takt without an open question says so and points back to the Stellwerk', async ({ page }) => {
-	await open(page, '/takt');
+	await open(page, '/activity');
 	// The same sentence also sits in a visually-hidden live region for screen readers (line below the queue).
 	await expect(page.locator('p.title', { hasText: 'Nichts wartet auf dich' })).toBeVisible();
-	const way = page.getByRole('link', { name: 'Zum kabai studio' });
+	const way = page.getByRole('link', { name: 'Zur Übersicht' });
 	await way.click();
 	await expect(page).toHaveURL('/');
 });

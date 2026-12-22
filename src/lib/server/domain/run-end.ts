@@ -225,7 +225,7 @@ function askHumanAfterUsedUpChain(
 	const lastHint = lastIntervention(db, run.id)?.hint;
 	const short = `Durchlauf ${run.id} kommt nicht weiter (${FRESH_RUN_REASON_TEXT[reason]}). Wie soll es weitergehen?`;
 	const details =
-		`Seine Kette hat den neuen Durchlauf schon verbraucht (höchstens ${RECOVERY.freshRunsPerChain} je Kette). ${hints} ${hints === 1 ? 'Hinweis' : 'Hinweise'} in diesem Durchlauf` +
+		`Seine Kette hat den frischen Durchlauf schon verbraucht (höchstens ${RECOVERY.freshRunsPerChain} je Kette). ${hints} ${hints === 1 ? 'Hinweis' : 'Hinweise'} in diesem Durchlauf` +
 		(lastHint ? `, zuletzt: „${lastHint}“` : '') +
 		'.';
 	const link = `${ticketPath(db, run.ticketId)}?run=${run.id}`;

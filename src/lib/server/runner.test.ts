@@ -435,7 +435,7 @@ describe('startRunner', () => {
 		for (const id of [running, waiting]) {
 			expect(s.row(id)).toMatchObject({ state: 'failed', token_hash: null });
 			expect(s.row(id).error).toBe(
-				'[server_restart] Server-Neustart — der Run lief noch, als Studio beendet wurde.'
+				'[server_restart] Server-Neustart — der Durchlauf lief noch, als Studio beendet wurde.'
 			);
 		}
 		expect(s.comments()).toEqual(
@@ -443,7 +443,7 @@ describe('startRunner', () => {
 				author_kind: 'system',
 				run_id: id,
 				body: expect.stringContaining(
-					`Run ${id} ist fehlgeschlagen: [server_restart] Server-Neustart`
+					`Durchlauf ${id} ist fehlgeschlagen: [server_restart] Server-Neustart`
 				)
 			}))
 		);
@@ -485,12 +485,12 @@ describe('startRunner', () => {
 			{
 				author_kind: 'system',
 				run_id: crashed,
-				body: `Run ${crashed} ist fehlgeschlagen: [executor_error] provider answered 401 for [secret:runner-test]\nAusweg: Run-Log prüfen, Ursache beheben und einen neuen Run starten.`
+				body: `Durchlauf ${crashed} ist fehlgeschlagen: [executor_error] provider answered 401 for [secret:runner-test]\nAusweg: Verlauf prüfen, Ursache beheben und einen neuen Durchlauf starten.`
 			},
 			{
 				author_kind: 'system',
 				run_id: ruleBroken,
-				body: `Run ${ruleBroken} ist fehlgeschlagen: [max_steps] Schrittlimit 40 erreicht.\nAusweg: max_steps im Profil erhöhen oder das Ticket teilen.`
+				body: `Durchlauf ${ruleBroken} ist fehlgeschlagen: [max_steps] Schrittlimit 40 erreicht.\nAusweg: max_steps im Profil erhöhen oder das Ticket teilen.`
 			}
 		]);
 	});
@@ -514,7 +514,7 @@ describe('startRunner', () => {
 			{
 				author_kind: 'system',
 				run_id: id,
-				body: `Run ${id} ist fehlgeschlagen: [executor_unavailable] Diese Version kann Coding-Agents noch nicht ausführen.\nAusweg: Starte den Run mit einem Modell-Profil.`
+				body: `Durchlauf ${id} ist fehlgeschlagen: [executor_unavailable] Diese Version kann Coding-Agents noch nicht ausführen.\nAusweg: Starte den Durchlauf mit einem Modell-Profil.`
 			}
 		]);
 	});
@@ -528,7 +528,7 @@ describe('startRunner', () => {
 			{
 				author_kind: 'system',
 				run_id: id,
-				body: `Run ${id} ist fehlgeschlagen: [executor_unavailable] Für „builtin“-Profile ist kein Executor installiert.\nAusweg: In dieser Version ist noch kein Executor installiert — Runs lassen sich noch nicht ausführen.`
+				body: `Durchlauf ${id} ist fehlgeschlagen: [executor_unavailable] Für „builtin“-Profile ist kein Executor installiert.\nAusweg: In dieser Version ist noch kein Executor installiert — Durchläufe lassen sich noch nicht ausführen.`
 			}
 		]);
 	});
@@ -752,7 +752,7 @@ describe('priority queue', () => {
 				{ code: 'pool_full', pool: 'local', active: 1, limit: 1 },
 				{ code: 'ahead', count: 2 }
 			],
-			text: 'wartet: Pool „local“ ist voll (1 von 1 aktiv), vor ihm in der Queue: 2 Runs.'
+			text: 'wartet: Pool „local“ ist voll (1 von 1 aktiv), vor ihm in der Warteschlange: 2.'
 		});
 		expect(runs.waitReason(s.db, human, limits)).toMatchObject({
 			priority: 'human',
@@ -778,7 +778,7 @@ describe('priority queue', () => {
 describe('cold start of a model', () => {
 	const coldStart = { hintAfterMs: 30_000, failAfterMs: 30 * 60_000 };
 	const loadingHint =
-		'Das Modell hat nach 30 s noch nicht geantwortet — es wird geladen oder heruntergeladen. Warten oder den Run abbrechen; nach 30 min schlägt der Run mit model_loading_timeout fehl.';
+		'Das Modell hat nach 30 s noch nicht geantwortet — es wird geladen oder heruntergeladen. Warten oder den Durchlauf abbrechen; nach 30 min schlägt der Durchlauf mit model_loading_timeout fehl.';
 
 	function startCold(...args: Parameters<typeof start>) {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -872,7 +872,7 @@ describe('cold start of a model', () => {
 			{
 				author_kind: 'system',
 				run_id: cold,
-				body: `Run ${cold} ist fehlgeschlagen: ${error}\nAusweg: Im Log des Modell-Servers prüfen, ob er das Modell laden bzw. herunterladen kann, dann einen neuen Run starten.`
+				body: `Durchlauf ${cold} ist fehlgeschlagen: ${error}\nAusweg: Im Log des Modell-Servers prüfen, ob er das Modell laden bzw. herunterladen kann, dann einen neuen Durchlauf starten.`
 			}
 		]);
 		expect(fake.call(cold).io.signal.aborted).toBe(true);
@@ -1304,8 +1304,8 @@ describe('parking and resuming a run', () => {
 				.get(s.ticketId)
 		).toEqual({ step: 'implement' }); // the question leaves the ticket where it is
 		const question =
-			`Run ${exhausted} kommt nicht weiter (Kontext-Budget erreicht). Wie soll es weitergehen?\n\n` +
-			`Seine Kette hat den frischen Run schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Run. Den Stand zeigt die Run-Akte: /p/STU/t/1?run=${exhausted}.`;
+			`Durchlauf ${exhausted} kommt nicht weiter (Kontext-Budget erreicht). Wie soll es weitergehen?\n\n` +
+			`Seine Kette hat den frischen Durchlauf schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Durchlauf. Den Stand zeigt das Ticket: /p/STU/t/1?run=${exhausted}.`;
 		expect(question).not.toContain('Event');
 		const stored = s.db.prepare('SELECT run_id, question, options FROM questions').all() as {
 			run_id: number;
@@ -1318,7 +1318,7 @@ describe('parking and resuming a run', () => {
 		const { lead, rest } = splitLead(question);
 		expect(lead).toMatch(/Wie soll es weitergehen\?$/);
 		expect(lead).not.toContain('Hinweis');
-		expect(rest).toContain('Run-Akte: /p/STU/t/1');
+		expect(rest).toContain('Ticket: /p/STU/t/1');
 		expect(JSON.parse(stored[0].options)).toEqual([
 			{ label: 'Neuer Versuch mit frischem Kontext und meinem Hinweis' },
 			{ label: 'Aufgabe verkleinern: nur den nächsten prüfbaren Schritt' },
@@ -1371,8 +1371,8 @@ describe('parking and resuming a run', () => {
 		const runsBefore = (s.db.prepare('SELECT count(*) AS n FROM runs').get() as { n: number }).n;
 
 		const question =
-			`Run ${exhausted} kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\n` +
-			`Seine Kette hat den frischen Run schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Run, zuletzt: „${recoveryHint('length_stop')}“. Den Stand zeigt die Run-Akte: /p/STU/t/1?run=${exhausted}.`;
+			`Durchlauf ${exhausted} kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\n` +
+			`Seine Kette hat den frischen Durchlauf schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Durchlauf, zuletzt: „${recoveryHint('length_stop')}“. Den Stand zeigt das Ticket: /p/STU/t/1?run=${exhausted}.`;
 		const askComment = [
 			question,
 			'1. Neuer Versuch mit frischem Kontext und meinem Hinweis',
@@ -1619,7 +1619,7 @@ describe('taking an answer back while the follow-up run works', () => {
 		expect(w.s.comments().map((c) => c.body)).toEqual([
 			expect.stringContaining('Export all columns'),
 			'Antwort: 2. Only id and title',
-			expect.stringContaining(`Run ${w.followUp} abgebrochen`)
+			expect.stringContaining(`Durchlauf ${w.followUp} abgebrochen`)
 		]);
 		expect(consoleError).not.toHaveBeenCalled();
 		const other = w.s.queue(w.s.local);
@@ -1865,7 +1865,7 @@ describe('stop (kill switch)', () => {
 	const haltComment = (runId: number) => ({
 		author_kind: 'system',
 		run_id: runId,
-		body: `Run ${runId} wurde durch den Not-Aus (:stop) abgebrochen.\nAusweg: Nach dem Fortsetzen (:fortsetzen all) einen neuen Run für das Ticket starten (:run).`
+		body: `Durchlauf ${runId} wurde durch „Alles stoppen“ (:stop) abgebrochen.\nAusweg: Nach dem Fortsetzen (:fortsetzen all) das Ticket neu starten (:starten).`
 	});
 
 	it('cancels every active run at once, aborts its executor and comments on its ticket, while queued runs stay in the queue', async () => {
@@ -1929,7 +1929,7 @@ describe('stop (kill switch)', () => {
 		expect(waiting.map(s.state)).toEqual(['queued', 'queued', 'queued']);
 		for (const id of waiting)
 			expect(runs.waitReason(s.db, id, limits)?.text).toBe(
-				'wartet: Not-Aus aktiv — Fortsetzen mit :fortsetzen all.'
+				'wartet: alles gestoppt — Fortsetzen mit :fortsetzen all.'
 			);
 		expect(vi.getTimerCount()).toBe(0); // a held-back run that is due waits for the release, not for another timer
 
@@ -1975,8 +1975,8 @@ describe('stop (kill switch)', () => {
 		await flush();
 		const refused = expect.objectContaining({
 			code: 'requires_human',
-			message: 'Den Not-Aus setzt nur der Mensch.',
-			hint: 'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet über den Not-Aus.'
+			message: '„Alles stoppen“ kann nur der Mensch.',
+			hint: 'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet, ob alles gestoppt wird.'
 		});
 
 		for (const actor of [agent, system]) {
@@ -1992,7 +1992,7 @@ describe('stop (kill switch)', () => {
 			expect(() => releaseHalt(s.db, actor)).toThrow(
 				expect.objectContaining({
 					code: 'requires_human',
-					message: 'Den Not-Aus löst nur der Mensch.'
+					message: 'Nach „Alles stoppen“ setzt nur der Mensch fort.'
 				})
 			);
 		expect(haltedSince(s.db)).not.toBeNull();
@@ -2035,7 +2035,8 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 	const agent: Actor = { kind: 'agent', runId: 1 };
 	const continuationsOf = (s: ReturnType<typeof setup>, runId: number) =>
 		s.db.prepare('SELECT id FROM runs WHERE resumed_from_run_id = ?').all(runId);
-	const resumeWayOut = ':fortsetzen zeigt die angehaltenen Runs; :fortsetzen all setzt alle fort.';
+	const resumeWayOut =
+		':fortsetzen zeigt die angehaltenen Durchläufe; :fortsetzen all setzt alle fort.';
 
 	it('pauses only the run the human halts in its Run-Akte: it ends paused and halted, its executor stops, other runs keep running and the queue goes on', async () => {
 		const s = setup();
@@ -2081,19 +2082,19 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect(() => runner.pause(finished)).toThrow(
 			expect.objectContaining({
 				code: 'run_not_active',
-				message: `Run ${finished} ist „succeeded“ — anhalten lässt sich nur ein laufender Run.`,
-				hint: 'Er hat schon geendet; einen neuen Run startet :run in der Run-Akte.'
+				message: `Durchlauf ${finished} ist „succeeded“ — anhalten lässt sich nur ein laufender Durchlauf.`,
+				hint: 'Er hat schon geendet; einen neuen Durchlauf startet :starten im Ticket.'
 			})
 		);
 		expect(() => pauseRun(s.db, user, waiting)).toThrow(
 			expect.objectContaining({
 				code: 'run_not_active',
-				message: `Run ${waiting} ist „queued“ — anhalten lässt sich nur ein laufender Run.`,
+				message: `Durchlauf ${waiting} ist „queued“ — anhalten lässt sich nur ein laufender Durchlauf.`,
 				hint: 'Er hat noch nichts getan: brich ihn ab (x), wenn er nicht starten soll.'
 			})
 		);
 		expect(() => pauseRun(s.db, user, 999)).toThrow(
-			expect.objectContaining({ code: 'not_found', message: 'Run 999 gibt es nicht.' })
+			expect.objectContaining({ code: 'not_found', message: 'Durchlauf 999 gibt es nicht.' })
 		);
 		expect(s.state(waiting)).toBe('queued');
 	});
@@ -2122,7 +2123,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect([queued, fresh].map(s.state)).toEqual(['queued', 'queued']);
 		expect(haltKind(s.db)).toBe('pause');
 		expect(runs.waitReason(s.db, queued, limits())?.text).toBe(
-			'wartet: alle Runs angehalten — Fortsetzen mit :fortsetzen all.'
+			'wartet: alle Durchläufe angehalten — Fortsetzen mit :fortsetzen all.'
 		);
 		expect(s.comments()).toEqual([]);
 	});
@@ -2172,7 +2173,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect(() => resumeRun(s.db, user, halted)).toThrow(
 			expect.objectContaining({
 				code: 'already_resumed',
-				message: `Run ${halted} setzt schon in Run ${continuation} fort.`,
+				message: `Durchlauf ${halted} setzt schon in Durchlauf ${continuation} fort.`,
 				hint: resumeWayOut
 			})
 		);
@@ -2192,7 +2193,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect(() => resumeRun(s.db, user, 999)).toThrow(
 			expect.objectContaining({
 				code: 'not_found',
-				message: 'Run 999 gibt es nicht.',
+				message: 'Durchlauf 999 gibt es nicht.',
 				hint: resumeWayOut
 			})
 		);
@@ -2204,7 +2205,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 			expect(() => resumeRun(s.db, user, id)).toThrow(
 				expect.objectContaining({
 					code: 'run_not_halted',
-					message: `Run ${id} ist nicht angehalten („${state}“) — fortsetzen lässt sich nur ein Run, den :anhalten pausiert hat.`,
+					message: `Durchlauf ${id} ist nicht angehalten („${state}“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten pausiert hat.`,
 					hint: resumeWayOut
 				})
 			);
@@ -2222,8 +2223,8 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect(() => resumeRun(s.db, user, stopped)).toThrow(
 			expect.objectContaining({
 				code: 'run_not_halted',
-				message: `Run ${stopped} ist nicht angehalten („cancelled“) — fortsetzen lässt sich nur ein Run, den :anhalten pausiert hat.`,
-				hint: 'Ein abgebrochener Run lässt sich nicht fortsetzen; einen neuen startet :run in der Run-Akte.'
+				message: `Durchlauf ${stopped} ist nicht angehalten („cancelled“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten pausiert hat.`,
+				hint: 'Ein abgebrochener Durchlauf lässt sich nicht fortsetzen; einen neuen startet :starten im Ticket.'
 			})
 		);
 		expect(resumeAll(s.db, user)).toEqual({ resumed: [], skipped: [] });
@@ -2312,8 +2313,8 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 			{
 				runId: orphaned,
 				code: 'profile_deleted',
-				message: `Das Agent-Profil von Run ${orphaned} gibt es nicht mehr.`,
-				hint: 'Starte in der Run-Akte einen neuen Run mit einem anderen Profil (:run).'
+				message: `Das Agent-Profil von Durchlauf ${orphaned} gibt es nicht mehr.`,
+				hint: 'Starte im Ticket einen neuen Durchlauf mit einem anderen Profil (:starten).'
 			}
 		]);
 		expect(haltKind(s.db)).toBeNull();
@@ -2331,17 +2332,19 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 			expect.objectContaining({
 				code: 'requires_human',
 				message,
-				hint: 'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet, ob Runs anhalten.'
+				hint: 'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet, ob Durchläufe anhalten.'
 			});
 
 		for (const actor of [agent, system]) {
-			expect(() => runner.pause(running, actor)).toThrow(refused('Runs hält nur der Mensch an.'));
-			expect(() => runner.pauseAll(actor)).toThrow(refused('Runs hält nur der Mensch an.'));
+			expect(() => runner.pause(running, actor)).toThrow(
+				refused('Durchläufe hält nur der Mensch an.')
+			);
+			expect(() => runner.pauseAll(actor)).toThrow(refused('Durchläufe hält nur der Mensch an.'));
 			expect(() => resumeRun(s.db, actor, halted)).toThrow(
-				refused('Angehaltene Runs setzt nur der Mensch fort.')
+				refused('Angehaltene Durchläufe setzt nur der Mensch fort.')
 			);
 			expect(() => resumeAll(s.db, actor)).toThrow(
-				refused('Angehaltene Runs setzt nur der Mensch fort.')
+				refused('Angehaltene Durchläufe setzt nur der Mensch fort.')
 			);
 		}
 		expect(s.state(running)).toBe('running');
@@ -2810,7 +2813,7 @@ describe('taking an answer back through the real runner', () => {
 
 		expect(io.signal.aborted).toBe(true);
 		expect(a.answerComments()).toEqual([
-			`Antwort „2. Only id and title“ auf Frage ${a.questionId} zurückgenommen, Run ${followUp} abgebrochen. Was Run ${followUp} getan hat, steht in seiner Spur.`
+			`Antwort „2. Only id and title“ auf Frage ${a.questionId} zurückgenommen, Durchlauf ${followUp} abgebrochen. Was Durchlauf ${followUp} getan hat, steht in seinem Verlauf.`
 		]);
 	});
 
@@ -2846,7 +2849,7 @@ describe('taking an answer back through the real runner', () => {
 		a.fake.call(next).io.emit({ type: 'message', payload: { text: 'Still on it.' } });
 		expect(a.answerComments()).toEqual([
 			'Antwort: 2. Only id and title',
-			`Antwort „2. Only id and title“ auf Frage ${a.questionId} zurückgenommen, Run ${cancelled} abgebrochen. Was Run ${cancelled} getan hat, steht in seiner Spur.`,
+			`Antwort „2. Only id and title“ auf Frage ${a.questionId} zurückgenommen, Durchlauf ${cancelled} abgebrochen. Was Durchlauf ${cancelled} getan hat, steht in seinem Verlauf.`,
 			'Antwort: 1. All'
 		]);
 	});
@@ -2869,7 +2872,7 @@ describe('taking an answer back through the real runner', () => {
 		expect(approvalEvents(a.s.db, followUp).map((e) => e.type)).toEqual(['permission_request']);
 		expect(a.answerComments()).toEqual([
 			'Antwort: 2. Only id and title',
-			expect.stringContaining(`Run ${followUp} abgebrochen`)
+			expect.stringContaining(`Durchlauf ${followUp} abgebrochen`)
 		]);
 	});
 });

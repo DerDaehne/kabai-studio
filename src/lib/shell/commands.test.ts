@@ -151,10 +151,10 @@ describe('global halt commands', () => {
 		]
 	});
 
-	it('offers :stop by name and by "Not-Aus", together with the :fortsetzen all that lifts it', () => {
+	it('offers :stop by name and by "Alles stoppen", together with the :fortsetzen all that lifts it', () => {
 		const src = fullSources('');
-		expect(labels(suggest(':', 'stop', src))).toEqual([':stop']);
-		expect(labels(suggest(':', 'not-aus', src))).toEqual([':stop', ':fortsetzen all']);
+		expect(labels(suggest(':', 'stop', src))).toEqual([':stop', ':fortsetzen all']);
+		expect(labels(suggest(':', 'alles', src))).toEqual([':stop', ':fortsetzen all']);
 	});
 
 	it('offers :anhalten by name and :fortsetzen first among its forms, so ↵ never resumes everything by surprise', () => {
@@ -193,12 +193,12 @@ describe('resumeCommands', () => {
 	it('suggests one :fortsetzen N per halted run with its ticket, and the typed number of any other run', () => {
 		const resume = vi.fn();
 		expect(resumeCommands(halted, ':fort', resume).map((c) => [c.id, c.label, c.detail])).toEqual([
-			['resume-7', ':fortsetzen 7', 'Run 7 · STU-3 fortsetzen'],
-			['resume-12', ':fortsetzen 12', 'Run 12 · WEB-1 fortsetzen']
+			['resume-7', ':fortsetzen 7', 'Durchlauf 7 · STU-3 fortsetzen'],
+			['resume-12', ':fortsetzen 12', 'Durchlauf 12 · WEB-1 fortsetzen']
 		]);
 		expect(
 			resumeCommands([], ' :fortsetzen  99 ', resume).map((c) => [c.id, c.label, c.detail])
-		).toEqual([['resume-99', ':fortsetzen 99', 'Run 99 fortsetzen']]);
+		).toEqual([['resume-99', ':fortsetzen 99', 'Durchlauf 99 fortsetzen']]);
 	});
 
 	it('resolves each suggestion to resuming its own run id', () => {

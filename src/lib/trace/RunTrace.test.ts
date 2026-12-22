@@ -109,7 +109,7 @@ describe('interventions and notices', () => {
 describe('end of a run', () => {
 	it('names the run and its state with symbol and text', () => {
 		const body = html();
-		expect(text(body)).toContain('Run 7');
+		expect(text(body)).toContain('Durchlauf 7');
 		expect(body).toMatch(
 			/data-tone="running">(<!--[^>]*-->|\s)*<span class="dot[^>]*><\/span>(<!--[^>]*-->|\s)*läuft/
 		);
@@ -138,13 +138,13 @@ describe('end of a run', () => {
 				state: 'failed',
 				failure: {
 					code: 'step_limit',
-					message: 'Der Run hat nach 24 Schritten aufgehört.',
+					message: 'Der Durchlauf hat nach 24 Schritten aufgehört.',
 					wayOut: 'Erhöhe max_steps im Agent-Profil.'
 				}
 			})
 		);
 		expect(shown).toContain('fehlgeschlagen');
-		expect(shown).toContain('step_limit Der Run hat nach 24 Schritten aufgehört.');
+		expect(shown).toContain('step_limit Der Durchlauf hat nach 24 Schritten aufgehört.');
 		expect(shown).toContain('Ausweg: Erhöhe max_steps im Agent-Profil.');
 	});
 
@@ -158,10 +158,10 @@ describe('end of a run', () => {
 
 	it('points a paused run that waits for the human to the Takt, and one with a follow-up to that run', () => {
 		const waiting = html({ state: 'paused', waitsForAnswer: true });
-		expect(waiting).toMatch(/<a href="\/takt"[^>]*>wartet auf deine Antwort → Takt<\/a>/);
+		expect(waiting).toMatch(/<a href="\/activity"[^>]*>wartet auf deine Antwort → Aktivität<\/a>/);
 		const continued = html({ state: 'paused', continuedBy: 9 });
-		expect(continued).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Run 9<\/a>/);
-		expect(continued).not.toContain('/takt');
+		expect(continued).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Durchlauf 9<\/a>/);
+		expect(continued).not.toContain('/activity');
 		expect(text(continued)).toContain('Übergabe');
 	});
 
@@ -179,7 +179,7 @@ describe('end of a run', () => {
 		expect(text(halted)).toContain('angehalten — :fortsetzen setzt ihn fort');
 		const resumed = html({ state: 'paused', halted: true, continuedBy: 9 });
 		expect(text(resumed)).not.toContain(':fortsetzen setzt');
-		expect(resumed).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Run 9<\/a>/);
+		expect(resumed).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Durchlauf 9<\/a>/);
 		expect(html({ state: 'paused' })).toMatch(
 			/data-tone="paused">(<!--[^>]*-->|\s)*(<span[^>]*><\/span>(<!--[^>]*-->|\s)*)?pausiert/
 		);

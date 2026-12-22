@@ -25,7 +25,7 @@ test.describe('buttons', () => {
 	}) => {
 		await open(page, '/dev/ui');
 		const named = (name: string) => page.getByRole('button', { name, exact: true });
-		await expect(named('Run starten')).toHaveClass(/\brk-btn--primary\b/);
+		await expect(named('Starten')).toHaveClass(/\brk-btn--primary\b/);
 		await expect(named('Freigeben')).toHaveClass(/\brk-btn\b/);
 		await expect(named('Abbrechen').first()).toHaveClass(/\brk-btn--quiet\b/);
 		await expect(named('Ticket löschen')).toHaveAttribute('data-status', 'error');
@@ -34,9 +34,7 @@ test.describe('buttons', () => {
 		const running = named('Speichert');
 		await expect(running).toHaveAttribute('aria-busy', 'true');
 		await expect(running).toHaveAttribute('aria-disabled', 'true');
-		const accent = await named('Run starten').evaluate(
-			(el) => getComputedStyle(el).backgroundColor
-		);
+		const accent = await named('Starten').evaluate((el) => getComputedStyle(el).backgroundColor);
 		await expect(running).toHaveCSS('background-color', accent);
 		// the pending line is the one indicator: no spinner next to it
 		await expect(running.locator('svg')).toHaveCount(0);

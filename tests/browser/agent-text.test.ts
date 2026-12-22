@@ -97,7 +97,7 @@ test('Takt shows a question as a short heading with the rest rendered below, and
 		}
 	});
 	const ticket = seedTicket('Plain previews');
-	await open(page, '/takt');
+	await open(page, '/activity');
 	await queueRun(db, page, ticket.id, fakeModel);
 
 	await expect(page.getByRole('heading', { name: 'Which format?', level: 2 })).toBeVisible();

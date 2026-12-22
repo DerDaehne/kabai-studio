@@ -9,8 +9,9 @@ import { expect, intoWorkStep, open, test, type SeededTicket } from './fixtures.
 const HUMAN: Actor = { kind: 'user' };
 
 const tabsOf = (view: Page) =>
-	view.getByRole('navigation', { name: 'Runs dieses Tickets' }).getByRole('listitem');
-const confirmationOf = (page: Page) => page.getByRole('dialog', { name: /^Run \d+ abbrechen\?$/ });
+	view.getByRole('navigation', { name: 'Durchläufe dieses Tickets' }).getByRole('listitem');
+const confirmationOf = (page: Page) =>
+	page.getByRole('dialog', { name: /^Durchlauf \d+ abbrechen\?$/ });
 const appBarOf = (page: Page) => page.getByRole('contentinfo', { name: 'App-Leiste' });
 const runningRunOf = (db: DatabaseSync, ticketId: number) =>
 	db.prepare("SELECT id FROM runs WHERE ticket_id = ? AND state = 'running'").get(ticketId);
@@ -67,7 +68,7 @@ async function stopWithConfirmation(page: Page) {
 
 async function expectFinished(view: Page, profile: string) {
 	const newest = tabsOf(view).first();
-	await expect(newest).toContainText(/Run \d+\s*fertig/);
+	await expect(newest).toContainText(/Durchlauf \d+\s*fertig/);
 	await expect(newest).toContainText(`${profile} · `);
 	await expect(newest).toContainText(/Tokens 100 ein · 10 aus · 0,00\s\$/);
 }
@@ -95,13 +96,13 @@ test('a run starts from the Run-Akte with the preselected profile, waits for its
 	expect((await page.request.delete('/api/halt')).ok()).toBe(true);
 	await expect.poll(() => runningRunOf(db, blocker.id)).toBeTruthy();
 
-	await runCommand(page, `Run starten mit „${lastUsed.name}“`);
+	await runCommand(page, `Starten mit „${lastUsed.name}“`);
 	await expect(tabsOf(page).first()).toContainText(
 		`wartet: Pool „${pool}“ ist voll (1 von 1 aktiv).`
 	);
 	await expect(tabsOf(phone).first()).toContainText('wartet');
-	await page.getByRole('button', { name: 'Run starten (:run)' }).click();
-	await expect(page.getByText(/hat schon Run \d+/)).toBeVisible(); // a second start is refused, not queued
+	await page.getByRole('button', { name: 'Starten (:run)' }).click();
+	await expect(page.getByText(/hat schon Durchlauf \d+/)).toBeVisible(); // a second start is refused, not queued
 
 	await stopWithConfirmation(page);
 	await expect(tabsOf(phone).first()).toContainText('abgebrochen');
@@ -120,7 +121,7 @@ test('a run starts from the Run-Akte with the preselected profile, waits for its
 	).toBeLessThanOrEqual(0);
 	await page.keyboard.press('?');
 	await expect(page.getByRole('list', { name: 'Gültige Tasten' })).not.toContainText(
-		'Run abbrechen'
+		'Durchlauf abbrechen'
 	);
 	await page.keyboard.press('Escape');
 
@@ -170,14 +171,14 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 	await workingRun(db, page, fakeModel, ticket);
 	await workingRun(db, page, fakeModel, other);
 	const tabs = tabsOf(page);
-	await expect(tabs.first()).toContainText(/Run \d+\s*läuft/);
-	const halted = /Run \d+/.exec((await tabs.first().textContent()) ?? '')![0];
+	await expect(tabs.first()).toContainText(/Durchlauf \d+\s*läuft/);
+	const halted = /Durchlauf \d+/.exec((await tabs.first().textContent()) ?? '')![0];
 
 	await page.keyboard.press(':');
 	await page.keyboard.type('anhalten');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('dialog', { name: `${halted} anhalten?` })).toContainText(
-		'andere Runs laufen weiter'
+		'andere Durchläufe laufen weiter'
 	);
 	await page.keyboard.press('y');
 
@@ -196,7 +197,7 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 	await phoneContext.close();
 
 	await tabs.first().getByRole('button', { name: 'Fortsetzen' }).click();
-	await expectToast(page, '1 Run setzt fort.');
+	await expectToast(page, '1 Durchlauf setzt fort.');
 	await expect(tabs.first()).toContainText(/läuft/);
 	await expect(tabs.first()).toContainText(`Fortsetzung nach Anhalten · aus ${halted}`);
 	await expect(tabs.nth(1).getByRole('button', { name: 'Fortsetzen' })).toHaveCount(0);
@@ -207,10 +208,10 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 	await page.keyboard.press(':');
 	await page.keyboard.type('fortsetzen');
 	await expect(page.getByRole('listbox').getByRole('option').first()).toContainText(
-		/:fortsetzen\s*Run \d+ fortsetzen/
+		/:fortsetzen\s*Durchlauf \d+ fortsetzen/
 	);
 	await page.keyboard.press('Enter');
-	await expectToast(page, '1 Run setzt fort.');
+	await expectToast(page, '1 Durchlauf setzt fort.');
 	await expect(tabs).toHaveCount(3);
 	await expect(tabs.first()).toContainText(/läuft/);
 	// the resumed run of this ticket now also says "arbeitet", so only the database still shows the other

@@ -91,7 +91,7 @@ describe('state transitions', () => {
 		const early = caught(() => runs.finishRun(db, system, id, { state: 'succeeded' }));
 		expect(early.code).toBe('invalid_run_transition');
 		expect(early.message).toBe(
-			'Run 1 ist „queued“ und kann mit finishRun nicht nach „succeeded“ wechseln. Erlaubt: running (startRun), cancelled (finishRun).'
+			'Durchlauf 1 ist „queued“ und kann mit finishRun nicht nach „succeeded“ wechseln. Erlaubt: running (startRun), cancelled (finishRun).'
 		);
 		// running is an allowed next state, but only startRun creates the token on the way
 		expect(caught(() => runs.setRunState(db, system, id, 'running')).message).toContain(
@@ -101,7 +101,7 @@ describe('state transitions', () => {
 
 		runs.startRun(db, system, id);
 		expect(caught(() => runs.startRun(db, system, id)).message).toBe(
-			'Run 1 ist „running“ und kann mit startRun nicht nach „running“ wechseln. Erlaubt: waiting_approval (setRunState), paused (finishRun), succeeded (finishRun), failed (finishRun), cancelled (finishRun).'
+			'Durchlauf 1 ist „running“ und kann mit startRun nicht nach „running“ wechseln. Erlaubt: waiting_approval (setRunState), paused (finishRun), succeeded (finishRun), failed (finishRun), cancelled (finishRun).'
 		);
 		runs.setRunState(db, system, id, 'waiting_approval');
 		expect(caught(() => runs.finishRun(db, system, id, { state: 'succeeded' })).message).toContain(
@@ -111,7 +111,7 @@ describe('state transitions', () => {
 		runs.finishRun(db, user, id, { state: 'cancelled' });
 		const late = caught(() => runs.setRunState(db, system, id, 'running'));
 		expect(late.message).toBe(
-			'Run 1 ist bereits beendet („cancelled“) und kann nicht nach „running“ wechseln.'
+			'Durchlauf 1 ist bereits beendet („cancelled“) und kann nicht nach „running“ wechseln.'
 		);
 		expect(late.hint).toContain('createRun');
 		expect(row(id).state).toBe('cancelled');
@@ -148,7 +148,7 @@ describe('state transitions', () => {
 		);
 		expect(err.code).toBe('invalid_resume');
 		expect(err.message).toBe(
-			'Fortsetzen geht nur mit einem pausierten Run von STU-1; Run 3 ist „succeeded“.'
+			'Fortsetzen geht nur mit einem pausierten Durchlauf von STU-1; Durchlauf 3 ist „succeeded“.'
 		);
 		const other = board.createTicket(db, user, projectId, {
 			title: 'Anderes',
@@ -253,7 +253,7 @@ describe('appendEvent', () => {
 		);
 		expect(conflict.code).toBe('idempotency_conflict');
 		expect(conflict.message).toBe(
-			'Run 1 hat unter dem Schlüssel „call-1“ schon ein anderes Event (seq 1).'
+			'Durchlauf 1 hat unter dem Schlüssel „call-1“ schon ein anderes Event (seq 1).'
 		);
 
 		runs.finishRun(db, system, id, { state: 'succeeded' });
@@ -308,7 +308,7 @@ describe('appendEvent', () => {
 		runs.appendEvent(db, system, id, { type: 'permission_decision', payload: { allow: true } });
 		runs.finishRun(db, system, id, { state: 'cancelled' });
 		expect(caught(() => runs.appendEvent(db, system, id, { type: 'log' })).message).toBe(
-			'Run 2 ist „cancelled“ — Events nimmt nur ein laufender Run an.'
+			'Durchlauf 2 ist „cancelled“ — Events nimmt nur ein laufender Durchlauf an.'
 		);
 	});
 });
@@ -399,7 +399,7 @@ describe('finishRun', () => {
 		for (const end of [{ state: 'failed' }, { state: 'failed', error: '  ' }] as never[]) {
 			const err = caught(() => runs.finishRun(db, system, id, end));
 			expect(err.code).toBe('error_required');
-			expect(err.message).toBe('Run 1 als „failed“ beenden geht nur mit Fehlertext.');
+			expect(err.message).toBe('Durchlauf 1 als „failed“ beenden geht nur mit Fehlertext.');
 			expect(err.hint).toContain('error');
 		}
 		expect(row(id).state).toBe('running');
@@ -502,12 +502,12 @@ describe('agent profiles', () => {
 		runs.setRunState(db, system, approval, 'waiting_approval');
 		const err = caught(() => runs.deleteProfile(db, user, profileId));
 		expect(err.code).toBe('profile_in_use');
-		expect(err.message).toBe('Profil „Lokal“ wird von aktiven Runs genutzt: 1, 2, 3.');
+		expect(err.message).toBe('Profil „Lokal“ wird von aktiven Durchläufen genutzt: 1, 2, 3.');
 		runs.finishRun(db, system, active, { state: 'succeeded' });
 		runs.finishRun(db, user, approval, { state: 'cancelled' });
 		// a queued run alone blocks it: without a profile the runner could not start it any more
 		expect(caught(() => runs.deleteProfile(db, user, profileId)).message).toBe(
-			'Profil „Lokal“ wird von aktiven Runs genutzt: 1.'
+			'Profil „Lokal“ wird von aktiven Durchläufen genutzt: 1.'
 		);
 		runs.finishRun(db, user, waiting, { state: 'cancelled' });
 		runs.deleteProfile(db, user, profileId);
@@ -523,7 +523,7 @@ describe('agent profiles', () => {
 
 		expect(err.code).toBe('profile_in_use');
 		expect(err.message).toBe(
-			`Profil „Lokal“ wird von angehaltenen Runs genutzt, die noch auf Fortsetzen warten: ${halted}.`
+			`Profil „Lokal“ wird von angehaltenen Durchläufen genutzt, die noch auf Fortsetzen warten: ${halted}.`
 		);
 		expect(err.hint).toBe(
 			'Erst fortsetzen (:fortsetzen all oder :fortsetzen <N>), dann erneut löschen.'

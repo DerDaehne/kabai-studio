@@ -18,7 +18,7 @@ describe('keymap', () => {
 	// The design's keymap table, key by key (␣ is the space key, a–z any project letter).
 	const designKeymap: Record<KeyGroup, string[]> = {
 		'keys.group.move': ['j', 'k', 'h', 'l', 'gg', 'G', '{', '}'],
-		'keys.group.open': ['Enter', 'gd', 'Escape', 'Ctrl+o', 'gs', 'gt', 'gb', 'gr'],
+		'keys.group.open': ['Enter', 'gd', 'Escape', 'Ctrl+o', 'gs', 'ga', 'gt', 'gb', 'gr'],
 		'keys.group.decide': ['1', '2', '3', 'i', 's', 'a', 'r', 'u', 'Ctrl+r'],
 		'keys.group.edit': ['i', 'a', 'o', 'O', 'dd', 'x', 'y', '>', '<', 'yy'],
 		'keys.group.search': ['/', 'n', 'N', ':', '*', 'v'],
@@ -124,7 +124,7 @@ describe('validKeys', () => {
 			bound('move', 'edge', 'goStellwerk', 'goTakt', 'goBoard')
 		);
 		expect(started.prefix).toBe('g');
-		expect(sequences(started.hints)).toEqual(['gg', 'gs', 'gt', 'gb']);
+		expect(sequences(started.hints)).toEqual(['gg', 'gs', 'ga|gt', 'gb']);
 	});
 
 	it('narrows to keys that take a count while a count is started', () => {
@@ -159,7 +159,7 @@ describe('continuing', () => {
 describe('keyContextOf', () => {
 	it('names the view, the Run-Akte or any other page a path belongs to', () => {
 		expect(keyContextOf('/')).toBe('stellwerk');
-		expect(keyContextOf('/takt')).toBe('takt');
+		expect(keyContextOf('/activity')).toBe('takt');
 		expect(keyContextOf('/board')).toBe('board');
 		expect(keyContextOf('/p/WEB/t/12')).toBe('ticket');
 		expect(keyContextOf('/p/WEB')).toBe('page');

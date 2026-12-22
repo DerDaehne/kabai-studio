@@ -11,10 +11,10 @@ import { translate } from '../../src/lib/i18n/index.ts';
 
 const HUMAN: Actor = { kind: 'user' };
 
-const LAGEN = ['Wartet auf dich', 'In Arbeit', 'Offen', 'Zur Abnahme', 'Fertig'];
-const COLUMNS = ['Backlog', 'Präzisieren', 'Planen', 'Umsetzen', 'Kritik', 'Abnahme', 'Fertig'];
+const LAGEN = ['Wartet auf dich', 'In Arbeit', 'Offen', 'Zur Freigabe', 'Fertig'];
+const COLUMNS = ['Backlog', 'Präzisieren', 'Planen', 'Umsetzen', 'Prüfen', 'Freigabe', 'Fertig'];
 /** Column names that are no Lage as well; the default view must not show one. */
-const ONLY_COLUMN_NAMES = ['Backlog', 'Präzisieren', 'Planen', 'Umsetzen', 'Kritik'];
+const ONLY_COLUMN_NAMES = ['Backlog', 'Präzisieren', 'Planen', 'Umsetzen', 'Prüfen'];
 
 const row = (page: Page, title: string) =>
 	page.locator('[data-ticket]:not([inert])', { hasText: title });
@@ -145,7 +145,7 @@ test('each row shows its progress track in everyday words, an open one why it wa
 	const predecessor = seedTicket('Lage: the predecessor');
 	const blocked = seedTicket('Lage: waits for its predecessor', 'Umsetzen');
 	board.linkRelation(db, HUMAN, predecessor.id, blocked.id, 'blocks');
-	seedTicket('Lage: ready for acceptance', 'Abnahme');
+	seedTicket('Lage: ready for acceptance', 'Freigabe');
 	seedTicket('Lage: finished', 'Fertig');
 	runOn(db, failed.id, 'failed');
 	runOn(db, working.id, 'running');
@@ -154,7 +154,7 @@ test('each row shows its progress track in everyday words, an open one why it wa
 
 	const waiting = rowIn(page, 'Wartet auf dich', 'Lage: the run failed');
 	await expect(waiting).toContainText('Umsetzung');
-	await expect(waiting).toContainText('Run fehlgeschlagen');
+	await expect(waiting).toContainText('Durchlauf fehlgeschlagen');
 	await expect(waiting.getByRole('img', { name: 'Schritt 3 von 5' })).toBeVisible();
 	await expect(rowIn(page, 'In Arbeit', 'Lage: an agent works')).toContainText(
 		'wird gerade umgesetzt'
@@ -166,8 +166,8 @@ test('each row shows its progress track in everyday words, an open one why it wa
 	await expect(backlog).toContainText('noch nicht eingeplant');
 	await expect(backlog).toContainText('Noch nicht priorisiert');
 	await expect(backlog.getByRole('img', { name: 'Schritt 0 von 5' })).toBeVisible();
-	const acceptance = rowIn(page, 'Zur Abnahme', 'Lage: ready for acceptance');
-	await expect(acceptance).toContainText('bereit für deine Abnahme');
+	const acceptance = rowIn(page, 'Zur Freigabe', 'Lage: ready for acceptance');
+	await expect(acceptance).toContainText('bereit für deine Freigabe');
 	await expect(acceptance.getByRole('img', { name: 'Schritt 5 von 5' })).toBeVisible();
 	await expect(rowIn(page, 'Fertig', 'Lage: finished')).toContainText('abgeschlossen');
 });
@@ -178,7 +178,7 @@ test('h, l and the arrows move between the Lagen, the focused row shows its ring
 }) => {
 	seedTicket('Walk: first open one');
 	seedTicket('Walk: second open one');
-	seedTicket('Walk: waits for acceptance', 'Abnahme');
+	seedTicket('Walk: waits for acceptance', 'Freigabe');
 	await open(page, '/board');
 	await focusSeededProject(page);
 
@@ -192,13 +192,13 @@ test('h, l and the arrows move between the Lagen, the focused row shows its ring
 	await select(page, 'Walk: second open one');
 	const selectedIn = (name: string) => group(page, name).locator('[aria-current="true"]');
 	await press(page, 'l');
-	await expect(selectedIn('Zur Abnahme')).toHaveCount(1);
+	await expect(selectedIn('Zur Freigabe')).toHaveCount(1);
 	await expect(selected(page)).toBeFocused();
 	expect(await selected(page).evaluate((li) => getComputedStyle(li).outlineStyle)).toBe('solid');
 	await press(page, 'h');
 	await expect(selectedIn('Offen')).toHaveCount(1);
 	await press(page, 'ArrowRight');
-	await expect(selectedIn('Zur Abnahme')).toHaveCount(1);
+	await expect(selectedIn('Zur Freigabe')).toHaveCount(1);
 	await press(page, 'ArrowLeft');
 	await expect(selectedIn('Offen')).toHaveCount(1);
 });
@@ -364,7 +364,7 @@ test('moving into done with an open task shows the refusal with the way out at t
 	db
 }) => {
 	const title = `Waiting for acceptance ${randomUUID()}`;
-	const ticket = ticketInColumn(db, title, 'Abnahme');
+	const ticket = ticketInColumn(db, title, 'Freigabe');
 	board.addTask(db, HUMAN, ticket.id, 'Check the numbers');
 	try {
 		await open(page, '/board');
@@ -372,7 +372,7 @@ test('moving into done with an open task shows the refusal with the way out at t
 		await showFlow(page);
 		await select(page, title);
 		await press(page, '>');
-		const refusal = rowIn(page, 'Abnahme', title).getByRole('alert');
+		const refusal = rowIn(page, 'Freigabe', title).getByRole('alert');
 		await expect(refusal).toContainText(`${ticket.ref} hat 1 offene Tasks`);
 		await expect(refusal).toContainText('Hake die offenen Tasks ab oder lösche sie');
 		await expect(refusal).not.toContainText('completeTask');

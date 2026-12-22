@@ -236,7 +236,7 @@ describe('fail-closed pools of machines', () => {
 
 describe('why a run of a machine waits', () => {
 	const WAY_OUT =
-		'Ausweg: Dort `kabai-studio runner start` ausführen (bzw. unter Einstellungen → Rechner koppeln) oder den Run abbrechen und mit einem anderen Profil starten.';
+		'Ausweg: Dort `kabai-studio runner start` ausführen (bzw. unter Einstellungen → Rechner koppeln) oder den Durchlauf abbrechen und mit einem anderen Profil starten.';
 
 	it('names the machine and the way out, never a full pool of 0: never connected, not connected since, not paired', async () => {
 		const s = setup();
@@ -269,7 +269,7 @@ describe('why a run of a machine waits', () => {
 		const second = s.queue(s.machinePool);
 		const reason = runs.waitReason(db, second, { global: 0, pools: {} })!;
 		expect(reason.text).toBe(
-			`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden. Außerdem: das globale Limit ist erreicht (0 von 0 aktiv), vor ihm in der Queue: 1 Run. ${WAY_OUT}`
+			`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden. Außerdem: das globale Limit ist erreicht (0 von 0 aktiv), vor ihm in der Warteschlange: 1. ${WAY_OUT}`
 		);
 	});
 
@@ -281,7 +281,7 @@ describe('why a run of a machine waits', () => {
 				{ code: 'machine_never_connected', machine: MACHINE },
 				{ code: 'machine_unpaired', machine: MACHINE }
 			];
-			const cancel = locale === 'en' ? 'cancel the run' : 'den Run abbrechen';
+			const cancel = locale === 'en' ? 'cancel the run' : 'den Durchlauf abbrechen';
 			const texts = causes.map(({ code, ...params }) =>
 				translate(locale, `lage.wait.${code}`, params)
 			);
@@ -375,7 +375,7 @@ describe('the server dead-man for a lost machine', () => {
 		for (const comment of comments) {
 			expect(comment.author_kind).toBe('system');
 			expect(comment.body).toMatch(
-				/\nAusweg: Rechner wieder verbinden \(dort `kabai-studio runner start`\) und den Run neu starten\.$/
+				/\nAusweg: Rechner wieder verbinden \(dort `kabai-studio runner start`\) und den Durchlauf neu starten\.$/
 			);
 		}
 		expect(m.s.state(m.queued)).toBe('queued'); // its pool has room now, but no machine
@@ -429,7 +429,7 @@ describe('the server dead-man for a lost machine', () => {
 		}
 		const comment = db.prepare('SELECT body FROM comments WHERE run_id = ?').get(m.running)!
 			.body as string;
-		expect(comment).toMatch(/\nAusweg: Den Run neu starten\.$/);
+		expect(comment).toMatch(/\nAusweg: Den Durchlauf neu starten\.$/);
 		expect(m.s.state(m.cloud)).toBe('running');
 	}
 

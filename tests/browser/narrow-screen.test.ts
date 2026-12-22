@@ -7,7 +7,7 @@ for (const viewport of WIDTHS) {
 		const ticket = seedTicket('A ticket whose rather long title has to wrap on a phone screen');
 		const paths = [
 			'/',
-			'/takt',
+			'/activity',
 			'/board',
 			'/projects',
 			'/p/WEB',

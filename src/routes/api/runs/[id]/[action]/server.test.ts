@@ -64,8 +64,8 @@ it('answers a run that cannot be paused or resumed with its message and way out 
 	expect(refused.status).toBe(400);
 	expect(await refused.json()).toEqual({
 		code: 'not_found',
-		message: 'Run 999 gibt es nicht.',
-		hint: ':fortsetzen zeigt die angehaltenen Runs; :fortsetzen all setzt alle fort.'
+		message: 'Durchlauf 999 gibt es nicht.',
+		hint: ':fortsetzen zeigt die angehaltenen Durchläufe; :fortsetzen all setzt alle fort.'
 	});
 	const queued = runs.createRun(db(), user, { ticketId, profileId: profileId }).id;
 	runner.cancel(queued);

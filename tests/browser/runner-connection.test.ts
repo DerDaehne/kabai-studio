@@ -221,11 +221,11 @@ test('a queued run of a machine says live on the board and in the Run-Akte why i
 			hasText: 'Runs on the paired machine'
 		});
 		const tab = runAkte
-			.getByRole('navigation', { name: 'Runs dieses Tickets' })
+			.getByRole('navigation', { name: 'Durchläufe dieses Tickets' })
 			.getByRole('listitem')
 			.first();
 		await expect(row).toContainText(`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden.`);
-		await expect(row).toContainText('den Run abbrechen und mit einem anderen Profil starten');
+		await expect(row).toContainText('den Durchlauf abbrechen und mit einem anderen Profil starten');
 		await expect(tab).toContainText(`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden.`);
 
 		runner = machine.start();

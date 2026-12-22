@@ -35,10 +35,10 @@ describe('originText', () => {
 			'Fortsetzung nach Anhalten'
 		);
 		expect(originText(tab({ resumedFrom: 3, resumeReason: 'context_budget' }))).toBe(
-			'frischer Run nach Kontextgrenze'
+			'neuer Durchlauf nach Kontextgrenze'
 		);
 		expect(originText(tab({ resumedFrom: 3, resumeReason: 'recovery' }))).toBe(
-			'frischer Run nach Stillstand oder Längenlimit'
+			'neuer Durchlauf nach Stillstand oder Längenlimit'
 		);
 		expect(originText(tab({ resumedFrom: 3, resumeReason: 'quota' }))).toBe(
 			'Fortsetzung nach Kontingent-Pause'
@@ -103,7 +103,7 @@ describe('haltCommands', () => {
 		const tabs = [tab({ id: 9, state: 'running' }), tab({ id: 8, state: 'waiting_approval' })];
 
 		expect(haltCommands(tabs, 8, act).map((c) => [c.id, c.label, c.detail])).toEqual([
-			['pause', ':anhalten', 'Run 8 anhalten, andere Runs laufen weiter']
+			['pause', ':anhalten', 'Durchlauf 8 anhalten, andere laufen weiter']
 		]);
 		haltCommands(tabs, 3, act)[0].run?.();
 		expect(act.pause).toHaveBeenCalledWith(tabs[0]);
@@ -121,7 +121,7 @@ describe('haltCommands', () => {
 		expect([resume.id, resume.label, resume.detail]).toEqual([
 			'resume',
 			':fortsetzen',
-			'Run 8 fortsetzen'
+			'Durchlauf 8 fortsetzen'
 		]);
 		resume.run?.();
 		haltCommands(tabs, 7, act)[1].run?.();
@@ -131,7 +131,7 @@ describe('haltCommands', () => {
 	it('keeps :anhalten in the Run-Akte while no run of the ticket works, so it never halts every run from here', () => {
 		const act = { pause: vi.fn(), resume: vi.fn() };
 		const [pause] = haltCommands([tab({ state: 'queued' }), tab()], undefined, act);
-		expect([pause.id, pause.detail]).toEqual(['pause', 'In diesem Ticket läuft kein Run']);
+		expect([pause.id, pause.detail]).toEqual(['pause', 'In diesem Ticket läuft kein Durchlauf']);
 		pause.run?.();
 		expect(act.pause).toHaveBeenCalledWith(undefined);
 	});
@@ -147,8 +147,8 @@ describe('runCommands', () => {
 		const startWith = vi.fn();
 		const found = runCommands(profiles, 2, startWith);
 		expect(found.map((c) => [c.id, c.label, c.detail])).toEqual([
-			['run', ':run', 'Run starten mit „Lokal“'],
-			['run-1', ':run Cloud', 'Run mit diesem Profil starten']
+			['run', ':starten', 'Starten mit „Lokal“'],
+			['run-1', ':starten Cloud', 'Mit diesem Profil starten']
 		]);
 		found[0].run?.();
 		found[1].run?.();
@@ -159,7 +159,8 @@ describe('runCommands', () => {
 		expect(runCommands([], undefined, vi.fn())).toEqual([
 			{
 				id: 'run',
-				label: ':run',
+				label: ':starten',
+				aliases: [':run'],
 				detail: 'Erst ein Agent-Profil anlegen',
 				href: '/settings/profiles'
 			}
