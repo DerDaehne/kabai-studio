@@ -48,8 +48,8 @@
 {:else if !choices.options.length}
 	<div class="rk-empty">
 		<p>{t(`machineChoice.none.${kind}`)}</p>
-		<p>{t('machineChoice.floorFile')}</p>
 		<pre class="mono">{EXAMPLE[kind]}</pre>
+		<p>{t('machineChoice.floorFile')}</p>
 		<p>{t('machineChoice.unattended')}</p>
 	</div>
 {/if}
