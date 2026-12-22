@@ -487,6 +487,13 @@ class Gate {
 		return verdict;
 	}
 
+	/** To be called when the agent process is gone: what a stream still holds back. Harmless to repeat. */
+	agentEnded(): Verdict {
+		const verdict: Verdict = { toAgent: [], toStudio: [] };
+		this.flush(verdict);
+		return verdict;
+	}
+
 	private answerStudio(verdict: Verdict, { id, answer }: Envelope & { kind: 'response' }) {
 		const method = this.asked.get(idKey(id));
 		if (method === undefined) return;
@@ -609,7 +616,7 @@ const withText = (update: Fields, value: string): Fields => ({
 	content: { type: 'text', text: value }
 });
 
-export type AcpGate = Pick<Gate, 'fromStudio' | 'fromAgent'>;
+export type AcpGate = Pick<Gate, 'fromStudio' | 'fromAgent' | 'agentEnded'>;
 
 /** The gate of one run; it remembers the open requests of both sides. */
 export const createAcpGate = (options: GateOptions): AcpGate => new Gate(options);

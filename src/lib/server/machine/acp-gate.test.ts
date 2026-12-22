@@ -612,6 +612,34 @@ describe('a text built so that removing the path leaves the path', () => {
 	});
 });
 
+describe('the end of the agent process', () => {
+	const nothing = { toAgent: [], toStudio: [] };
+	const textOf = (verdict: Verdict) =>
+		verdict.toStudio.map((frame) => (frame.message as any).params.update.content.text);
+
+	it('hands over the held text, once', () => {
+		expect(textOf(gate.fromAgent(chunk('half')))).toEqual(['hal']);
+		expect(textOf(gate.agentEnded())).toEqual(['f']);
+		expect(gate.agentEnded()).toEqual(nothing);
+	});
+
+	it('has nothing left to hand over after the turn ended', () => {
+		openSession();
+		gate.fromStudio(request(9, 'session/prompt', hello));
+		gate.fromAgent(chunk('half'));
+		gate.fromAgent(response(9, { stopReason: 'end_turn' }));
+		expect(gate.agentEnded()).toEqual(nothing);
+	});
+
+	it.each([
+		['the token', () => TOKEN.slice(0, -1), '[run token]'],
+		['the worktree path', () => worktree.slice(0, -2), '../KS']
+	])('rewrites the unfinished start of %s', (_name, said, expected) => {
+		gate.fromAgent(chunk(said()));
+		expect(textOf(gate.agentEnded())).toEqual([expected]);
+	});
+});
+
 describe('the run token', () => {
 	it.each([
 		['a title', toolCall({ title: `Bearer ${TOKEN}` })],
