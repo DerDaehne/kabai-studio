@@ -219,7 +219,7 @@ test('the overview lists the intent keys that fit the selected ticket', async ({
 		await openBoardAt(page, backlog);
 		await press(page, '?');
 		const keyBar = page.getByRole('list', { name: 'Gültige Tasten' });
-		await expect(keyBar).toContainText('los');
+		await expect(keyBar).toContainText('starten');
 		await expect(keyBar).not.toContainText('freigeben');
 		await expect(keyBar).not.toContainText('zurückgeben');
 		await page.keyboard.press('Escape');
@@ -228,7 +228,7 @@ test('the overview lists the intent keys that fit the selected ticket', async ({
 		await press(page, '?');
 		await expect(keyBar).toContainText('freigeben');
 		await expect(keyBar).toContainText('zurückgeben');
-		await expect(keyBar).not.toContainText('los');
+		await expect(keyBar).not.toContainText('starten');
 		await page.keyboard.press('Escape');
 	} finally {
 		cleanUp(db, backlog);

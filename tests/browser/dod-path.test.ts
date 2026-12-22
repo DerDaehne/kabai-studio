@@ -39,7 +39,7 @@ const QUESTION = 'Ship now or wait for review?';
 // Measured 0.2–1.1 s for the live updates this walk waits for; well above that to stay clear of a loaded machine.
 const LIVE = { timeout: 15_000 };
 
-const spurOf = (page: Page) => page.getByRole('tabpanel', { name: /^spur/ });
+const spurOf = (page: Page) => page.getByRole('tabpanel', { name: /^verlauf/ });
 const tabsOf = (page: Page) =>
 	page.getByRole('navigation', { name: 'Durchläufe dieses Tickets' }).getByRole('listitem');
 
@@ -210,7 +210,7 @@ async function expectStuckRunRecovers(
 
 	await goToOverview();
 	const row = page
-		.getByRole('region', { name: 'betrieb', exact: true })
+		.getByRole('region', { name: 'status', exact: true })
 		.getByRole('listitem')
 		.filter({ hasText: ticket.ref });
 	const link = row.getByRole('link', { name: ticket.ref });
@@ -314,9 +314,7 @@ test.describe('on a phone', () => {
 		await expect(tabsOf(page).first()).toContainText(/Durchlauf \d+/);
 		await expectStuckRunRecovers(page, ticket, tapVisible, async () => {
 			await tapVisible(
-				page
-					.getByRole('navigation', { name: 'Ansichten' })
-					.getByRole('link', { name: 'kabai studio' })
+				page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: 'Übersicht' })
 			);
 		});
 		expect(await pageOverflowPx(page)).toBeLessThanOrEqual(0);

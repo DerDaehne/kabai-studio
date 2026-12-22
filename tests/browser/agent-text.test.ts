@@ -46,7 +46,7 @@ test('the Run-Akte shows comment, step message and final report as markdown, hea
 	await page.setViewportSize({ width: 375, height: 800 });
 	await open(page, ticket.path);
 
-	const facetOf = { '.comments': /^akte/, '.message': /^spur/, '.report': /^spur/ };
+	const facetOf = { '.comments': /^details/, '.message': /^verlauf/, '.report': /^verlauf/ };
 	for (const [scope, facet] of Object.entries(facetOf)) {
 		await page.getByRole('tab', { name: facet }).click();
 		await expectRendered(page.locator(scope));

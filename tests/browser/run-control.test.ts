@@ -101,7 +101,7 @@ test('a run starts from the Run-Akte with the preselected profile, waits for its
 		`wartet: Pool „${pool}“ ist voll (1 von 1 aktiv).`
 	);
 	await expect(tabsOf(phone).first()).toContainText('wartet');
-	await page.getByRole('button', { name: 'Starten (:run)' }).click();
+	await page.getByRole('button', { name: 'Starten (:starten)' }).click();
 	await expect(page.getByText(/hat schon Durchlauf \d+/)).toBeVisible(); // a second start is refused, not queued
 
 	await stopWithConfirmation(page);
@@ -184,7 +184,7 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 
 	await expectToast(page, `${halted} angehalten. :fortsetzen setzt ihn fort.`);
 	await expect(tabs.first()).toContainText(`${halted} angehalten`);
-	await page.getByRole('tab', { name: /^spur/ }).click();
+	await page.getByRole('tab', { name: /^verlauf/ }).click();
 	await expect(page.getByText('angehalten — :fortsetzen setzt ihn fort')).toBeVisible();
 	// the run of the other ticket is the one agent still at work
 	await expect(appBarOf(page).getByText('arbeitet', { exact: true })).toBeVisible();
@@ -230,7 +230,7 @@ test('a command the Run-Akte binds with bindCommands appears in the command line
 	await open(page, ticket.path);
 
 	// ":run <other profile>" is bound by this very Run-Akte; its unique profile name proves it is THIS view's own entry
-	const otherProfileRun = page.getByRole('option', { name: `:run ${other.name}` });
+	const otherProfileRun = page.getByRole('option', { name: `:starten ${other.name}` });
 
 	await page.keyboard.press(':');
 	await page.keyboard.type('run');
@@ -241,7 +241,7 @@ test('a command the Run-Akte binds with bindCommands appears in the command line
 
 	await page
 		.getByRole('navigation', { name: 'Ansichten' })
-		.getByRole('link', { name: 'kabai studio' })
+		.getByRole('link', { name: 'Übersicht' })
 		.click();
 	await expect(page).toHaveURL('/');
 

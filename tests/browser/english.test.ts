@@ -119,7 +119,7 @@ test('run control and run trace speak English only, through a finished, a workin
 	await open(page, ticket.path);
 	await queueRun(db, page, ticket.id, fakeModel);
 	await expect(tabs(page).first()).toContainText(/Run \d+\s*done/);
-	await page.getByRole('tab', { name: /^trace/ }).click();
+	await page.getByRole('tab', { name: /^history/ }).click();
 	await page
 		.locator('details')
 		.evaluateAll((all) => all.forEach((d) => d.setAttribute('open', '')));

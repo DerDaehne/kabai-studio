@@ -159,7 +159,7 @@ test.describe('at 1440 px', () => {
 		fakeModel.reply({ text: 'Erledigt.' });
 		await tile.getByRole('button', { name: 'Antwort 2: Später' }).click();
 		await expect(tileOf(second, ticket.ref).filter({ hasText: question })).toBeHidden();
-		const finished = section(page, 'betrieb').getByRole('listitem').filter({ hasText: ticket.ref });
+		const finished = section(page, 'status').getByRole('listitem').filter({ hasText: ticket.ref });
 		await expect(finished.filter({ hasText: 'fertig' })).toBeVisible({ timeout: 15_000 });
 		await second.close();
 	});
@@ -220,7 +220,7 @@ test.describe('at 1440 px', () => {
 		await page.keyboard.press('ArrowRight');
 		await expect(section(page, 'projekte').locator('[data-item]').first()).toBeFocused();
 		await page.keyboard.press('l');
-		const operations = section(page, 'betrieb');
+		const operations = section(page, 'status');
 		await expect(operations.locator('[data-item]').first()).toBeFocused();
 		await page.keyboard.press('j');
 		await expect(operations.locator('[data-item]').nth(1)).toBeFocused();
@@ -308,7 +308,7 @@ test.describe('at 1440 px', () => {
 			startsAt.toISOString()
 		);
 
-		const row = section(page, 'betrieb').getByRole('listitem').filter({ hasText: ticket.ref });
+		const row = section(page, 'status').getByRole('listitem').filter({ hasText: ticket.ref });
 		await expect(row).toContainText(`frühester Start ${expected}`);
 	});
 
@@ -399,7 +399,7 @@ test.describe('at 1440 px', () => {
 		await page.keyboard.press('y');
 		await expect(sheet).toBeHidden();
 		await expect(
-			section(page, 'betrieb').getByRole('listitem').filter({ hasText: ticket.ref })
+			section(page, 'status').getByRole('listitem').filter({ hasText: ticket.ref })
 		).toContainText('abgebrochen');
 	});
 
@@ -414,7 +414,7 @@ test.describe('at 1440 px', () => {
 		await open(page, '/');
 		await queueRun(db, page, ticket.id, fakeModel);
 
-		const track = section(page, 'spur').locator('article').filter({ hasText: ticket.ref });
+		const track = section(page, 'verlauf').locator('article').filter({ hasText: ticket.ref });
 		await expect(track).toContainText('läuft seit');
 		await expect(track.locator('.steps li').first()).toContainText('no_such_tool');
 		await expect(
@@ -465,7 +465,7 @@ test.describe('at 1440 px', () => {
 		await queueRun(db, page, ticket.id, fakeModel);
 
 		await expect(phaseOf(page, ticket.ref, 'schreibt')).toBeVisible();
-		const track = section(page, 'spur').locator('article').filter({ hasText: ticket.ref });
+		const track = section(page, 'verlauf').locator('article').filter({ hasText: ticket.ref });
 		await expect(track).toContainText('schreibt');
 		await cancelRun(page, db, ticket.id);
 	});
@@ -512,7 +512,7 @@ test.describe('at 1440 px', () => {
 		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
 
 		await expect(
-			section(page, 'spur').locator('article').filter({ hasText: ticket.ref })
+			section(page, 'verlauf').locator('article').filter({ hasText: ticket.ref })
 		).toContainText('read_file');
 		await expect(phaseOf(page, ticket.ref, 'Werkzeug läuft')).toBeVisible();
 		await cancelRun(page, db, ticket.id);
@@ -530,7 +530,7 @@ test.describe('at 1440 px', () => {
 		await queueRun(db, page, ticket.id, fakeModel);
 
 		const inTile = phaseOf(page, ticket.ref, 'arbeitet');
-		const inTrace = section(page, 'spur')
+		const inTrace = section(page, 'verlauf')
 			.locator('article')
 			.filter({ hasText: ticket.ref })
 			.locator('p.detail')
@@ -809,7 +809,7 @@ test.describe('at 1440 px', () => {
 		createRun(db, HUMAN, { ticketId: waiting.id, profileId: profileOnUnreachableHost(db) });
 		try {
 			await open(page, '/');
-			const operations = section(page, 'betrieb');
+			const operations = section(page, 'status');
 			await expect(operations.getByRole('listitem').filter({ hasText: waiting.ref })).toContainText(
 				'alles gestoppt'
 			);

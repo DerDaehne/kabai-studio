@@ -92,19 +92,17 @@ test('a head pivot that fits holds still: only the old and the new active title 
 }) => {
 	await page.setViewportSize(DESKTOP);
 	await open(page, '/');
-	const start = await settledHead(page, 'kabai studio');
+	const start = await settledHead(page, 'Übersicht');
 	expect(start.row.left, 'the title row reaches the screen edge, nothing clips it earlier').toBe(0);
 	expect(start.scroll).toBe(0);
 
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
-	const takt = await settledHead(page, 'takt');
+	const takt = await settledHead(page, 'aktivität');
 	expect(takt.scroll, 'a row that fits does not glide').toBe(0);
 	expect(takt.head.height).toBe(start.head.height);
-	expect(takt.titles.takt.height).toBeGreaterThan(start.titles.takt.height * 1.5);
-	expect(start.titles['kabai studio'].height).toBeGreaterThan(
-		takt.titles['kabai studio'].height * 1.5
-	);
+	expect(takt.titles['aktivität'].height).toBeGreaterThan(start.titles['aktivität'].height * 1.5);
+	expect(start.titles['übersicht'].height).toBeGreaterThan(takt.titles['übersicht'].height * 1.5);
 	for (const other of ['board', 'projekte', 'einstellungen']) {
 		expect(takt.titles[other].width, other).toBeCloseTo(start.titles[other].width, 0);
 		expect(takt.titles[other].height, other).toBeCloseTo(start.titles[other].height, 0);
@@ -123,7 +121,7 @@ test('on a phone the head pivot glides by the place of the active title: whole, 
 }) => {
 	await page.setViewportSize(PHONE);
 	await open(page, '/');
-	const start = await settledHead(page, 'kabai studio');
+	const start = await settledHead(page, 'Übersicht');
 	expect(start.scroll, 'the first title shows the start of the strip').toBe(0);
 
 	await titleOf(page, 'board').click();
@@ -131,7 +129,7 @@ test('on a phone the head pivot glides by the place of the active title: whole, 
 	const board = await settledHead(page, 'board');
 	expect(board.scroll, 'a row that does not fit glides').toBeGreaterThan(0);
 	expectWholeTitle(board, 'board');
-	expect(board.titles.takt.left, 'the title before is in reach').toBeGreaterThanOrEqual(
+	expect(board.titles['aktivität'].left, 'the title before is in reach').toBeGreaterThanOrEqual(
 		board.row.left - 1
 	);
 	expect(board.head.height).toBe(start.head.height);
@@ -155,10 +153,10 @@ test('on a phone the head pivot glides by the place of the active title: whole, 
 test('the focus ring of the active head title is not cut off by its row', async ({ page }) => {
 	await page.setViewportSize(DESKTOP);
 	await open(page, '/');
-	await settledHead(page, 'kabai studio');
+	await settledHead(page, 'Übersicht');
 	await page.keyboard.press('Tab'); // skip link
 	await page.keyboard.press('Tab'); // first title, the active one
-	await expect(titleOf(page, 'kabai studio')).toBeFocused();
+	await expect(titleOf(page, 'Übersicht')).toBeFocused();
 	const clip = await page.evaluate(() => {
 		const nav = document.querySelector('nav[aria-label="Ansichten"]')!;
 		const link = nav.querySelector('[aria-current]')!;
@@ -180,9 +178,9 @@ test('the focus ring of the active head title is not cut off by its row', async 
 
 // what fits on the bar, and what moved into "mehr" with its words
 for (const [viewport, commands, moved] of [
-	[PHONE, ['zurück', 'befehl', 'mehr'], ['anhalten', 'not-aus', 'tasten']],
-	[DESKTOP, ['anhalten', 'not-aus', 'befehl', 'tasten'], []],
-	[ULTRAWIDE, ['anhalten', 'not-aus', 'befehl', 'tasten'], []]
+	[PHONE, ['zurück', 'befehl', 'mehr'], ['anhalten', 'alles stoppen', 'tasten']],
+	[DESKTOP, ['anhalten', 'alles stoppen', 'befehl', 'tasten'], []],
+	[ULTRAWIDE, ['anhalten', 'alles stoppen', 'befehl', 'tasten'], []]
 ] as const) {
 	test(`at ${viewport.width} px the app bar sits on the bottom edge with the runner state as a word and labelled commands that open the keys and the command line`, async ({
 		page
@@ -235,7 +233,7 @@ for (const [viewport, commands, moved] of [
 
 test('the command sheet closes when the browser goes back to another page', async ({ page }) => {
 	await open(page, '/');
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await page.keyboard.press(':');
 	const sheet = page.getByRole('dialog', { name: 'Befehlszeile' });
@@ -247,7 +245,7 @@ test('the command sheet closes when the browser goes back to another page', asyn
 
 test('the keys sheet closes when the browser goes back to another page', async ({ page }) => {
 	await open(page, '/');
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await page.keyboard.press('?');
 	const sheet = page.getByRole('dialog', { name: 'Alle Tasten' });
@@ -292,8 +290,8 @@ for (const [act, name] of [
 	}) => {
 		await open(page, '/');
 		await actRightAfterAddressChange(page, act);
-		await titleOf(page, 'takt').click();
-		await expect(titleOf(page, 'takt')).toHaveAttribute('aria-current', 'page');
+		await titleOf(page, 'aktivität').click();
+		await expect(titleOf(page, 'aktivität')).toHaveAttribute('aria-current', 'page');
 		await twoFrames(page); // the navigation ends (afterNavigate) after the new page has rendered
 		// open, not visible: a closing sheet stays visible while it slides away
 		await expect(page.getByRole('dialog', { name })).toHaveJSProperty('open', true);
@@ -304,7 +302,7 @@ test('the halt confirmation sheet closes when the browser goes back to another p
 	page
 }) => {
 	await open(page, '/');
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await appBarOf(page).getByRole('button', { name: 'anhalten' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Alle Agents anhalten?' });
@@ -319,7 +317,7 @@ test('on a phone zurück is the first command and goes back to where you came fr
 }) => {
 	await page.setViewportSize(PHONE);
 	await open(page, '/');
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await appBarOf(page).getByRole('button', { name: 'zurück' }).click();
 	await expect(page).toHaveURL('/');
@@ -330,7 +328,7 @@ test.describe('halting from the app bar', () => {
 		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
 	});
 
-	test('anhalten and not-aus halt every run with one click and a confirmation; the banner names the halt in a word and its Fortsetzen resumes', async ({
+	test('anhalten and alles stoppen halt every run with one click and a confirmation; the banner names the halt in a word and its Fortsetzen resumes', async ({
 		page
 	}) => {
 		await page.setViewportSize(DESKTOP);
@@ -348,11 +346,11 @@ test.describe('halting from the app bar', () => {
 		await expect(banner).toBeHidden();
 		await expect(runnerOf(page)).toHaveText('frei');
 
-		await bar.getByRole('button', { name: 'not-aus' }).click();
+		await bar.getByRole('button', { name: 'alles stoppen' }).click();
 		await page.getByRole('button', { name: 'Stoppen (y)' }).click();
 		await expect(words).toHaveText('Gestoppt 0 wartend');
 		await expect(banner).toHaveAttribute('data-status', 'error');
-		await expect(runnerOf(page)).toHaveText('not-aus');
+		await expect(runnerOf(page)).toHaveText('gestoppt');
 
 		await page.keyboard.press(':');
 		await page.keyboard.type('fortsetzen all');
@@ -406,7 +404,7 @@ test('a change of place turns the page like a turnstile; a change within the sam
 	await page.addInitScript(recordViewTransitions);
 	await open(page, '/');
 
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await expect.poll(() => viewTransitions(page)).toHaveLength(1);
 	expect((await viewTransitions(page))[0]).toEqual(
@@ -490,7 +488,7 @@ test('a new place starts at the top, back restores the scroll position, also fro
 	const bar = (await appBarOf(page).boundingBox())!;
 	expect(Math.round(bar.y + bar.height), 'the app bar stays on the bottom edge').toBe(600);
 
-	await titleOf(page, 'takt').click();
+	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await expect.poll(scrollY).toBe(0);
 	await page.goBack();
@@ -543,7 +541,7 @@ test('the start view is called kabai studio everywhere, and g s still leads ther
 	await page.keyboard.press('g');
 	await page.keyboard.press('s');
 	await expect(page).toHaveURL('/');
-	await expect(titleOf(page, 'kabai studio')).toHaveAttribute('aria-current', 'page');
+	await expect(titleOf(page, 'Übersicht')).toHaveAttribute('aria-current', 'page');
 
 	await page.goto('/no-such-page'); // not a `live`-signed-in page, so checked without the ? overview
 	await expect(page.getByText(/Stellwerk/)).toHaveCount(0);

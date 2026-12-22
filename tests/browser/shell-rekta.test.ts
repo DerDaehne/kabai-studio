@@ -66,7 +66,7 @@ for (const viewport of [PHONE, DESKTOP]) {
 
 		await more.click();
 		const menu = page.getByRole('menu');
-		await expect(menu.getByRole('menuitem')).toHaveText(['anhalten', 'not-aus', 'tasten']);
+		await expect(menu.getByRole('menuitem')).toHaveText(['anhalten', 'alles stoppen', 'tasten']);
 		await page.keyboard.press('Escape');
 		await expect(menu).toBeHidden();
 		await more.click();
@@ -209,7 +209,7 @@ test('a pause shows in the banner as a polite status, a stop as an alert; the ba
 	await expect(bar).not.toHaveAttribute('data-rk-state', /./);
 	await expect.poll(() => bannerHeight(page)).toBe(0);
 
-	await bar.getByRole('button', { name: 'not-aus' }).click();
+	await bar.getByRole('button', { name: 'alles stoppen' }).click();
 	await page.getByRole('button', { name: 'Stoppen (y)' }).click();
 	await expect(banner(page).locator('[role="alert"]')).toContainText('Gestoppt');
 	await expect(banner(page).locator('[role="status"]')).toBeEmpty();

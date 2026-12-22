@@ -339,7 +339,7 @@ test('a run that holds for an answer stands in läuft with its state', async ({
 
 	const row = page.getByTestId('live-column').locator('li', { hasText: ticket.ref });
 	await expect(row).toBeVisible();
-	await expect(row).toContainText('hält');
+	await expect(row).toContainText('wartet auf dich');
 });
 
 test('the live column shows the tool of the latest step as the ticker line', async ({

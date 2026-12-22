@@ -146,22 +146,22 @@ test('the pivot offers frage only while a question is open, with counts, and h, 
 	const names = await page.getByRole('tab').allTextContents();
 	expect(names.map((name) => name.replace(/\s+/g, ' ').trim())).toEqual([
 		'frage 1',
-		'spur 1',
-		'akte 1',
-		'runs 1'
+		'verlauf 1',
+		'details 1',
+		'durchläufe 1'
 	]);
 	await expect(selectedTab(page)).toContainText('frage');
 	await expect(page.getByRole('tabpanel')).toContainText(QUESTION);
 
 	await page.keyboard.press('l');
-	await expect(selectedTab(page)).toContainText('spur');
+	await expect(selectedTab(page)).toContainText('verlauf');
 	await page.keyboard.press('l');
-	await expect(selectedTab(page)).toContainText('akte');
+	await expect(selectedTab(page)).toContainText('details');
 	await page.keyboard.press('h');
-	await expect(selectedTab(page)).toContainText('spur');
-	await tab(page, /^spur/).focus();
+	await expect(selectedTab(page)).toContainText('verlauf');
+	await tab(page, /^verlauf/).focus();
 	await page.keyboard.press('ArrowRight');
-	await expect(selectedTab(page)).toContainText('akte');
+	await expect(selectedTab(page)).toContainText('details');
 	await expect(selectedTab(page)).toBeFocused();
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
@@ -178,9 +178,9 @@ test('the pivot offers frage only while a question is open, with counts, and h, 
 	await open(page, plain.path);
 	const plainNames = await page.getByRole('tab').allTextContents();
 	expect(plainNames.map((name) => name.replace(/\s+/g, ' ').trim().replace(/ \d+$/, ''))).toEqual([
-		'spur',
-		'akte',
-		'runs'
+		'verlauf',
+		'details',
+		'durchläufe'
 	]);
 });
 
@@ -192,9 +192,9 @@ test('a switch slides the facet in from the side of its place in the order', asy
 	await open(page, ticket.path);
 	const slideFrom = () =>
 		page.locator('[data-panorama]').evaluate((row) => row.style.getPropertyValue('--slide-from'));
-	await tab(page, /^runs/).click();
+	await tab(page, /^durchläufe/).click();
 	expect(await slideFrom(), 'a later facet comes from the right').toBe('1');
-	await tab(page, /^akte/).click();
+	await tab(page, /^details/).click();
 	expect(await slideFrom(), 'an earlier facet comes from the left').toBe('-1');
 });
 
@@ -207,11 +207,11 @@ test.describe('the facet in the address', () => {
 		await open(page, '/board');
 		await page.getByRole('link', { name: 'Facet in the address' }).click();
 		await expect(page).toHaveURL(new RegExp(`${ticket.path}$`));
-		await expect(selectedTab(page)).toContainText('akte');
+		await expect(selectedTab(page)).toContainText('details');
 		const entries = () => page.evaluate(() => history.length);
 		const before = await entries();
 
-		await tab(page, /^runs/).click();
+		await tab(page, /^durchläufe/).click();
 		await expect(page).toHaveURL(`${ticket.path}?facet=runs`);
 		await page.keyboard.press('h');
 		await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
@@ -220,13 +220,13 @@ test.describe('the facet in the address', () => {
 		expect(await entries(), 'switching facets adds no history entry').toBe(before);
 
 		await page.reload();
-		await expect(selectedTab(page)).toContainText('spur');
+		await expect(selectedTab(page)).toContainText('verlauf');
 
 		await page.goBack();
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Board'); // a forward during the turn back is lost
 		await page.goForward();
 		await expect(page).toHaveURL(`${ticket.path}?facet=spur`);
-		await expect(selectedTab(page)).toContainText('spur');
+		await expect(selectedTab(page)).toContainText('verlauf');
 	});
 
 	test('the first HTML already shows the facet of the address', async ({ browser, seedTicket }) => {
@@ -248,18 +248,18 @@ test.describe('the facet in the address', () => {
 	}) => {
 		const plain = seedTicket('Opens on the file');
 		await open(page, plain.path);
-		await expect(selectedTab(page)).toContainText('akte');
+		await expect(selectedTab(page)).toContainText('details');
 
 		const ended = seedTicket('Opens on the trace');
 		await endedTicket(page, db, fakeModel, ended);
 		await open(page, ended.path);
-		await expect(selectedTab(page)).toContainText('spur');
+		await expect(selectedTab(page)).toContainText('verlauf');
 
 		const [run] = runIds(db, ended.id);
 		await open(page, `${ended.path}?run=${run}`);
-		await expect(selectedTab(page)).toContainText('spur');
+		await expect(selectedTab(page)).toContainText('verlauf');
 		await expect(page.getByRole('heading', { name: `Durchlauf ${run}` })).toBeVisible();
-		await tab(page, /^akte/).click();
+		await tab(page, /^details/).click();
 		await expect(page).toHaveURL(`${ended.path}?run=${run}&facet=akte`);
 
 		const asking = seedTicket('Opens on the question');
@@ -267,7 +267,7 @@ test.describe('the facet in the address', () => {
 		await open(page, asking.path);
 		await expect(selectedTab(page)).toContainText('frage');
 		await open(page, `${asking.path}?facet=akte`);
-		await expect(selectedTab(page)).toContainText('akte');
+		await expect(selectedTab(page)).toContainText('details');
 	});
 });
 
@@ -279,11 +279,11 @@ test('a live change leaves the facet in front where it is, even when the default
 }) => {
 	const ticket = seedTicket('Stays where it is');
 	await open(page, ticket.path);
-	await expect(selectedTab(page)).toContainText('akte');
+	await expect(selectedTab(page)).toContainText('details');
 
 	await askingTicket(page, db, fakeModel, ticket);
 	await expect(tab(page, /^frage/)).toBeVisible();
-	await expect(selectedTab(page)).toContainText('akte');
+	await expect(selectedTab(page)).toContainText('details');
 	await expect(page).toHaveURL(ticket.path);
 });
 
@@ -431,7 +431,7 @@ test.describe('motion', () => {
 
 	test('a switch slides the facet in while motion is on', async ({ page, seedTicket }) => {
 		await open(page, seedTicket('Moving facets').path);
-		await tab(page, /^runs/).click();
+		await tab(page, /^durchläufe/).click();
 		expect(await panelAnimations(page)).toBeGreaterThan(0);
 	});
 
@@ -439,8 +439,8 @@ test.describe('motion', () => {
 		test(`a switch jumps when ${reason}`, async ({ page, seedTicket }) => {
 			await reduce(page);
 			await open(page, seedTicket('Still facets').path);
-			await tab(page, /^runs/).click();
-			await expect(selectedTab(page)).toContainText('runs');
+			await tab(page, /^durchläufe/).click();
+			await expect(selectedTab(page)).toContainText('durchläufe');
 			await page.evaluate(
 				() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
 			);
@@ -490,7 +490,7 @@ test('a switch keeps the scroll position of the window', async ({ page, db, seed
 	await page.evaluate((y) => scrollTo(0, y), target);
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(target);
 	await page.keyboard.press('l');
-	await expect(selectedTab(page)).toContainText('runs');
+	await expect(selectedTab(page)).toContainText('durchläufe');
 	await page.waitForTimeout(300);
 	expect(await page.evaluate(() => scrollY)).toBe(target);
 });
@@ -510,10 +510,10 @@ test('a run link in the runs facet brings its trace in front, and back returns t
 		.first()
 		.click();
 	await expect(page).toHaveURL(/\?run=\d+&facet=spur$/);
-	await expect(selectedTab(page)).toContainText('spur');
+	await expect(selectedTab(page)).toContainText('verlauf');
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=runs`);
-	await expect(selectedTab(page)).toContainText('runs');
+	await expect(selectedTab(page)).toContainText('durchläufe');
 });
 
 test('a question answered elsewhere takes frage away and the default facet comes to the front', async ({
@@ -562,11 +562,11 @@ test('back to the file at 1440 px brings the facet and the scroll position of th
 	await open(page, `${ticket.path}?facet=akte`);
 	await page.evaluate(() => scrollTo(0, 400));
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
-	await page.getByRole('link', { name: 'takt' }).first().click();
+	await page.getByRole('link', { name: 'aktivität' }).first().click();
 	await expect(page).toHaveURL('/activity');
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
-	await expect(selectedTab(page)).toContainText('akte');
+	await expect(selectedTab(page)).toContainText('details');
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
 });
 
@@ -581,13 +581,13 @@ test('going back before the next view is drawn leaves the file and its scroll po
 	await open(page, `${ticket.path}?facet=akte`);
 	await page.evaluate(() => scrollTo(0, 400));
 	await holdNextViewTransition(page);
-	await page.getByRole('link', { name: 'takt' }).first().click();
+	await page.getByRole('link', { name: 'aktivität' }).first().click();
 	await expect(page).toHaveURL('/activity');
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
 	await releaseViewTransition(page);
 	await expect(page.getByRole('heading', { level: 1, name: /^Aktivität/ })).toHaveCount(0);
-	await expect(selectedTab(page)).toContainText('akte');
+	await expect(selectedTab(page)).toContainText('details');
 	expect(await page.evaluate(() => scrollY)).toBe(400);
 });
 
@@ -597,9 +597,9 @@ test('the facet heading stays in the outline when the tabs show, so no level is 
 }) => {
 	await page.setViewportSize({ width: 375, height: 667 });
 	await open(page, `${seedTicket('Outline').path}?facet=akte`);
-	await expect(page.getByRole('heading', { level: 2, name: /^akte/ })).toHaveCount(1);
+	await expect(page.getByRole('heading', { level: 2, name: /^details/ })).toHaveCount(1);
 	const hidden = await page
-		.getByRole('heading', { level: 2, name: /^akte/ })
+		.getByRole('heading', { level: 2, name: /^details/ })
 		.evaluate((el) => el.getBoundingClientRect().width);
 	expect(hidden, 'visually hidden, not laid out').toBeLessThanOrEqual(1);
 });
