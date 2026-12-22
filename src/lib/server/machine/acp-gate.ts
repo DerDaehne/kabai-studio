@@ -3,7 +3,7 @@
 // never the line it received. This checks the protocol only; it is no sandbox for the agent process.
 // Node builtins only: server.ts loads this file directly, without Vite.
 import { lstatSync, realpathSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_FRAME_BYTES, type AcpMessage, type RunnerAcpFrame } from '../runner-protocol.ts';
 
@@ -232,14 +232,17 @@ function spellings(path: string): string[] {
 const replaceAll = (value: string, rules: Rule[]) =>
 	rules.reduce((result, { find, put }) => result.replace(find, () => put), value);
 
-class Secrets {
+export class Secrets {
 	private readonly token: string;
 	/** Rules that are right however the text goes on; the others need to see what follows. */
 	private readonly certain: Rule[];
 	private readonly all: Rule[];
 	private readonly starts: string[];
 
-	constructor(token: string, worktrees: string[]) {
+	/** `worktrees` are the ways to name the one worktree folder. */
+	constructor(token: string, worktreeNames: string[]) {
+		// the longer name first: the shorter may be its end, as with a real path behind a link
+		const worktrees = [...new Set(worktreeNames)].sort((a, b) => b.length - a.length);
 		const rule = (needle: string, put: string, after = ''): Rule => ({
 			find: new RegExp(literal(needle) + after, 'gu'),
 			put
@@ -258,7 +261,9 @@ class Secrets {
 				.flatMap((parent) => spellings(`${parent}/`))
 				.map((needle) => rule(needle, '../'))
 		];
-		this.starts = [token, ...inside];
+		// a dot after the folder may still turn out to begin `.bak`, so it is held back with the path
+		const dotted = worktrees.flatMap(spellings).map((needle) => `${needle}.x`);
+		this.starts = [token, ...inside, ...dotted];
 	}
 
 	/** Every string and every key of a value, without the token and the worktree path. */
@@ -298,18 +303,14 @@ const PATH_KEYS = ['filepath', 'filePath', 'path', 'file_path'];
 const isWithin = (root: string, path: string) => path === root || path.startsWith(root + sep);
 const namesGit = (path: string) => path.toLowerCase().split(sep).includes('.git');
 
-/** Where a path leads, a file that does not exist yet by its nearest existing folder. Null if that is unclear. */
+/** Where a path leads; for a file that does not exist yet, where its nearest existing folder does. Null if unclear. */
 function realTarget(path: string): string | null {
-	const missing: string[] = [];
 	let existing = path;
 	try {
 		// throws for every other reason than absence: too long, below a file, a NUL byte, no permission
-		while (!lstatSync(existing, { throwIfNoEntry: false })) {
-			missing.unshift(basename(existing));
-			existing = dirname(existing);
-		}
+		while (!lstatSync(existing, { throwIfNoEntry: false })) existing = dirname(existing);
 		// throws for a link to nowhere, too: writing to it would create its target
-		return join(realpathSync(existing), ...missing);
+		return realpathSync(existing);
 	} catch {
 		return null;
 	}
@@ -381,7 +382,7 @@ class Gate {
 			url: new URL('/mcp', studioOrigin).href,
 			headers: [{ name: 'Authorization', value: `Bearer ${token}` }]
 		};
-		this.secrets = new Secrets(token, [...new Set([this.worktree, this.realWorktree])]);
+		this.secrets = new Secrets(token, [this.worktree, this.realWorktree]);
 	}
 
 	// ---- studio to agent

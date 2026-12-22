@@ -591,6 +591,23 @@ describe('the worktree path', () => {
 		expect(rewritten(`${link}/KS-1/a ${worktree}/b`)).toBe('./a ./b');
 	});
 
+	it('replaces the real name first when the name through the link is its end', () => {
+		const link = join(sandbox, 'short');
+		const real = join(sandbox, 'private', link);
+		mkdirSync(join(real, 'KS-1'), { recursive: true });
+		symlinkSync(real, link);
+		gate = newGate({ worktree: join(link, 'KS-1') });
+		expect(rewritten(`${real}/KS-1/a ${link}/KS-1/b`)).toBe('./a ./b');
+		expect(rewritten(`${real}/KS-1 ${real}/other`)).toBe('. ../other');
+	});
+
+	it.each([
+		['.', 'bak'],
+		['.b', 'ak']
+	])('keeps a sibling together whose name arrives as %j and %j', (first, rest) => {
+		expect(streamed([`at ${worktree}`, first, rest])).toBe('at ../KS-1.bak');
+	});
+
 	const streamed = (pieces: string[]) => {
 		openSession();
 		const frames = pieces.flatMap((piece) => sent(gate.fromAgent(chunk(piece))));
