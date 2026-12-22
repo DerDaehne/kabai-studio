@@ -234,18 +234,17 @@ async function assertReusable(
 	commonDir: string
 ): Promise<void> {
 	const complete = listed && !listed.prunable && listed.lockReason !== 'initializing';
-	if (!complete || listed.branch !== branchRef || !(await lstat(path)).isDirectory())
+	if (!complete || !(await lstat(path)).isDirectory())
 		throw conflict(path, `Not a complete worktree of this repository on ${branchRef}`);
 	const output = await git(path, [
 		'rev-parse',
 		'--path-format=absolute',
-		'--show-toplevel',
 		'--git-common-dir',
 		'--symbolic-full-name',
 		'HEAD'
 	]);
-	const [topLevel, ownCommonDir, head] = output.split('\n');
-	if (topLevel !== path || ownCommonDir !== commonDir || head !== branchRef)
+	const [ownCommonDir, head] = output.split('\n');
+	if (ownCommonDir !== commonDir || head !== branchRef)
 		throw conflict(path, 'The folder points to another repository or branch');
 }
 

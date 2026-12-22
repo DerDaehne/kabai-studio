@@ -8,8 +8,10 @@ import {
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 	statSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -312,6 +314,31 @@ describe('worktree_conflict', () => {
 
 		expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain('prunable');
 		expect(existsSync(target())).toBe(false);
+	});
+
+	it('is reported for a symlink at the target, even one that leads to the worktree', async () => {
+		await prepare();
+		renameSync(target(), join(sandbox, 'moved'));
+		symlinkSync(join(sandbox, 'moved'), target());
+
+		await conflictsWith();
+	});
+
+	it('is reported when the worktree folder now belongs to another repository on the same branch', async () => {
+		await prepare();
+		const other = newRepository(join(sandbox, 'other'));
+		git(other, 'worktree', 'add', '-q', '-b', 'studio/KS-12', join(sandbox, 'theirs'));
+		writeFileSync(join(target(), '.git'), readFileSync(join(sandbox, 'theirs', '.git')));
+
+		await conflictsWith();
+	});
+
+	it('is reported for a deleted worktree that was left on a detached HEAD', async () => {
+		await prepare();
+		git(target(), 'switch', '-q', '--detach');
+		rmSync(target(), { recursive: true });
+
+		await conflictsWith();
 	});
 
 	it('is reported while the user has the ticket branch checked out', async () => {
