@@ -1888,10 +1888,13 @@ describe('migration 024: agent on a machine', () => {
 			INSERT INTO columns (id, project_id, step, name, position) VALUES (10, 1, 'implement', 'impl', 0);
 			INSERT INTO tickets (id, project_id, number, column_id, title, position) VALUES
 				(1, 1, 1, 10, 'a', 0), (2, 1, 2, 10, 'b', 1), (3, 1, 3, 10, 'c', 2), (4, 1, 4, 10, 'd', 3);
-			INSERT INTO agent_profiles (id, name, executor, provider, model, pool, extra_prompt, max_steps) VALUES
-				(1, 'Plain', 'builtin', 'openai-compatible', 'm', 'local', 'keep me', 7),
-				(2, 'Local on a machine', 'builtin', 'openai-compatible', 'm', 'runner:box', '', NULL),
-				(3, 'Cloud on a machine', 'builtin', 'anthropic', 'm', 'runner:box', '', NULL);
+			INSERT INTO agent_profiles (id, name, executor, provider, base_url, model, api_key_ref, params, extra_prompt,
+					permission_policy, max_steps, max_tokens, created_at, updated_at, pool) VALUES
+				(1, 'Every field', 'builtin', 'openai-compatible', 'http://model.test/v1', 'm', 'secret:key',
+					'{"temperature":0}', 'keep me', '{"shell":"ask"}', 7, 900, '2025-02-03 04:05:06', '2025-03-04 05:06:07', 'local');
+			INSERT INTO agent_profiles (id, name, executor, provider, model, pool) VALUES
+				(2, 'Local on a machine', 'builtin', 'openai-compatible', 'm', 'runner:box'),
+				(3, 'Cloud on a machine', 'builtin', 'anthropic', 'm', 'runner:box');
 			INSERT INTO agent_profiles (id, name, executor, command, args, pool) VALUES
 				(4, 'Old agent', 'acp', 'agent', '["--acp"]', 'runner:box');
 			INSERT INTO runs (id, ticket_id, column_id, agent_profile_id, trigger, state, token_hash, started_at, finished_at, halted) VALUES
@@ -1913,34 +1916,24 @@ describe('migration 024: agent on a machine', () => {
 		return db;
 	}
 
-	it('keeps builtin profiles, moves those of a machine pool back to the server and drops acp profiles', () => {
+	it('keeps every column of builtin profiles, moves those of a machine pool back to the server and drops acp profiles', () => {
 		const db = databaseAt023();
+		const builtin = db
+			.prepare("SELECT * FROM agent_profiles WHERE executor = 'builtin' ORDER BY id")
+			.all();
+		const pools: Record<number, string> = { 1: 'local', 2: 'local', 3: 'cloud' };
 
 		expect(migrate(db, shippedBefore('/migrations/025'))).toEqual([
 			'024_machine_profiles_and_workspaces.sql'
 		]);
 
-		expect(
-			db.prepare('SELECT id, name, pool, agent, extra_prompt, max_steps FROM agent_profiles').all()
-		).toEqual([
-			{ id: 1, name: 'Plain', pool: 'local', agent: null, extra_prompt: 'keep me', max_steps: 7 },
-			{
-				id: 2,
-				name: 'Local on a machine',
-				pool: 'local',
+		expect(db.prepare('SELECT * FROM agent_profiles ORDER BY id').all()).toEqual(
+			builtin.map(({ command: _command, args: _args, ...kept }) => ({
+				...kept,
 				agent: null,
-				extra_prompt: '',
-				max_steps: null
-			},
-			{
-				id: 3,
-				name: 'Cloud on a machine',
-				pool: 'cloud',
-				agent: null,
-				extra_prompt: '',
-				max_steps: null
-			}
-		]);
+				pool: pools[kept.id as number]
+			}))
+		);
 		expect(db.prepare('SELECT machine, workspace FROM projects').all()).toEqual([
 			{ machine: null, workspace: null }
 		]);
@@ -1969,9 +1962,19 @@ describe('migration 024: agent on a machine', () => {
 			{ id: 7, profile: null, state: 'paused', halted: 0 },
 			{ id: 8, profile: null, state: 'succeeded', halted: 0 }
 		]);
+		const ended = (run: number, what: string) => ({
+			run_id: run,
+			body:
+				`Run ${run} ${what}, weil Coding-Agent-Profile jetzt einen Agent auf einem Rechner nennen und das alte Profil entfällt.\n` +
+				'Ausweg: Lege unter Einstellungen → Agent-Profile ein neues an und starte mit „los“.'
+		});
 		expect(
-			db.prepare("SELECT run_id FROM comments WHERE author_kind = 'system' ORDER BY id").all()
-		).toEqual([{ run_id: 2 }, { run_id: 3 }, { run_id: 4 }]);
+			db.prepare("SELECT run_id, body FROM comments WHERE author_kind = 'system' ORDER BY id").all()
+		).toEqual([
+			ended(2, '(angehalten) wird nicht fortgesetzt'),
+			ended(3, 'wurde abgebrochen'),
+			ended(4, 'wurde abgebrochen')
+		]);
 		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 		expect(db.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }]);
 		expect(migrate(db, shippedBefore('/migrations/025'))).toEqual([]);
