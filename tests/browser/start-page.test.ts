@@ -699,12 +699,14 @@ test.describe('at 1440 px', () => {
 		seedTicket,
 		fakeModel
 	}) => {
-		fakeModel.reply({ call }, { call }, 'hang');
+		const steps = Promise.withResolvers<void>();
+		fakeModel.reply({ call, after: steps.promise }, { call }, 'hang');
 		const ticket = seedTicket('Lost events');
 		await open(page, '/');
 		await queueRun(db, page, ticket.id, fakeModel);
+		await runAsksTheModel(page, fakeModel);
+		steps.resolve();
 		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
-		await page.waitForTimeout(500);
 		db.prepare('DELETE FROM run_events WHERE run_id = ?').run(runIdOf(db, ticket.id));
 
 		const reloads = countReloads(page);
