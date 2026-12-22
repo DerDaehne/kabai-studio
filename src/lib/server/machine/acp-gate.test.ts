@@ -755,6 +755,10 @@ describe('inWorktree', () => {
 			'rawInput outside beside locations inside',
 			() => ({ ...at('src'), rawInput: { path: '/etc' } })
 		],
+		[
+			'rawInput.filePath outside beside locations inside',
+			() => ({ ...at('src'), rawInput: { filePath: '/etc/passwd' } })
+		],
 		['a diff outside', () => ({ ...at('src'), content: [{ type: 'diff', path: '/etc/a' }] })],
 		['a way up', (root) => at(`${root}/../x`)],
 		['a way up that ends inside', () => at('src/../src/a.ts')],
