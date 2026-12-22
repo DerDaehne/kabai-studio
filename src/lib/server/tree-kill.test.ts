@@ -1,4 +1,7 @@
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	aliveOf,
 	endTestProcesses,
@@ -6,7 +9,7 @@ import {
 	startAgentTree,
 	startOutsider
 } from './agent-tree.fixture';
-import { KILL_GRACE_MS, killTree, processTable } from './tree-kill';
+import { KILL_GRACE_MS, killTree, processTable, watchTree } from './tree-kill';
 
 afterEach(endTestProcesses);
 afterAll(removeAgentScripts);
@@ -249,5 +252,135 @@ describe('killTree against a given process table', () => {
 		const result = await killTree(agent, { ps: psSequence([[1, 0, BOOT]]), kill, graceMs: 0 });
 		expect(signals).toEqual([]);
 		expect(result).toEqual({ tree: [], sigkilled: [], left: [], degraded: false });
+	});
+});
+
+describe.runIf(process.platform === 'linux')('processTable on Linux', () => {
+	it('reads parent and start time of a process whose name holds spaces and parentheses, the same in any time zone and without ps', async () => {
+		const child = spawn(
+			process.execPath,
+			['-e', "process.title = 'a) Z 1 (b'; console.log(); setInterval(() => {}, 1000)"],
+			{ stdio: ['ignore', 'pipe', 'ignore'] }
+		);
+		try {
+			await once(child.stdout!, 'data');
+			const first = (await processTable())!.get(child.pid!)!;
+			vi.stubEnv('TZ', 'Asia/Tokyo');
+			vi.stubEnv('PATH', '');
+			const second = (await processTable())!.get(child.pid!)!;
+
+			expect(first).toEqual({ pid: child.pid, ppid: process.pid, started: expect.any(String) });
+			expect(first.started).toMatch(/^\d+$/);
+			expect(second).toEqual(first);
+		} finally {
+			vi.unstubAllEnvs();
+			child.kill('SIGKILL');
+		}
+	});
+});
+
+describe('killTree after the agent is gone', () => {
+	it('ends what an agent left behind that was ended by hand, the child in a session of its own too', async () => {
+		const tree = await startAgentTree();
+		const agent = (await processTable())!.get(tree.agent)!;
+		watchTree(agent, { intervalMs: 50 });
+		await sleep(400);
+
+		process.kill(tree.agent, 'SIGKILL');
+		await vi.waitFor(async () => expect(await aliveOf(tree)).not.toContain(tree.agent));
+		expect(await aliveOf(tree)).toHaveLength(3);
+		const result = await killTree(agent);
+
+		expect(result.left).toEqual([]);
+		expect(await aliveOf(tree)).toEqual([]);
+	});
+});
+
+describe('killTree and what it remembers, against a given process table', () => {
+	const STARTED = 'Sun Oct 18 17:00:00 2026';
+	const CHILD = 'Sun Oct 18 17:00:01 2026';
+	const LATER = 'Sun Oct 18 17:00:09 2026';
+
+	it('neither signals nor keeps a remembered PID that another process has by now', async () => {
+		const agent = { pid: 700, started: STARTED };
+		const { signals, kill } = recorder();
+		watchTree(agent, {
+			intervalMs: 5,
+			ps: psSequence([
+				[700, 1, STARTED],
+				[701, 700, CHILD],
+				[702, 700, CHILD]
+			])
+		});
+		await sleep(50);
+		const ps = psSequence(
+			[
+				[701, 1, LATER],
+				[702, 1, CHILD]
+			],
+			[[701, 1, LATER]]
+		);
+
+		const result = await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals).toEqual([[702, 'SIGTERM']]);
+		expect(result.left).toEqual([]);
+	});
+
+	it('finds again what outlived an earlier call, though its parent is gone', async () => {
+		const agent = { pid: 800, started: STARTED };
+		const { signals, kill } = recorder();
+		const table = psSequence([
+			[800, 1, STARTED],
+			[801, 800, CHILD]
+		]);
+		let reads = 0;
+		await killTree(agent, {
+			ps: () => (reads++ === 0 ? table() : Promise.reject(new Error('ps failed'))),
+			kill,
+			graceMs: 0
+		});
+		signals.length = 0;
+
+		await killTree(agent, { ps: psSequence([[801, 1, CHILD]], [[1, 0, CHILD]]), kill, graceMs: 0 });
+
+		expect(signals).toEqual([[801, 'SIGTERM']]);
+	});
+
+	it('ends a new child of a survivor that got the PID of a process of the tree that is gone', async () => {
+		const agent = { pid: 900, started: STARTED };
+		const { signals, kill } = recorder();
+		const ps = psSequence(
+			[
+				[900, 1, STARTED],
+				[901, 900, CHILD]
+			],
+			[
+				[900, 1, STARTED],
+				[901, 900, LATER]
+			],
+			[[1, 0, STARTED]]
+		);
+
+		await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals.filter(([, name]) => name === 'SIGKILL').map(([pid]) => pid)).toEqual([
+			900, 901
+		]);
+	});
+
+	it('reports what it cannot see as left when the list is unreadable after the SIGKILL', async () => {
+		const agent = { pid: 950, started: STARTED };
+		const { kill } = recorder();
+		const table = psSequence([[950, 1, STARTED]]);
+		let reads = 0;
+
+		const result = await killTree(agent, {
+			ps: () => (reads++ < 2 ? table() : Promise.reject(new Error('ps failed'))),
+			kill,
+			graceMs: 0
+		});
+
+		expect(result.left.map(({ pid }) => pid)).toEqual([950]);
 	});
 });

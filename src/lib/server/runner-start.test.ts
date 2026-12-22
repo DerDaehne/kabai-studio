@@ -1144,6 +1144,34 @@ describe('foreign code behind the runs seam', () => {
 			await m.running;
 		});
 
+		it('tries the tree again 30 s after a refused kill while studio stays away', async () => {
+			writeConfig('http://127.0.0.1:3000');
+			vi.useFakeTimers();
+			const processes = fakeProcesses(() => Promise.reject(new Error('refused')));
+			const network = fakeNetwork();
+			const running = runnerStartCommand(
+				ctx({
+					createSocket: network.createSocket,
+					agents: new Map([[424242, 'then']]),
+					processes
+				})
+			);
+			const lose = () => network.sockets.at(-1)!.emit('close', 1006, Buffer.alloc(0));
+
+			lose();
+			await vi.advanceTimersByTimeAsync(DEAD_MAN_MS);
+			expect(processes.killTree).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1_000);
+			lose();
+			await vi.advanceTimersByTimeAsync(DEAD_MAN_MS);
+
+			expect(processes.killTree).toHaveBeenCalledTimes(2);
+			processes.killTree.mockResolvedValue(survivor({}));
+			stop.abort();
+			await vi.advanceTimersByTimeAsync(END_AGENTS_TIMEOUT_MS);
+			await running;
+		});
+
 		it('sends no hello while a process outlives SIGKILL, and connects once it is gone', async () => {
 			const processes = fakeProcesses(async () => survivor({ left: [leftover] }));
 			const m = await expectNoHello(
