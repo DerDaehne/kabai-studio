@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MAX_FRAME_BYTES } from '../runner-protocol.ts';
+import { MAX_FRAME_BYTES, parseRunnerFrame, parseServerFrame } from '../runner-protocol.ts';
 import { createAcpGate, type AcpGate, type GateOptions, type Verdict } from './acp-gate.ts';
 
 const TOKEN = 'kab-run-token-0123456789-k';
@@ -331,6 +331,14 @@ describe('answers to the permission requests of the agent', () => {
 		expect(gate.fromStudio(select(1, 'once')).toAgent).toEqual([]);
 	});
 
+	it.each([
+		['both a result and an error', { ...select(1, 'once'), error: {} }],
+		['neither result nor error', { jsonrpc: '2.0', id: 1 }]
+	])('drops an answer with %s', (_name, answer) => {
+		gate.fromAgent(permission(1));
+		expect(gate.fromStudio(answer).toAgent).toEqual([]);
+	});
+
 	it('drops an answer that also carries a method', () => {
 		gate.fromAgent(permission(1));
 		const verdict = gate.fromStudio({ ...select(1, 'once'), method: 'session/load' });
@@ -379,6 +387,14 @@ describe('requests of the agent', () => {
 		});
 		expect(verdict.toStudio[0]).toMatchObject({ type: 'acp', run: 7 });
 	});
+
+	it('speaks in frames both ends of the channel accept', () => {
+		const frame = gate.fromAgent(permission(1)).toStudio[0];
+		expect(parseRunnerFrame(JSON.stringify(frame))).toEqual(frame);
+		const [message] = gate.fromStudio(select(1, 'once')).toAgent;
+		const back = JSON.stringify({ type: 'acp', run: 7, message });
+		expect(parseServerFrame(back)).toMatchObject({ message });
+	});
 });
 
 describe('what of the agent reaches studio', () => {
@@ -399,7 +415,11 @@ describe('what of the agent reaches studio', () => {
 		['a permission request without id', notification('session/request_permission', {})],
 		['an update without session', notification('session/update', { update: {} })],
 		['an answer nobody asked for', response(1, { sessionId: MAIL })],
-		['a batch', [chunk(MAIL)]]
+		['a batch', [chunk(MAIL)]],
+		[
+			'another notification shaped like an update',
+			notification('session/other', { sessionId: 's1', update: { sessionUpdate: 'plan' } })
+		]
 	])('does not include %s', (_name, message) => {
 		expect(gate.fromAgent(message)).toEqual({ toAgent: [], toStudio: [] });
 	});
@@ -547,6 +567,14 @@ describe('the worktree path', () => {
 		expect(sentUpdate(next).content).toEqual({ type: 'text', text: expect.any(String) });
 	});
 
+	it('sends held text before the answer that ends the prompt', () => {
+		openSession();
+		gate.fromStudio(request(9, 'session/prompt', hello));
+		gate.fromAgent(chunk(worktree.slice(0, 5)));
+		const verdict = gate.fromAgent(response(9, { stopReason: 'end_turn' }));
+		expect(sent(verdict)).toMatchObject([{ method: 'session/update' }, { id: 9 }]);
+	});
+
 	it('keeps a stream open over a usage update and ends it at another kind of text', () => {
 		gate.fromAgent(chunk(`a ${worktree.slice(0, 9)}`));
 		expect(
@@ -622,6 +650,8 @@ describe('inWorktree', () => {
 		writeFileSync(join(worktree, 'src', 'a.ts'), 'x');
 		mkdirSync(join(worktree, 'sub', '.git'), { recursive: true });
 		symlinkSync(outside, join(worktree, 'out'));
+		mkdirSync(join(worktree, 'odd'));
+		symlinkSync(join(worktree, 'src'), join(worktree, 'odd', '.git'));
 		symlinkSync(join(outside, 'secret'), join(worktree, 'secret'));
 		symlinkSync(join(outside, 'not-yet'), join(worktree, 'dangling'));
 		symlinkSync(join(worktree, '.git'), join(worktree, 'config'));
@@ -677,6 +707,7 @@ describe('inWorktree', () => {
 		['a nested .git folder', () => at('sub/.git/config')],
 		['.git in other letters', () => at('.GIT/config')],
 		['a link to .git', () => at('config')],
+		['a link named .git', () => at('odd/.git/a.ts')],
 		['a home path', () => at('~/.ssh/id')],
 		['a file URL', (root) => at(`file://${root}/src/a.ts`)],
 		['a shell command', () => ({ kind: 'execute', ...at('src/a.ts') })],
