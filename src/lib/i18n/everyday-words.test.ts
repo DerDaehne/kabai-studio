@@ -106,7 +106,25 @@ const germanServerViolations = () =>
 			.flatMap((text) => violations(file, text, GERMAN))
 	);
 
+/** Messages that read the same in German and English; a new one is otherwise an untranslated text. */
+const SAME_IN_BOTH_LANGUAGES = [
+	'auth.name form.optional shell.place.board keys.goBoard keys.context.board keys.context.ticket',
+	'keys.name.escape keys.name.tab trace.phase.tokens trace.phase.tokenRate start.location.online',
+	'start.section.operations takt.runRecord runners.dialog.code profiles.pool profiles.pool.cloud',
+	'profiles.agent.name profiles.agent.choice projects.workspace.heading projects.workspace.label',
+	'projects.name projects.key variant.software.name step.backlog board.title board.heading',
+	'board.run.profile board.epic ticket.title ticket.facet.file ticket.tasks.heading',
+	'ticket.author.agent ticket.author.system'
+].flatMap((line) => line.split(' '));
+
 describe('everyday words', () => {
+	it('only listed messages read the same in German and English', () => {
+		const same = Object.entries(catalogue('en'))
+			.filter(([key, text]) => catalogue('de')[key as MessageKey] === text)
+			.map(([key]) => key);
+		expect(same).toEqual(SAME_IN_BOTH_LANGUAGES);
+	});
+
 	it('the German catalogue uses none of the replaced words', () => {
 		expect(catalogueViolations('de', GERMAN)).toEqual([]);
 	});

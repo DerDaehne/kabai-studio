@@ -131,6 +131,9 @@ describe('startTicket („los“)', () => {
 			code: 'open_question',
 			hint: expect.stringContaining('Beantworte')
 		});
+		expect(caught(() => startTicket(s.db, user, accepted, profileId)).message).toContain(
+			'liegt in „Freigabe“'
+		);
 		expect(caught(() => startTicket(s.db, user, accepted, profileId))).toMatchObject({
 			code: 'not_in_work',
 			hint: expect.stringContaining('acceptTicket')
