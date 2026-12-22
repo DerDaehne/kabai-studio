@@ -211,7 +211,7 @@ type Rule = { find: RegExp; put: string };
 
 const literal = (needle: string) => needle.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
-/** The ways a path gets written: plain, as a file URL, percent-encoded, inside JSON. Longest first. */
+/** The ways a path gets written: plain, as a file URL, percent-encoded, inside JSON. File URLs come first. */
 function spellings(path: string): string[] {
 	const forms = [
 		path,
@@ -221,7 +221,7 @@ function spellings(path: string): string[] {
 		encodeURI(path)
 	];
 	const all = [...forms.map((form) => `file://${form}`), ...forms];
-	return [...new Set(all)].sort((a, b) => b.length - a.length);
+	return [...new Set(all)];
 }
 
 // One pass is enough because nothing is replaced by nothing: what stands around a removed path cannot join up.
@@ -546,9 +546,7 @@ class Gate {
 			['allow_once', 'reject_once', 'reject_always'].includes(kind as string)
 		);
 		const ids = narrow.map(({ optionId }) => optionId);
-		return new Set(
-			ids.filter((id): id is string => typeof id === 'string' && this.secrets.scrub(id) === id)
-		);
+		return new Set(ids.filter((id): id is string => typeof id === 'string'));
 	}
 
 	private update(verdict: Verdict, params: unknown) {

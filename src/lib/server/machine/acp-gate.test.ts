@@ -445,6 +445,11 @@ describe('what of the agent reaches studio', () => {
 		});
 	});
 
+	it('drops a __proto__ key of free-form input, which a merge at the other end could follow', () => {
+		const rawInput = JSON.parse('{"nested":{"__proto__":{"admin":true}}}') as unknown;
+		expect(wire(gate.fromAgent(toolCall({ rawInput })))).not.toContain('__proto__');
+	});
+
 	it('takes nothing over that an update kind does not name', () => {
 		const verdict = gate.fromAgent(
 			update({ sessionUpdate: 'usage_update', used: 3, size: 9, account: MAIL })
