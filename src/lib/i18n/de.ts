@@ -380,11 +380,43 @@ export const de: Catalogue = {
 		'Andere dürfen {file} ändern, die Datei bestimmt, was auf diesem Rechner läuft.',
 	'cli.runner.start.floorUnsafe.hint': 'Ausführen: chmod 600 {file}',
 	'cli.runner.start.agentStarted':
-		'Run {run}: Agent „{agent}“ im Workspace „{workspace}“ gestartet.',
-	'cli.runner.start.agentExited': 'Run {run}: Der Agent hat sich beendet ({status}).',
-	'cli.runner.start.agentStopped': 'Run {run}: Agent beendet.',
-	'cli.runner.start.agentFailed': 'Run {run}: Agent wegen eines Fehlers beendet ({code}).',
-	'cli.runner.start.runRefused': 'Run {run}: nicht gestartet ({code}).',
+		'Durchlauf {run}: Agent „{agent}“ im Workspace „{workspace}“ gestartet.',
+	'cli.runner.start.agentExited': 'Durchlauf {run}: Der Agent hat sich beendet ({status}).',
+	'cli.runner.start.agentStopped': 'Durchlauf {run}: Agent beendet.',
+	'cli.runner.start.agentFailed': 'Durchlauf {run}: Agent wegen eines Fehlers beendet ({code}).',
+	'cli.runner.start.runRefused': 'Durchlauf {run}: nicht gestartet ({code}). {wayOut}',
+	'cli.runner.start.refusedReason': 'Durchlauf {run}: {reason}',
+	'cli.runner.start.wayOut.workspace_unknown':
+		'Trage den Workspace in runner.json unter „workspaces“ ein und starte den Runner neu.',
+	'cli.runner.start.wayOut.agent_not_allowed':
+		'Trage den Agent in runner.json unter „agents“ ein und starte den Runner neu.',
+	'cli.runner.start.wayOut.unattended_not_allowed':
+		'Setze für den Workspace in runner.json „unattended“: true und starte den Runner neu.',
+	'cli.runner.start.wayOut.run_already_open':
+		'Warte, bis dieser Durchlauf beendet ist, und starte ihn dann erneut.',
+	'cli.runner.start.wayOut.no_free_slot':
+		'Warte, bis ein Durchlauf endet, oder erhöhe „slots“ in runner.json und starte den Runner neu.',
+	'cli.runner.start.wayOut.studio_mcp_unreachable':
+		'Prüfe, ob dieser Rechner die Adresse /mcp von Studio erreicht, und starte den Durchlauf erneut.',
+	'cli.runner.start.wayOut.agent_start_failed':
+		'Setze „command“ des Agents in runner.json auf ein installiertes Programm oder einen absoluten Pfad.',
+	'cli.runner.start.wayOut.process_list_unreadable':
+		'Erlaube dem Runner, die Prozessliste zu lesen (/proc, unter macOS ps), und starte den Durchlauf erneut.',
+	'cli.runner.start.wayOut.spawn_failed':
+		'Prüfe runner.json und die Umgebung des Runners und starte den Durchlauf erneut.',
+	'cli.runner.start.wayOut.invalid_ticket_ref': 'Bringe Studio und Runner auf dieselbe Version.',
+	'cli.runner.start.wayOut.invalid_workspace_key':
+		'Benenne den Workspace in runner.json um: Buchstaben, Ziffern, „_“, „-“ oder „.“.',
+	'cli.runner.start.wayOut.workspace_not_a_repo':
+		'Setze „path“ des Workspaces in runner.json auf den obersten Ordner eines Git-Checkouts.',
+	'cli.runner.start.wayOut.workspace_without_commit':
+		'Lege im Workspace einen ersten Commit an und starte den Durchlauf erneut.',
+	'cli.runner.start.wayOut.worktree_conflict':
+		'Lösche oder verschiebe den oben genannten Ordner, führe im Workspace „git worktree prune“ aus und starte den Durchlauf erneut.',
+	'cli.runner.start.wayOut.repository_runs_programs':
+		'Wenn du der oben genannten Einstellung vertraust, verschiebe sie aus der Git-Konfiguration des Repos in deine globale.',
+	'cli.runner.start.wayOut.git_failed':
+		'Behebe, was git oben meldet, und starte den Durchlauf erneut.',
 	'cli.runner.start.stopped': 'Runner beendet.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio hat einen Frame gesendet, den diese Version nicht annimmt; die Verbindung wird geschlossen.',

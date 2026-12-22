@@ -377,7 +377,37 @@ export const en = {
 	'cli.runner.start.agentExited': 'Run {run}: the agent ended by itself ({status}).',
 	'cli.runner.start.agentStopped': 'Run {run}: agent ended.',
 	'cli.runner.start.agentFailed': 'Run {run}: agent ended because of an error ({code}).',
-	'cli.runner.start.runRefused': 'Run {run}: not started ({code}).',
+	'cli.runner.start.runRefused': 'Run {run}: not started ({code}). {wayOut}',
+	'cli.runner.start.refusedReason': 'Run {run}: {reason}',
+	'cli.runner.start.wayOut.workspace_unknown':
+		'Add the workspace to "workspaces" in runner.json and restart the runner.',
+	'cli.runner.start.wayOut.agent_not_allowed':
+		'Add the agent to "agents" in runner.json and restart the runner.',
+	'cli.runner.start.wayOut.unattended_not_allowed':
+		'Set "unattended": true for the workspace in runner.json and restart the runner.',
+	'cli.runner.start.wayOut.run_already_open': 'Wait until this run has ended, then start it again.',
+	'cli.runner.start.wayOut.no_free_slot':
+		'Wait for a run to end, or raise "slots" in runner.json and restart the runner.',
+	'cli.runner.start.wayOut.studio_mcp_unreachable':
+		'Check that this machine reaches the /mcp address of studio, then start the run again.',
+	'cli.runner.start.wayOut.agent_start_failed':
+		'Set "command" of the agent in runner.json to an installed program or an absolute path.',
+	'cli.runner.start.wayOut.process_list_unreadable':
+		'Let the runner read the process list (/proc, or ps on macOS), then start the run again.',
+	'cli.runner.start.wayOut.spawn_failed':
+		'Check runner.json and the environment of the runner, then start the run again.',
+	'cli.runner.start.wayOut.invalid_ticket_ref': 'Update studio and runner to the same version.',
+	'cli.runner.start.wayOut.invalid_workspace_key':
+		'Rename the workspace in runner.json to letters, digits, "_", "-" or ".".',
+	'cli.runner.start.wayOut.workspace_not_a_repo':
+		'Set "path" of the workspace in runner.json to the top folder of a git checkout.',
+	'cli.runner.start.wayOut.workspace_without_commit':
+		'Make a first commit in the workspace, then start the run again.',
+	'cli.runner.start.wayOut.worktree_conflict':
+		'Delete or move the folder named above, run "git worktree prune" in the workspace, then start the run again.',
+	'cli.runner.start.wayOut.repository_runs_programs':
+		"If you trust the setting named above, move it from the repository's git configuration to your global one.",
+	'cli.runner.start.wayOut.git_failed': 'Fix what git reports above, then start the run again.',
 	'cli.runner.start.stopped': 'Runner stopped.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio sent a frame this version does not accept; the connection is closed.',

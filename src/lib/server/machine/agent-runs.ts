@@ -27,7 +27,12 @@ import {
 	secretValues,
 	studioMcpAnswers
 } from './agent-process.ts';
-import { prepareWorktree, WorktreeError, type Worktree } from './worktree.ts';
+import {
+	prepareWorktree,
+	WorktreeError,
+	type Worktree,
+	type WorktreeErrorCode
+} from './worktree.ts';
 
 /** A longer line is no message any more; the gate shortens what is merely over the frame limit. */
 const MAX_LINE_BYTES = 4 * MAX_FRAME_BYTES;
@@ -84,17 +89,31 @@ type Run = {
 
 type Order = { workspace: Workspace; agent: AgentCommand };
 
-class Refusal extends Error {
-	readonly code: string;
+type RefusalCode =
+	| 'workspace_unknown'
+	| 'agent_not_allowed'
+	| 'unattended_not_allowed'
+	| 'run_already_open'
+	| 'no_free_slot'
+	| 'studio_mcp_unreachable'
+	| 'agent_start_failed'
+	| 'process_list_unreadable'
+	| 'spawn_failed'
+	| WorktreeErrorCode;
 
-	constructor(code: string) {
+class Refusal extends Error {
+	readonly code: RefusalCode | 'agent_may_still_run';
+
+	constructor(code: Refusal['code']) {
 		super(code);
 		this.code = code;
 	}
 }
 
-const refusalCode = (err: unknown): string =>
-	err instanceof Refusal || err instanceof WorktreeError ? err.code : 'spawn_failed';
+const refusalCode = (err: unknown) =>
+	err instanceof Refusal || err instanceof WorktreeError
+		? (err.code as RefusalCode)
+		: 'spawn_failed';
 
 class MachineRuns implements AgentRuns {
 	private readonly context: AgentRunsContext;
@@ -115,7 +134,8 @@ class MachineRuns implements AgentRuns {
 			// ended meanwhile: the end has answered
 			if (this.runs.get(run.id) !== run) return;
 			this.runs.delete(run.id);
-			this.refuse(run.id, reply, refusalCode(err));
+			const reason = this.reasonFor(err, frame, order.workspace);
+			this.refuse(run.id, reply, refusalCode(err), reason);
 		}
 	};
 
@@ -136,7 +156,7 @@ class MachineRuns implements AgentRuns {
 	};
 
 	/** The checks that need no waiting, in the order studio is told about them. */
-	private check({ run, workspace, agent }: SpawnFrame): Order | string {
+	private check({ run, workspace, agent }: SpawnFrame): Order | RefusalCode {
 		const { floor } = this.context;
 		if (!Object.hasOwn(floor.workspaces, workspace)) return 'workspace_unknown';
 		if (!Object.hasOwn(floor.agents, agent)) return 'agent_not_allowed';
@@ -147,9 +167,28 @@ class MachineRuns implements AgentRuns {
 		return { workspace: floor.workspaces[workspace], agent: floor.agents[agent] };
 	}
 
-	private refuse(run: number, reply: Reply, code: string) {
-		this.context.log(this.context.say('cli.runner.start.runRefused', { run, code }));
+	/** Studio gets the code alone; why, and what to do about it, is said on this machine. */
+	private refuse(run: number, reply: Reply, code: RefusalCode, reason?: string) {
+		const { log, say } = this.context;
+		if (reason) log(say('cli.runner.start.refusedReason', { run, reason }));
+		const wayOut = say(`cli.runner.start.wayOut.${code}`);
+		log(say('cli.runner.start.runRefused', { run, code, wayOut }));
 		reply({ type: 'refused', run, code });
+	}
+
+	/** What the terminal may show of an error: neither the token nor an absolute path. */
+	private reasonFor(err: unknown, { token }: SpawnFrame, { path }: Workspace) {
+		if (err instanceof Refusal) return undefined;
+		if (!(err instanceof WorktreeError)) return errorKind(err);
+		const { platform, env } = this.context;
+		const dataDir = defaultDataDir(platform, env);
+		const names: [string, string][] = [
+			[path, '<workspace>'],
+			[env.HOME ?? '', '~'],
+			// a folder below the home folder stays readable as ~/…
+			[env.HOME && dataDir.startsWith(env.HOME) ? '' : dataDir, '<data>']
+		];
+		return cleanOutput(err.message, (text) => text.replaceAll(token, '[run token]'), names);
 	}
 
 	private async start(run: Run, frame: SpawnFrame, order: Order) {

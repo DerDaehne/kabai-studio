@@ -270,8 +270,8 @@ describe('a run on this machine', () => {
 		run.end();
 		await run.ended;
 
-		expect(lines).toContain(`Run ${run.run}: Agent „fake“ im Workspace „app“ gestartet.`);
-		expect(lines).toContain(`Run ${run.run}: Agent beendet.`);
+		expect(lines).toContain(`Durchlauf ${run.run}: Agent „fake“ im Workspace „app“ gestartet.`);
+		expect(lines).toContain(`Durchlauf ${run.run}: Agent beendet.`);
 		expect(lines.join('\n')).not.toContain(TOKEN);
 		expect(lines.join('\n')).not.toContain(home);
 	});
@@ -320,6 +320,47 @@ describe('what keeps an agent from starting', () => {
 
 		expect(await refused(openRun())).toBe('studio_mcp_unreachable');
 		expect(agentPids()).toEqual([]);
+	});
+
+	const printed = () => lines.join('\n');
+
+	it('names the setting that keeps a repository from being used, and tells studio only the code', async () => {
+		gitIn(repo, 'config', 'filter.x.smudge', 'some-program');
+		await startMachine();
+		const run = openRun();
+
+		expect(await run.ended).toEqual({
+			type: 'refused',
+			run: run.run,
+			code: 'repository_runs_programs'
+		});
+		expect(printed()).toContain('sets filter.x.smudge');
+		expect(printed()).toContain('move it from');
+		expect(printed()).not.toContain(TOKEN);
+		expect(printed()).not.toContain(home);
+	});
+
+	it('names the folder in the way, relative to the home folder', async () => {
+		await startMachine();
+		mkdirSync(worktreeOf('KS-77'), { recursive: true });
+		writeFileSync(join(worktreeOf('KS-77'), 'mine'), '');
+
+		expect(await refused(openRun({ ticket: 'KS-77' }))).toBe('worktree_conflict');
+
+		expect(printed()).toContain('~/data/kabai-studio/worktrees/app/KS-77');
+		expect(printed()).toContain('git worktree prune');
+		expect(printed()).not.toContain(home);
+	});
+
+	it('names the cause of a start that failed for no expected reason', async () => {
+		// spawn throws on such an argument, a failure nothing has named a code for
+		const agents = { fake: { command: process.execPath, args: ['\0'] } };
+		await startMachine({ agents });
+
+		expect(await refused(openRun())).toBe('spawn_failed');
+
+		expect(printed()).toMatch(/Run \d+: ERR_INVALID_ARG_VALUE\n/);
+		expect(printed()).not.toContain(home);
 	});
 
 	it('ends a run that is still being prepared without ever starting its agent', async () => {
