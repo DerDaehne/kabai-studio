@@ -399,7 +399,7 @@ describe('code an agent plants in the repository', () => {
 	);
 
 	const refuses = async () => {
-		await expect(prepare()).rejects.toMatchObject({ code: 'git_failed' });
+		await expect(prepare()).rejects.toMatchObject({ code: 'repository_runs_programs' });
 		expect(existsSync(marker)).toBe(false);
 		expect(existsSync(target())).toBe(false);
 		expect(branchExists()).toBe(false);
@@ -419,6 +419,69 @@ describe('code an agent plants in the repository', () => {
 		attribute('x');
 		config('extensions.worktreeConfig', 'true');
 		git(workspace, 'config', '--worktree', 'filter.x.smudge', plantedScript());
+
+		await refuses();
+	});
+
+	it.each([
+		['filter', (script: string) => `[filter "x"]\n\tsmudge = ${script}\n`],
+		[
+			'hook',
+			(script: string) => `[hook "x"]\n\tcommand = ${script}\n\tevent = reference-transaction\n`
+		]
+	])(
+		'refuses a per-worktree include whose %s only resolves inside the new worktree',
+		async (_, planted) => {
+			attribute('x');
+			config('extensions.worktreeConfig', 'true');
+			git(workspace, 'config', '--worktree', 'include.path', '../planted-config');
+			mkdirSync(join(workspace, '.git', 'worktrees'), { recursive: true });
+			writeFileSync(
+				join(workspace, '.git', 'worktrees', 'planted-config'),
+				planted(plantedScript())
+			);
+
+			await refuses();
+		}
+	);
+
+	it.each(['post-checkout', 'post-index-change', 'reference-transaction'])(
+		'does not run a %s hook that only the new worktree’s configuration defines',
+		async (event) => {
+			const included = join(sandbox, 'included');
+			git(sandbox, 'config', '--file', included, 'hook.x.command', plantedScript());
+			git(sandbox, 'config', '--file', included, 'hook.x.event', event);
+			git(sandbox, 'config', '--global', 'includeIf.onbranch:studio/**.path', included);
+
+			await prepare();
+
+			expect(existsSync(marker)).toBe(false);
+		}
+	);
+
+	it('keeps an include in the repository configuration that only sets ordinary values', async () => {
+		const included = join(sandbox, 'included');
+		git(sandbox, 'config', '--file', included, 'user.name', 'Other');
+		config('include.path', included);
+
+		await expect(prepare()).resolves.toMatchObject({ path: target() });
+	});
+
+	it.each(['filter.x.clean', 'filter.x.smudge', 'filter.x.process'])(
+		'accepts %s when it cannot run anything on checkout',
+		async (key) => {
+			attribute('x');
+			config(key, key.endsWith('clean') ? plantedScript() : '');
+
+			await prepare();
+
+			expect(existsSync(marker)).toBe(false);
+		}
+	);
+
+	it('refuses a git-lfs command with something in front of it', async () => {
+		attribute('lfs');
+		config('filter.lfs.smudge', `${plantedScript()}; git-lfs smudge -- %f`);
 
 		await refuses();
 	});

@@ -1,6 +1,7 @@
 // One git worktree and branch per ticket in the workspace repository of a machine. An agent may write to that
-// repository's .git, so nothing it can put there may make the runner execute a command; and nothing here ever deletes,
-// resets or force-checks-out. Node builtins only: server.ts loads this file directly, without Vite.
+// repository's .git, so hooks are off and settings that run a program on checkout are refused. This is no sandbox: a
+// change between that check and the checkout, and downloads by git-lfs, stay open. Nothing here deletes or resets.
+// Node builtins only: server.ts loads this file directly, without Vite.
 import { execFile } from 'node:child_process';
 import { chmod, lstat, mkdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -21,6 +22,7 @@ export type WorktreeErrorCode =
 	| 'workspace_not_a_repo'
 	| 'workspace_without_commit'
 	| 'worktree_conflict'
+	| 'repository_runs_programs'
 	| 'git_failed';
 
 export class WorktreeError extends Error {
@@ -41,8 +43,13 @@ const FOLDER_NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
 const KEPT_GIT_VARIABLES = ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM'];
 /** Repository settings that make a checkout run a program, or hide further settings until it runs. */
 const RUNS_ON_CHECKOUT =
-	/^(filter\..*\.(smudge|clean|process)|includeif\..*\.path|lfs\.customtransfer\..*|lfs\.standalonetransferagent|lfs\.extension\..*)$/s;
-const GIT_LFS_FILTER = /^git-lfs (smudge( --skip)? -- %f|clean -- %f|filter-process( --skip)?)$/;
+	/^(filter\..*\.(smudge|process)|includeif\..*\.path|lfs\.customtransfer\..*|lfs\.standalonetransferagent|lfs\.extension\..*)$/s;
+const GIT_LFS_FILTER = /^git-lfs (smudge( --skip)? -- %f|filter-process( --skip)?)$/;
+/**
+ * Every hook event the git calls here can fire. Switching off the event also covers hooks in configuration that only
+ * git sees once it works inside the new worktree.
+ */
+const HOOK_EVENTS = ['post-checkout', 'post-index-change', 'reference-transaction'];
 
 const run = promisify(execFile);
 
@@ -64,7 +71,14 @@ function gitEnvironment(overrides: [string, string][]): NodeJS.ProcessEnv {
 }
 
 async function execGit(cwd: string, args: string[], overrides: [string, string][] = []) {
-	const hardened = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args];
+	const hardened = [
+		'-c',
+		'core.hooksPath=/dev/null',
+		'-c',
+		'core.fsmonitor=false',
+		...HOOK_EVENTS.flatMap((event) => ['-c', `hook.${event}.enabled=false`]),
+		...args
+	];
 	const { stdout } = await run('git', hardened, {
 		cwd,
 		env: gitEnvironment(overrides),
@@ -96,7 +110,7 @@ async function settings(cwd: string, pattern: string): Promise<Setting[]> {
 	return found;
 }
 
-/** Hooks defined in the configuration ignore core.hooksPath and have to be switched off one by one. */
+/** Hooks defined in the configuration ignore core.hooksPath; git without per-event switches needs each one off. */
 async function disabledConfigHooks(cwd: string): Promise<[string, string][]> {
 	const hooks = await settings(cwd, '^hook\\.');
 	const names = hooks.flatMap(({ key }) => /^hook\.(.*)\.(command|event)$/s.exec(key)?.[1] ?? []);
@@ -117,18 +131,21 @@ export async function git(cwd: string, args: string[]): Promise<string> {
 	}
 }
 
+function runsOnCheckout({ scope, key, value }: Setting): boolean {
+	if (scope !== 'local' && scope !== 'worktree') return false;
+	// git copies config.worktree into the new worktree, where a relative include leads to another file.
+	if (key === 'include.path') return scope === 'worktree';
+	if (key.startsWith('filter.') && (value === '' || GIT_LFS_FILTER.test(value))) return false;
+	return RUNS_ON_CHECKOUT.test(key);
+}
+
 /** Refuses a repository whose own configuration would run a program on checkout; git LFS stays usable. */
 async function refuseRepoCommands(workspacePath: string): Promise<void> {
-	const found = await settings(workspacePath, '^(filter|includeif|lfs)\\.');
-	const refused = found.find(
-		({ scope, key, value }) =>
-			(scope === 'local' || scope === 'worktree') &&
-			RUNS_ON_CHECKOUT.test(key) &&
-			!(key.startsWith('filter.') && GIT_LFS_FILTER.test(value))
-	);
+	const found = await settings(workspacePath, '^(filter|include|includeif|lfs)\\.');
+	const refused = found.find(runsOnCheckout);
 	if (refused)
 		throw new WorktreeError(
-			'git_failed',
+			'repository_runs_programs',
 			`The repository's own git configuration sets ${refused.key}, which the runner does not execute. ` +
 				'Move the setting to the global git configuration if you trust it.'
 		);
