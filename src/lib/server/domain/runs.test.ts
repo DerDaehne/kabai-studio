@@ -636,6 +636,19 @@ describe('coding agent profiles and workspaces', () => {
 		expect(caught(() => workspace({ machine: bad, workspace: 'app' })).code).toBe('invalid_key');
 	});
 
+	it('accepts a machine key of exactly 128 characters', () => {
+		const { db, projectId, workspace } = withAgent();
+		const longest = 'a'.repeat(128);
+		runs.createProfile(db, user, {
+			...AGENT,
+			name: 'x',
+			agent: longest,
+			pool: `runner:${longest}`
+		});
+		workspace({ machine: longest, workspace: longest });
+		expect(runs.getWorkspace(db, projectId)).toEqual({ machine: longest, workspace: longest });
+	});
+
 	it('refuses a coding agent run without a workspace and names the way out', () => {
 		const { db, ticketId, agentRun } = withAgent();
 		const err = caught(() => agentRun(ticketId));
@@ -708,6 +721,29 @@ describe('coding agent profiles and workspaces', () => {
 			expect(runs.getWorkspace(db, projectId)).toEqual(HOME);
 		}
 	);
+
+	it('keeps no workspace for a run whose question was answered', () => {
+		const { db, ticketId, agentRun, workspace } = withAgent();
+		workspace(HOME);
+		const id = agentRun(ticketId);
+		runs.startRun(db, system, id);
+		runs.finishRun(db, system, id, { state: 'paused' });
+		db.prepare(
+			"INSERT INTO questions (ticket_id, run_id, question, answer, answered_at) VALUES (?, ?, 'A?', '{}', CURRENT_TIMESTAMP)"
+		).run(ticketId, id);
+		workspace(null);
+	});
+
+	it('is not held by coding agent runs of another project', () => {
+		const { db, agentProfile, workspace } = withAgent();
+		const other = board.createProject(db, user, { key: 'OTH', name: 'Other' }).id;
+		const column = board.columns(db, other).find((c) => c.step === 'implement')!.id;
+		const ticketId = board.createTicket(db, user, other, { title: 'T', column_id: column }).id;
+		runs.setWorkspace(db, user, other, HOME);
+		runs.createRun(db, system, { ticketId, profileId: agentProfile });
+		workspace(HOME);
+		workspace(null);
+	});
 
 	it('frees the workspace once the run ended, and model runs never hold it', () => {
 		const { db, ticketId, agentRun, workspace, running } = withAgent();

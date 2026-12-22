@@ -252,8 +252,13 @@ describe('an answer continues the paused run', () => {
 		return { ...s, id, pausedRun, followUps, answer };
 	}
 
-	it('keeps the answer and names the way out when the coding agent has no workspace', () => {
+	it.each([
+		['no workspace', null],
+		['its workspace on another machine', { machine: 'laptop', workspace: 'app' }]
+	])('keeps the answer and names the way out when the coding agent has %s', (_, workspace) => {
 		const s = pausedAfterAsking();
+		const { id: projectId } = s.db.prepare('SELECT id FROM projects').get()!;
+		runs.setWorkspace(s.db, user, Number(projectId), workspace);
 		const { agent_profile_id: profileId } = s.db
 			.prepare('SELECT agent_profile_id FROM runs WHERE id = ?')
 			.get(s.pausedRun)!;

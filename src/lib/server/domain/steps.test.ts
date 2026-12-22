@@ -140,7 +140,10 @@ describe('the chain', () => {
 		expect(queueNextStep(c.db, finished)).toBeUndefined();
 	});
 
-	it('stops with a comment naming the way out when the coding agent no longer has a workspace', () => {
+	it.each([
+		['no workspace', null],
+		['its workspace on another machine', { machine: 'laptop', workspace: 'app' }]
+	])('stops with a comment naming the way out when the coding agent has %s', (_, workspace) => {
 		const c = chain('software', 'plan');
 		const finished = c.current();
 		runs.startRun(c.db, system, finished);
@@ -149,6 +152,7 @@ describe('the chain', () => {
 			summary: 'Plan'
 		});
 		runs.finishRun(c.db, system, finished, { state: 'succeeded' });
+		runs.setWorkspace(c.db, user, c.projectId, workspace);
 		runs.updateProfile(c.db, user, c.profileId, {
 			executor: 'acp',
 			agent: 'coder',
