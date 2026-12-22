@@ -1,9 +1,9 @@
 // `kabai-studio runner start`: keeps this machine connected to studio. It reads the credential and the local floor that
 // `runner pair` left behind and holds one WebSocket to /runner open, reconnecting with backoff. It opens no database and
 // no listening port. Node builtins, ws and relative .ts imports only: server.ts loads this file directly, without Vite.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { translate, type Locale, type MessageKey } from '../i18n/index.ts';
 import { isLoopbackHost } from './auth.ts';
@@ -11,6 +11,7 @@ import { defaultConfigDir } from './data-dir.ts';
 import { DomainError, formatError } from './domain/error.ts';
 import { CREDENTIAL_FILE, FLOOR_FILE, readFloor, type PairResult } from './runner-pair.ts';
 import { floorSummary } from './runner-floor.ts';
+import { createAgentRuns } from './machine/agent-runs.ts';
 import {
 	CLOSE,
 	DEAD_AFTER_MS,
@@ -44,13 +45,6 @@ export type AgentRuns = {
 	end: (frame: EndFrame) => void | Promise<void>;
 	/** Resolves once no agent process is left; may be called again while a call is still running. */
 	endAll: () => Promise<void>;
-};
-
-const unsupportedRuns: AgentRuns = {
-	spawn: ({ run }, reply) => reply({ type: 'refused', run, code: 'not_supported' }),
-	acp: () => {},
-	end: () => {},
-	endAll: async () => {}
 };
 
 export type StartContext = {
@@ -101,9 +95,23 @@ function prepare(ctx: Pick<StartContext, 'env' | 'platform'>, say: Say) {
 			say('cli.runner.start.floorMissing', { file: floorFile }),
 			say('cli.runner.start.notPaired.hint', { origin: credential.studioOrigin })
 		);
+	refuseWritableByOthers(floorFile, ctx.env.HOME, say);
 	const floor = readFloor(floorFile, credential.studioOrigin, say);
 	if (!floor) throw new Error('unreachable: floor file checked above');
-	return { credential, url, summary: floorSummary(floor) };
+	return { credential, url, floor, summary: floorSummary(floor) };
+}
+
+/** runner.json decides what runs here, so nobody but its owner may be able to change it. */
+function refuseWritableByOthers(file: string, home: string | undefined, say: Say) {
+	if (!(statSync(file).mode & 0o022)) return;
+	// relative to the home folder: this goes into service logs, which should not name it
+	const shown =
+		home && file.startsWith(home + sep) ? `~/"${file.slice(home.length + 1)}"` : `"${file}"`;
+	throw new DomainError(
+		'runner_json_unsafe',
+		say('cli.runner.start.floorUnsafe', { file: shown }),
+		say('cli.runner.start.floorUnsafe.hint', { file: shown })
+	);
 }
 
 const isReadable = (file: string) => {
@@ -186,8 +194,19 @@ class Connection {
 		this.say = say;
 		this.resolve = resolve;
 		this.agents = ctx.agents ?? new Map();
-		this.runs = ctx.runs ?? unsupportedRuns;
 		this.processes = ctx.processes ?? { killTree, processTable };
+		this.runs =
+			ctx.runs ??
+			createAgentRuns({
+				floor: setup.floor,
+				studioOrigin: setup.credential.studioOrigin,
+				env: ctx.env,
+				platform: ctx.platform,
+				say,
+				log: ctx.log,
+				agents: this.agents,
+				processes: this.processes
+			});
 		this.rePair = say('cli.runner.start.rePair.hint', { origin: setup.credential.studioOrigin });
 		ctx.signal?.addEventListener('abort', () =>
 			this.finish({ exitCode: 0, message: say('cli.runner.start.stopped') })

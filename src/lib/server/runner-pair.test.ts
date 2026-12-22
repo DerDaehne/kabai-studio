@@ -112,6 +112,12 @@ describe('runner pair', () => {
 		expect(statSync(configDir).mode & 0o777).toBe(0o700);
 	});
 
+	it('creates a runner.json only the user can read and change', async () => {
+		await pair();
+
+		expect(statSync(floorFile()).mode & 0o777).toBe(0o600);
+	});
+
 	it('reports a failing runner.json write as a coded error instead of a stack trace', async () => {
 		fetchMock.mockImplementationOnce(async () => {
 			mkdirSync(floorFile(), { recursive: true });

@@ -198,13 +198,13 @@ describe('a run on a connected machine', () => {
 		await vi.waitFor(() => expect(run.messages).toEqual([[{ text }, true]]));
 	});
 
-	it('is refused with not_supported until the runner can start agents, settling both promises', async () => {
+	it('is refused by the machine for a workspace its runner.json does not have, settling both promises', async () => {
 		void startMachine();
 		await connected();
 
 		const run = open();
 
-		const refused = { type: 'refused', run: 7, code: 'not_supported' };
+		const refused = { type: 'refused', run: 7, code: 'workspace_unknown' };
 		expect(await run.spawned).toEqual(refused);
 		expect(await run.ended).toEqual(refused);
 	});
@@ -384,6 +384,7 @@ describe('frames from a machine', () => {
 describe('what the frame parser lets through', () => {
 	const spawned = { type: 'spawned', run: 1, branch: 'studio/KS-1', base: BASE };
 	const refused = (code: string) => ({ type: 'refused', run: 1, code });
+	const ended = { type: 'ended', run: 1, reason: 'killed', exitCode: null, stderrTail: 'x' };
 	const parse = (frame: object) => parseRunnerFrame(JSON.stringify(frame));
 
 	it('takes names of 256 characters, codes of 64 and both hash lengths', () => {
@@ -405,9 +406,15 @@ describe('what the frame parser lets through', () => {
 		['a base one character short', { ...spawned, base: 'a'.repeat(39) }],
 		['a base with text behind the hash', { ...spawned, base: `${BASE} && x` }],
 		['a code of 65 characters', refused('a'.repeat(65))],
-		['a code with a tail', refused('ok then')]
+		['a code with a tail', refused('ok then')],
+		['an end with a code that is none', { ...ended, code: 'at /home/x' }]
 	])('rejects %s', (_label, frame) => {
 		expect(parse(frame)).toBeNull();
+	});
+
+	it('passes on why the machine had to end a run', () => {
+		expect(parse({ ...ended, code: 'gate_failed' })).toEqual({ ...ended, code: 'gate_failed' });
+		expect(parse(ended)).toEqual(ended);
 	});
 });
 

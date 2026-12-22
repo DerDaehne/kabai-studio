@@ -48,6 +48,8 @@ export type EndedFrame = {
 	/** Null when a signal ended the process. */
 	exitCode: number | null;
 	stderrTail: string;
+	/** Why the machine had to end the run, if it did not simply end. */
+	code?: string;
 };
 export type RunnerFrame = SpawnedFrame | RefusedFrame | RunnerAcpFrame | EndedFrame;
 
@@ -119,8 +121,11 @@ const parseSpawned = (run: number, { branch, base }: Fields): SpawnedFrame | nul
 		? { type: 'spawned', run, branch, base }
 		: null;
 
+const isCode = (value: unknown): value is string =>
+	typeof value === 'string' && REFUSAL_CODE.test(value);
+
 const parseRefused = (run: number, { code }: Fields): RefusedFrame | null =>
-	typeof code === 'string' && REFUSAL_CODE.test(code) ? { type: 'refused', run, code } : null;
+	isCode(code) ? { type: 'refused', run, code } : null;
 
 function parseRunnerAcp(run: number, { message, inWorktree }: Fields): RunnerAcpFrame | null {
 	if (!isObject(message)) return null;
@@ -128,10 +133,15 @@ function parseRunnerAcp(run: number, { message, inWorktree }: Fields): RunnerAcp
 	return typeof inWorktree === 'boolean' ? { type: 'acp', run, message, inWorktree } : null;
 }
 
-function parseEnded(run: number, { reason, exitCode, stderrTail }: Fields): EndedFrame | null {
+function parseEnded(
+	run: number,
+	{ reason, exitCode, stderrTail, code }: Fields
+): EndedFrame | null {
 	if (reason !== 'exited' && reason !== 'killed') return null;
 	if (exitCode !== null && !Number.isInteger(exitCode)) return null;
 	if (typeof stderrTail !== 'string') return null;
+	if (code !== undefined && !isCode(code)) return null;
 	const tail = stderrTail.slice(-MAX_STDERR_TAIL);
-	return { type: 'ended', run, reason, exitCode: exitCode as number | null, stderrTail: tail };
+	const ended = { type: 'ended', run, reason, exitCode: exitCode as number | null } as const;
+	return { ...ended, stderrTail: tail, ...(code !== undefined && { code }) };
 }

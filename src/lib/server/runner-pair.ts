@@ -192,7 +192,7 @@ function prepareDir(dir: string, say: Say): void {
 function createDefaultFloor(file: string, origin: string, say: Say): Floor {
 	const floor = defaultFloor(origin);
 	try {
-		writeFileSync(file, `${JSON.stringify(floor, null, '\t')}\n`, { flag: 'wx' });
+		writeFileSync(file, `${JSON.stringify(floor, null, '\t')}\n`, { mode: 0o600, flag: 'wx' });
 	} catch (err) {
 		throw new DomainError(
 			'credential_write_failed',

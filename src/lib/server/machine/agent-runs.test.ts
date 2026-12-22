@@ -1,0 +1,562 @@
+// The real `runner start` against the real /runner channel, with the fake agent in a real git repository. The only
+// processes ever signalled are the ones these runs start.
+import { execFileSync, spawn as spawnProcess } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { migrate, openDb } from '../db';
+import { issuePairingCode, pairRunner } from '../domain/runners';
+import type { SpawnedFrame } from '../runner-protocol';
+import { createRunnerChannel, type RunnerChannel } from '../runner-channel';
+import type { RunEnd } from '../runner-channel-runs';
+import { CREDENTIAL_FILE, FLOOR_FILE } from '../runner-pair';
+import { runnerStartCommand, type StartContext } from '../runner-start';
+import { processTable } from '../tree-kill';
+
+// no input makes the real gate throw, so this one does when the agent says so
+vi.mock('./acp-gate', async (importOriginal) => {
+	const real = await importOriginal<typeof import('./acp-gate')>();
+	return {
+		...real,
+		createAcpGate: (options: Parameters<typeof real.createAcpGate>[0]) => {
+			const gate = real.createAcpGate(options);
+			const fromAgent = gate.fromAgent.bind(gate);
+			gate.fromAgent = (message) => {
+				if (JSON.stringify(message).includes('break the gate'))
+					throw new Error(`secret ${options.worktree}`);
+				return fromAgent(message);
+			};
+			return gate;
+		}
+	};
+});
+
+const FAKE_AGENT = fileURLToPath(new URL('./fake-acp-agent.ts', import.meta.url));
+const TOKEN = 'run-token-0123456789-abcdefghijklmnop';
+
+let home: string;
+let repo: string;
+let marker: string;
+let lines: string[];
+let db: ReturnType<typeof openDb>;
+let channel: RunnerChannel;
+let server: Server;
+let origin: string;
+let credential: string;
+let mcp: (response: ServerResponse, authorization: string | undefined) => void;
+const stops: AbortController[] = [];
+const running: Promise<unknown>[] = [];
+
+const gitIn = (folder: string, ...args: string[]) =>
+	execFileSync('git', args, {
+		cwd: folder,
+		env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+		encoding: 'utf8'
+	}).trim();
+
+const answerMcp: typeof mcp = (response, authorization) => {
+	if (authorization !== `Bearer ${TOKEN}`) return void response.writeHead(401).end();
+	response.writeHead(200, { 'content-type': 'application/json' });
+	response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '1' } }));
+};
+
+beforeEach(async () => {
+	home = mkdtempSync(join(tmpdir(), 'studio-agent-runs-'));
+	repo = join(home, 'private-workspace');
+	marker = join(home, 'started');
+	mkdirSync(repo);
+	gitIn(repo, 'init', '-q', '-b', 'main');
+	gitIn(
+		repo,
+		'-c',
+		'user.name=seed',
+		'-c',
+		'user.email=seed@example.com',
+		'commit',
+		'--allow-empty',
+		'-qm',
+		'seed'
+	);
+	writeFileSync(
+		join(home, '.gitconfig'),
+		'[user]\n\tname = Global Person\n\temail = global@example.com\n'
+	);
+	lines = [];
+	mcp = answerMcp;
+	db = openDb(':memory:');
+	migrate(db);
+	channel = createRunnerChannel(db, { origin: () => undefined });
+	server = createServer((request, response) => mcp(response, request.headers.authorization));
+	server.on('upgrade', channel.handleUpgrade);
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	credential = pairRunner(db, { code: issuePairingCode().code, name: 'workstation' }).credential;
+});
+
+afterEach(async () => {
+	for (const stop of stops.splice(0)) stop.abort();
+	await Promise.all(running.splice(0));
+	channel.close();
+	server.closeAllConnections();
+	await new Promise((resolve) => server.close(resolve));
+	db.close();
+	rmSync(home, { recursive: true, force: true });
+});
+
+type FloorPatch = { slots?: number; envAllow?: string[]; agents?: Record<string, object> };
+
+function writeConfig(patch: FloorPatch = {}) {
+	const dir = join(home, 'config', 'kabai-studio');
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(
+		join(dir, CREDENTIAL_FILE),
+		JSON.stringify({ studioOrigin: origin, name: 'workstation', credential })
+	);
+	const fake = {
+		command: process.execPath,
+		args: [FAKE_AGENT],
+		env: { FAKE_AGENT_MARKER: marker }
+	};
+	writeFileSync(
+		join(dir, FLOOR_FILE),
+		JSON.stringify({
+			studioOrigin: origin,
+			slots: 2,
+			workspaces: { app: { path: repo, unattended: true }, attended: { path: repo } },
+			agents: { fake },
+			...patch
+		}),
+		{ mode: 0o600 }
+	);
+}
+
+const environment = () => ({
+	HOME: home,
+	PATH: process.env.PATH,
+	XDG_CONFIG_HOME: join(home, 'config'),
+	XDG_DATA_HOME: join(home, 'data')
+});
+
+/** `runner start` as server.ts runs it; `stop` is Ctrl+C. */
+async function startMachine(patch: FloorPatch = {}, extra: Partial<StartContext> = {}) {
+	writeConfig(patch);
+	const stop = new AbortController();
+	stops.push(stop);
+	const sockets: WebSocket[] = [];
+	const result = runnerStartCommand({
+		env: environment(),
+		platform: 'linux',
+		locale: 'en',
+		version: '1.0.0',
+		log: (line) => lines.push(line),
+		signal: stop.signal,
+		random: () => 0,
+		createSocket: (url, headers) => {
+			const socket = new WebSocket(url, { headers });
+			sockets.push(socket);
+			return socket;
+		},
+		...extra
+	});
+	running.push(result);
+	await vi.waitFor(() => expect(channel.connected().size).toBe(1), { timeout: 5_000 });
+	return { stop, result, sockets };
+}
+
+type Order = { workspace?: string; agent?: string; ticket?: string };
+
+let lastRun = 0;
+
+/** A run as studio's executor drives it: what the agent says is collected in `said`. */
+function openRun(order: Order = {}) {
+	const run = ++lastRun;
+	const abort = new AbortController();
+	let said = '';
+	const answered = new Map<number, unknown>();
+	const machine = channel.openRun(
+		'workstation',
+		{ run, workspace: 'app', ticket: `KS-${run}`, agent: 'fake', token: TOKEN, ...order },
+		{
+			signal: abort.signal,
+			onMessage: (message: any) => {
+				said += message.params?.update?.content?.text ?? '';
+				if (message.method === undefined) answered.set(message.id, message);
+			}
+		}
+	);
+	const ask = (id: number, method: string, params: object) =>
+		machine.send({ jsonrpc: '2.0', id, method, params });
+	const answer = (id: number) =>
+		vi.waitFor(() => expect(answered.has(id)).toBe(true), { timeout: 8_000 });
+	const spawned = async () => {
+		const frame = await machine.spawned;
+		expect(frame.type).toBe('spawned');
+		return frame as SpawnedFrame;
+	};
+	/** Sends the prompt without waiting for its end. */
+	const prompt = async (...commands: string[]) => {
+		await spawned();
+		ask(1, 'initialize', {});
+		ask(2, 'session/new', {});
+		await answer(2);
+		const text = commands.join('\n');
+		ask(3, 'session/prompt', { sessionId: 'fake', prompt: [{ type: 'text', text }] });
+	};
+	/** The PIDs of what the agent has started, once it has named `count` of them. */
+	const children = async (count: number) => {
+		const named = () =>
+			[...said.matchAll(/(?:child|detached) (\d+)/g)].map(([, pid]) => Number(pid));
+		await vi.waitFor(() => expect(named()).toHaveLength(count), { timeout: 8_000 });
+		return named();
+	};
+	return { ...machine, run, spawned, prompt, answer, children, said: () => said };
+}
+
+const agentPids = () =>
+	existsSync(marker) ? readFileSync(marker, 'utf8').trim().split('\n').map(Number) : [];
+
+async function expectGone(pids: number[]) {
+	await vi.waitFor(
+		async () => {
+			const table = (await processTable())!;
+			expect(pids.filter((pid) => table.has(pid))).toEqual([]);
+		},
+		{ timeout: 5_000, interval: 50 }
+	);
+}
+
+const worktreeOf = (ticket: string) =>
+	join(home, 'data', 'kabai-studio', 'worktrees', 'app', ticket);
+const refused = async (run: ReturnType<typeof openRun>) =>
+	((await run.ended) as RunEnd & { code?: string }).code;
+
+describe('a run on this machine', () => {
+	it('starts the fake agent in the worktree of the ticket, which answers a prompt and reaches the studio MCP', async () => {
+		await startMachine();
+		const run = openRun();
+
+		const spawned = await run.spawned();
+		await run.prompt('write hello.txt hi there', 'garbage', 'mcp', 'say done');
+		await run.answer(3);
+
+		expect(spawned).toMatchObject({
+			branch: `studio/KS-${run.run}`,
+			base: gitIn(repo, 'rev-parse', 'HEAD')
+		});
+		expect(readFileSync(join(worktreeOf(`KS-${run.run}`), 'hello.txt'), 'utf8')).toBe('hi there');
+		expect(run.said()).toContain('mcp 200');
+		expect(run.said()).toContain('done');
+		run.end();
+		expect(await run.ended).toMatchObject({ type: 'ended', reason: 'killed' });
+	});
+
+	it('names start and end in the terminal, in the language of the machine and without the token', async () => {
+		await startMachine({}, { locale: 'de' });
+		const run = openRun();
+		await run.spawned();
+		run.end();
+		await run.ended;
+
+		expect(lines).toContain(`Run ${run.run}: Agent „fake“ im Workspace „app“ gestartet.`);
+		expect(lines).toContain(`Run ${run.run}: Agent beendet.`);
+		expect(lines.join('\n')).not.toContain(TOKEN);
+		expect(lines.join('\n')).not.toContain(home);
+	});
+});
+
+describe('what keeps an agent from starting', () => {
+	it.each<[string, Order, string]>([
+		['a workspace without unattended', { workspace: 'attended' }, 'unattended_not_allowed'],
+		['an unknown workspace', { workspace: 'other' }, 'workspace_unknown'],
+		['__proto__ as workspace', { workspace: '__proto__' }, 'workspace_unknown'],
+		['constructor as workspace', { workspace: 'constructor' }, 'workspace_unknown'],
+		['an unknown agent', { agent: 'other' }, 'agent_not_allowed'],
+		['__proto__ as agent', { agent: '__proto__' }, 'agent_not_allowed'],
+		['constructor as agent', { agent: 'constructor' }, 'agent_not_allowed'],
+		['a ticket that is no reference', { ticket: '../KS-1' }, 'invalid_ticket_ref']
+	])('refuses %s without starting a process', async (_case, order, code) => {
+		await startMachine();
+
+		expect(await refused(openRun(order))).toBe(code);
+
+		expect(agentPids()).toEqual([]);
+		expect(lines.join('\n')).toContain(`not started (${code})`);
+		expect(lines.join('\n')).not.toContain(home);
+	});
+
+	it('takes no more runs than it has slots, also while the first is still being prepared', async () => {
+		await startMachine({ slots: 1 });
+		const first = openRun();
+		const second = openRun();
+
+		expect(await refused(second)).toBe('no_free_slot');
+		await first.spawned();
+		expect(await refused(openRun())).toBe('no_free_slot');
+		first.end();
+		await first.ended;
+		await openRun().spawned();
+	});
+
+	it.each<[string, typeof mcp]>([
+		['refuses the token', (response) => void response.writeHead(401).end()],
+		['sends it elsewhere', (response) => void response.writeHead(307, { location: '/x' }).end()],
+		['answers with something else', (response) => void response.writeHead(200).end('<html>')]
+	])('refuses with studio_mcp_unreachable when the MCP endpoint %s', async (_case, handler) => {
+		await startMachine();
+		mcp = handler;
+
+		expect(await refused(openRun())).toBe('studio_mcp_unreachable');
+		expect(agentPids()).toEqual([]);
+	});
+
+	it('ends a run that is still being prepared without ever starting its agent', async () => {
+		await startMachine();
+		let asked = false;
+		mcp = () => void (asked = true);
+		const run = openRun();
+		await vi.waitFor(() => expect(asked).toBe(true), { timeout: 8_000 });
+
+		run.end();
+
+		expect(await run.ended).toMatchObject({ type: 'ended', reason: 'killed' });
+		await sleep(200);
+		expect(agentPids()).toEqual([]);
+	});
+
+	it.each([
+		['does not exist', 'no-such-agent-binary'],
+		['is a path relative to the worktree', './agent']
+	])('refuses a command that %s', async (_case, command) => {
+		await startMachine({ agents: { fake: { command } } });
+
+		expect(await refused(openRun())).toBe('agent_start_failed');
+	});
+
+	it('refuses, and ends the process again, when the process list cannot be read', async () => {
+		const processes = {
+			processTable: async () => undefined,
+			killTree: vi.fn()
+		};
+		await startMachine({}, { processes });
+
+		expect(await refused(openRun())).toBe('process_list_unreadable');
+
+		expect(processes.killTree).not.toHaveBeenCalled();
+		await expectGone(agentPids());
+	});
+});
+
+describe('the environment of the agent', () => {
+	it('holds only what runner.json allows, and nothing overrides what is forced', async () => {
+		const overridden = {
+			GIT_CONFIG_GLOBAL: '/home/x/.gitconfig',
+			GIT_AUTHOR_NAME: 'Someone Else',
+			OPENCODE_DISABLE_CLAUDE_CODE: '0',
+			CLAUDE_CODE_DISABLE_AUTO_MEMORY: '0',
+			OPENCODE_SERVER_PASSWORD: 'mine'
+		};
+		await startMachine(
+			{
+				agents: {
+					fake: {
+						command: process.execPath,
+						args: [FAKE_AGENT],
+						env: { OWN: 'yes', ...overridden }
+					}
+				}
+			},
+			{
+				env: {
+					...environment(),
+					PATH: `.:relative:${process.env.PATH}:`,
+					CANARY: 'canary',
+					STUDIO_SECRET_KEY: 'key'
+				}
+			}
+		);
+		const run = openRun();
+		await run.prompt('env env.json');
+		await run.answer(3);
+		const env = JSON.parse(readFileSync(join(worktreeOf(`KS-${run.run}`), 'env.json'), 'utf8'));
+
+		expect(env).not.toHaveProperty('CANARY');
+		expect(env).not.toHaveProperty('STUDIO_SECRET_KEY');
+		expect(env).not.toHaveProperty('XDG_DATA_HOME');
+		expect(env).toMatchObject({
+			HOME: home,
+			OWN: 'yes',
+			PATH: process.env
+				.PATH!.split(':')
+				.filter((entry) => entry.startsWith('/'))
+				.join(':'),
+			GIT_CONFIG_GLOBAL: '/dev/null',
+			GIT_CONFIG_NOSYSTEM: '1',
+			GIT_TERMINAL_PROMPT: '0',
+			OPENCODE_DISABLE_CLAUDE_CODE: '1',
+			CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+			GIT_AUTHOR_NAME: 'kabai studio agent',
+			GIT_COMMITTER_EMAIL: 'agent@studio.invalid'
+		});
+		expect(env.OPENCODE_SERVER_PASSWORD).toMatch(/^[\w-]{43}$/);
+		expect(Object.values(env)).not.toContain(TOKEN);
+	});
+
+	const author = async () => {
+		const run = openRun();
+		await run.prompt('write a.txt a', 'commit by the agent');
+		await run.answer(3);
+		return gitIn(worktreeOf(`KS-${run.run}`), 'log', '-1', '--format=%an <%ae> %cn <%ce>');
+	};
+
+	it('commits under the identity of the repository', async () => {
+		gitIn(repo, 'config', 'user.name', 'Repo Person');
+		gitIn(repo, 'config', 'user.email', 'repo@example.com');
+		await startMachine();
+
+		expect(await author()).toBe('Repo Person <repo@example.com> Repo Person <repo@example.com>');
+	});
+
+	it('commits as the studio agent without one, never as the global identity', async () => {
+		await startMachine();
+
+		expect(await author()).toBe(
+			'kabai studio agent <agent@studio.invalid> kabai studio agent <agent@studio.invalid>'
+		);
+	});
+});
+
+describe('the end of a run', () => {
+	const startWithChildren = async (...commands: string[]) => {
+		const machine = await startMachine();
+		const run = openRun();
+		await run.prompt('child', 'detached', ...commands, 'hang');
+		const pids = [...(await run.children(2)), ...agentPids()];
+		return { ...machine, run, pids };
+	};
+
+	it('leaves no process after end, not even one in a session of its own', async () => {
+		const { run, pids } = await startWithChildren('ignore-sigterm');
+		const begin = Date.now();
+
+		run.end();
+
+		expect(await run.ended).toMatchObject({ reason: 'killed', exitCode: null });
+		await expectGone(pids);
+		expect(Date.now() - begin).toBeLessThanOrEqual(5_000);
+	});
+
+	it('ends what an agent leaves behind that ends by itself', async () => {
+		await startMachine();
+		const run = openRun();
+		// longer than one look at the tree
+		await run.prompt('child', 'detached', 'wait 2500', 'exit 3');
+		const pids = await run.children(2);
+
+		expect(await run.ended).toMatchObject({ reason: 'exited', exitCode: 3 });
+		await expectGone(pids);
+	});
+
+	it('leaves no process after the connection is lost', async () => {
+		const { sockets, pids } = await startWithChildren();
+
+		sockets[0].terminate();
+
+		await expectGone(pids);
+		await vi.waitFor(() => expect(channel.connected().size).toBe(1), { timeout: 5_000 });
+	});
+
+	it('leaves no process when the runner is stopped', async () => {
+		const { stop, result, pids } = await startWithChildren();
+
+		stop.abort();
+		await result;
+
+		await expectGone(pids);
+	});
+
+	it.each(['SIGTERM', 'SIGINT', 'SIGHUP'] as const)(
+		'leaves no process when the runner process gets %s',
+		async (signal) => {
+			writeConfig();
+			const runner = spawnProcess(process.execPath, ['server.ts', 'runner', 'start'], {
+				cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+				env: environment(),
+				stdio: 'ignore'
+			});
+			const exited = new Promise((resolve) => runner.once('exit', resolve));
+			try {
+				await vi.waitFor(() => expect(channel.connected().size).toBe(1), { timeout: 8_000 });
+				const run = openRun();
+				await run.prompt('child', 'detached', 'hang');
+				const pids = [...(await run.children(2)), ...agentPids()];
+
+				runner.kill(signal);
+
+				expect(await exited).toBe(0);
+				await expectGone(pids);
+			} finally {
+				runner.kill('SIGKILL');
+			}
+		},
+		20_000
+	);
+
+	it('ends the run with a code when the agent writes a line that is too long, and keeps the connection', async () => {
+		await startMachine();
+		const run = openRun();
+
+		await run.prompt(`flood ${17 * 1024 * 1024}`, 'hang');
+
+		expect(await run.ended).toMatchObject({ reason: 'killed', code: 'acp_message_too_large' });
+		await expectGone(agentPids());
+		expect(channel.connected().size).toBe(1);
+	});
+
+	it('ends only the run whose gate throws, and the text of the error stays on the machine', async () => {
+		await startMachine();
+		const other = openRun();
+		await other.spawned();
+		const run = openRun();
+
+		await run.prompt('say break the gate', 'hang');
+
+		expect(await run.ended).toMatchObject({ reason: 'killed', code: 'gate_failed' });
+		expect(lines.join('\n')).not.toContain(home);
+		expect(channel.connected().size).toBe(1);
+		await other.prompt('say still here');
+		await other.answer(3);
+	});
+
+	it('sends at most 2 KB of the error output, without token, paths or secrets', async () => {
+		await startMachine({
+			agents: {
+				fake: {
+					command: process.execPath,
+					args: [FAKE_AGENT],
+					env: { API_KEY: 'sk-very-secret-value', FAKE_AGENT_MARKER: marker }
+				}
+			}
+		});
+		const run = openRun();
+		const worktree = worktreeOf(`KS-${run.run}`);
+		await run.prompt(
+			`stderr ${'ü'.repeat(3000)}`,
+			`stderr at ${worktree}/a.ts and ${repo}/.git with ${TOKEN}`,
+			`stderr ${home}/.config/x sk-very-secret-value /etc/agent/config.json file:///srv/a/b`,
+			'exit 1'
+		);
+		const { stderrTail } = (await run.ended) as { stderrTail: string } & RunEnd;
+
+		expect(Buffer.byteLength(stderrTail)).toBeLessThanOrEqual(2048);
+		expect(stderrTail).toContain(
+			'at ./a.ts and <workspace>/.git with [run token]\n~/.config/x [secret] <path> <path>\n'
+		);
+		expect(stderrTail).not.toContain('�');
+	});
+});

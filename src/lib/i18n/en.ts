@@ -370,6 +370,14 @@ export const en = {
 		'[children_unknown] Without ps it is unknown what the agents started. Not connecting: end leftover processes, then restart the runner.',
 	'cli.runner.start.runFailed':
 		'[run_failed] Run {run} failed on this machine ({kind}); ending it.',
+	'cli.runner.start.floorUnsafe':
+		'Others may change {file}, which decides what runs on this machine.',
+	'cli.runner.start.floorUnsafe.hint': 'Run: chmod 600 {file}',
+	'cli.runner.start.agentStarted': 'Run {run}: agent “{agent}” started in workspace “{workspace}”.',
+	'cli.runner.start.agentExited': 'Run {run}: the agent ended by itself ({status}).',
+	'cli.runner.start.agentStopped': 'Run {run}: agent ended.',
+	'cli.runner.start.agentFailed': 'Run {run}: agent ended because of an error ({code}).',
+	'cli.runner.start.runRefused': 'Run {run}: not started ({code}).',
 	'cli.runner.start.stopped': 'Runner stopped.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio sent a frame this version does not accept; the connection is closed.',

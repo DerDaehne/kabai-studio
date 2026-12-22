@@ -159,8 +159,10 @@ async function runRunnerPair(command: Extract<Command, { kind: 'runner-pair' }>)
 async function runRunnerStart(): Promise<void> {
 	const { runnerStartCommand } = await import('./src/lib/server/runner-start.ts');
 	const stop = new AbortController();
-	for (const signalName of ['SIGINT', 'SIGTERM'] as const)
-		process.once(signalName, () => stop.abort());
+	// SIGHUP: a closed terminal would otherwise end the runner and leave its agents. Repeats are ignored while it
+	// ends them, which takes a few seconds at most.
+	for (const signalName of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+		process.on(signalName, () => stop.abort());
 	const result = await runnerStartCommand({
 		env: process.env,
 		platform: process.platform,

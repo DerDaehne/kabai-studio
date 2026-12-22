@@ -1,0 +1,379 @@
+// The agent runs of a runner machine. What studio names are keys of runner.json and a ticket reference; command,
+// folder and environment come from this machine alone. A run starts only if every check passes, and it is over only
+// when no process of its agent is left.
+// Node builtins and relative .ts imports only: server.ts loads this file directly, without Vite.
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import type { MessageKey } from '../../i18n/index.ts';
+import { defaultDataDir } from '../data-dir.ts';
+import type { AgentCommand, Floor, Workspace } from '../runner-floor.ts';
+import {
+	MAX_FRAME_BYTES,
+	errorKind,
+	type RunnerFrame,
+	type ServerAcpFrame,
+	type SpawnFrame
+} from '../runner-protocol.ts';
+import type { AgentRuns, Processes } from '../runner-start.ts';
+import { watchTree, type AgentProcess } from '../tree-kill.ts';
+import { createAcpGate, Secrets, type AcpGate, type Verdict } from './acp-gate.ts';
+import {
+	agentEnvironment,
+	cleanOutput,
+	localIdentity,
+	OutputTail,
+	readLines,
+	secretValues,
+	studioMcpAnswers
+} from './agent-process.ts';
+import { prepareWorktree, WorktreeError, type Worktree } from './worktree.ts';
+
+/** A longer line is no message any more; the gate shortens what is merely over the frame limit. */
+const MAX_LINE_BYTES = 4 * MAX_FRAME_BYTES;
+/** How long the output of an ended agent may take to arrive. */
+const DRAIN_MS = 500;
+
+export type AgentRunsContext = {
+	floor: Floor;
+	studioOrigin: string;
+	env: Record<string, string | undefined>;
+	platform: string;
+	say: (key: MessageKey, params?: Record<string, string | number>) => string;
+	log: (line: string) => void;
+	/** PID to start time of every agent that may run; the runner ends these trees itself when it has to. */
+	agents: Map<number, string>;
+	processes: Processes;
+	mcpTimeoutMs?: number;
+};
+
+type Reply = (frame: RunnerFrame) => void;
+
+type LiveAgent = {
+	child: ChildProcessWithoutNullStreams;
+	gate: AcpGate;
+	stderr: OutputTail;
+	clean: (raw: string) => string;
+	closed: Promise<void>;
+	/** Undefined for an agent that was gone before it could be looked up. */
+	process?: AgentProcess;
+};
+
+type Run = {
+	id: number;
+	reply: Reply;
+	cancelled: AbortController;
+	live?: LiveAgent;
+	/** Settles once the start has been answered. */
+	started?: Promise<void>;
+	ending?: Promise<void>;
+	/** Why the run cannot go on; sent with its end. */
+	failure?: string;
+};
+
+type Order = { workspace: Workspace; agent: AgentCommand };
+
+class Refusal extends Error {
+	readonly code: string;
+
+	constructor(code: string) {
+		super(code);
+		this.code = code;
+	}
+}
+
+const refusalCode = (err: unknown): string =>
+	err instanceof Refusal || err instanceof WorktreeError ? err.code : 'spawn_failed';
+
+class MachineRuns implements AgentRuns {
+	private readonly context: AgentRunsContext;
+	private readonly runs = new Map<number, Run>();
+
+	constructor(context: AgentRunsContext) {
+		this.context = context;
+	}
+
+	spawn = async (frame: SpawnFrame, reply: Reply): Promise<void> => {
+		const order = this.check(frame);
+		if (typeof order === 'string') return this.refuse(frame.run, reply, order);
+		const run: Run = { id: frame.run, reply, cancelled: new AbortController() };
+		this.runs.set(run.id, run);
+		try {
+			await this.start(run, frame, order);
+		} catch (err) {
+			// ended meanwhile: the end has answered
+			if (this.runs.get(run.id) !== run) return;
+			this.runs.delete(run.id);
+			this.refuse(run.id, reply, refusalCode(err));
+		}
+	};
+
+	acp = ({ run: id, message }: ServerAcpFrame): void => {
+		const run = this.runs.get(id);
+		if (run) this.pass(run, (gate) => gate.fromStudio(message));
+	};
+
+	end = async ({ run: id }: { run: number }): Promise<void> => {
+		const run = this.runs.get(id);
+		if (run) await this.endRun(run);
+	};
+
+	endAll = async (): Promise<void> => {
+		const ends = await Promise.allSettled([...this.runs.values()].map((run) => this.endRun(run)));
+		const failed = ends.find((end) => end.status === 'rejected');
+		if (failed) throw failed.reason;
+	};
+
+	/** The checks that need no waiting, in the order studio is told about them. */
+	private check({ run, workspace, agent }: SpawnFrame): Order | string {
+		const { floor } = this.context;
+		if (!Object.hasOwn(floor.workspaces, workspace)) return 'workspace_unknown';
+		if (!Object.hasOwn(floor.agents, agent)) return 'agent_not_allowed';
+		// nobody can answer a question of the agent yet, so every run is unattended
+		if (floor.workspaces[workspace].unattended !== true) return 'unattended_not_allowed';
+		if (this.runs.has(run)) return 'run_already_open';
+		if (this.runs.size >= floor.slots) return 'no_free_slot';
+		return { workspace: floor.workspaces[workspace], agent: floor.agents[agent] };
+	}
+
+	private refuse(run: number, reply: Reply, code: string) {
+		this.context.log(this.context.say('cli.runner.start.runRefused', { run, code }));
+		reply({ type: 'refused', run, code });
+	}
+
+	private async start(run: Run, frame: SpawnFrame, order: Order) {
+		const { studioOrigin, mcpTimeoutMs } = this.context;
+		const { signal } = run.cancelled;
+		const worktree = await this.worktreeFor(frame, order.workspace);
+		signal.throwIfAborted();
+		const reached = await studioMcpAnswers(studioOrigin, frame.token, signal, {
+			timeoutMs: mcpTimeoutMs
+		});
+		signal.throwIfAborted();
+		if (!reached) throw new Refusal('studio_mcp_unreachable');
+		const identity = await localIdentity(order.workspace.path);
+		signal.throwIfAborted();
+
+		// no await from here until `run.live` is set: an `end` in between would miss the process
+		const env = agentEnvironment(
+			this.context.env,
+			this.context.floor.envAllow,
+			order.agent,
+			identity
+		);
+		run.live = this.launch(run, frame, order, worktree, env);
+		run.started = this.identify(run, frame, worktree);
+		await run.started;
+	}
+
+	private worktreeFor({ workspace, ticket }: SpawnFrame, { path }: Workspace): Promise<Worktree> {
+		const { platform, env } = this.context;
+		const root = join(defaultDataDir(platform, env), 'worktrees');
+		if (!isAbsolute(root)) throw new Refusal('spawn_failed');
+		return prepareWorktree({ workspaceKey: workspace, workspacePath: path, ref: ticket, root });
+	}
+
+	private launch(
+		run: Run,
+		{ token }: SpawnFrame,
+		{ workspace, agent }: Order,
+		worktree: Worktree,
+		env: Record<string, string>
+	): LiveAgent {
+		const { studioOrigin } = this.context;
+		const gate = createAcpGate({ run: run.id, worktree: worktree.path, studioOrigin, token });
+		// a relative command would be looked up in the worktree, among the repository's files
+		if (agent.command.includes('/') && !isAbsolute(agent.command))
+			throw new Refusal('agent_start_failed');
+		// whatever can still fail has to fail before there is a process to lose
+		const clean = this.cleaner(token, workspace, agent, worktree, env);
+		const child = spawn(agent.command, agent.args, {
+			cwd: worktree.path,
+			env,
+			detached: true, // a Ctrl+C in the terminal reaches the runner, which then ends the whole tree
+			stdio: 'pipe'
+		});
+		child.on('error', () => {});
+		if (child.pid === undefined) throw new Refusal('agent_start_failed');
+
+		const live: LiveAgent = {
+			child,
+			gate,
+			stderr: new OutputTail(),
+			clean,
+			closed: new Promise((resolve) => child.once('close', () => resolve()))
+		};
+		for (const stream of [child.stdin, child.stdout, child.stderr]) stream.on('error', () => {});
+		child.stderr.on('data', live.stderr.add);
+		readLines(
+			child.stdout,
+			MAX_LINE_BYTES,
+			(line) => this.fromAgent(run, line),
+			() => this.fail(run, 'acp_message_too_large')
+		);
+		child.once('exit', () => this.endQuietly(run, 'exited'));
+		return live;
+	}
+
+	private cleaner(
+		token: string,
+		workspace: Workspace,
+		agent: AgentCommand,
+		worktree: Worktree,
+		env: Record<string, string>
+	) {
+		const { platform, env: runnerEnv } = this.context;
+		const secrets = new Secrets(token, [worktree.path, realpathSync(worktree.path)]);
+		const names: [string, string][] = [
+			...secretValues(env, agent).map((value): [string, string] => [value, '[secret]']),
+			[workspace.path, '<workspace>'],
+			[realpathSync(workspace.path), '<workspace>'],
+			[defaultDataDir(platform, runnerEnv), '<data>'],
+			[runnerEnv.HOME ?? '', '~']
+		];
+		return (raw: string) => cleanOutput(raw, (text) => secrets.scrub(text) as string, names);
+	}
+
+	/** Records the agent by PID and start time, then tells studio that it runs. */
+	private async identify(run: Run, { workspace, agent }: SpawnFrame, worktree: Worktree) {
+		const live = run.live!;
+		const { child } = live;
+		const table = await this.context.processes.processTable();
+		if (!table) {
+			child.kill('SIGKILL'); // through the handle, which never reaches another process
+			throw new Refusal('process_list_unreadable');
+		}
+		const entry = table.get(child.pid!);
+		// an agent that has exited by now was not looked up: its PID may be anyone's
+		if (entry && child.exitCode === null && child.signalCode === null) {
+			live.process = entry;
+			this.context.agents.set(entry.pid, entry.started);
+			watchTree(entry);
+		}
+		this.context.log(
+			this.context.say('cli.runner.start.agentStarted', { run: run.id, agent, workspace })
+		);
+		run.reply({ type: 'spawned', run: run.id, branch: worktree.branch, base: worktree.base });
+	}
+
+	private fromAgent(run: Run, line: string) {
+		let message: unknown;
+		try {
+			message = JSON.parse(line);
+		} catch {
+			return; // not a message: agents print all sorts of things
+		}
+		this.pass(run, (gate) => gate.fromAgent(message));
+	}
+
+	/** Every way through the gate. What goes wrong there ends this run alone, and its text stays here. */
+	private pass(run: Run, ask: (gate: AcpGate) => Verdict) {
+		if (!run.live || run.failure) return;
+		let verdict: Verdict;
+		try {
+			verdict = ask(run.live.gate);
+			this.deliver(run, run.live, verdict);
+		} catch {
+			return this.fail(run, 'gate_failed');
+		}
+		if (verdict.failure) this.fail(run, verdict.failure);
+	}
+
+	private deliver(run: Run, { child }: LiveAgent, { toAgent, toStudio }: Verdict) {
+		for (const message of toAgent) child.stdin.write(`${JSON.stringify(message)}\n`);
+		for (const frame of toStudio) run.reply(frame);
+	}
+
+	private fail(run: Run, code: string) {
+		run.failure ??= code;
+		this.endQuietly(run, 'killed');
+	}
+
+	/** For the ends nobody waits for; a run that could not be ended is tried again by the next `endAll`. */
+	private endQuietly(run: Run, reason: 'exited' | 'killed') {
+		this.finish(run, reason).catch((err) =>
+			this.context.log(
+				this.context.say('cli.runner.start.runFailed', { run: run.id, kind: errorKind(err) })
+			)
+		);
+	}
+
+	private async endRun(run: Run): Promise<void> {
+		if (run.live) return this.finish(run, 'killed');
+		// still preparing: there is no process, and the start gives up at its next step
+		run.cancelled.abort();
+		this.runs.delete(run.id);
+		run.reply({ type: 'ended', run: run.id, reason: 'killed', exitCode: null, stderrTail: '' });
+	}
+
+	private finish(run: Run, reason: 'exited' | 'killed'): Promise<void> {
+		run.ending ??= this.endAgent(run, reason).catch((err) => {
+			run.ending = undefined;
+			throw err;
+		});
+		return run.ending;
+	}
+
+	private async endAgent(run: Run, reason: 'exited' | 'killed') {
+		await run.started?.catch(() => {});
+		if (this.runs.get(run.id) !== run) return;
+		const live = run.live!;
+		await this.killAgent(live);
+		await drained(live);
+		this.flush(run, live);
+		this.runs.delete(run.id);
+		this.report(run, live, reason);
+	}
+
+	private async killAgent({ child, process }: LiveAgent) {
+		if (!process) return void child.kill('SIGKILL');
+		let result;
+		try {
+			result = await this.context.processes.killTree(process);
+		} catch (err) {
+			child.kill('SIGKILL'); // the agent at least; its descendants are tried again
+			throw err;
+		}
+		if (result.left.length || result.degraded) throw new Refusal('agent_may_still_run');
+		this.context.agents.delete(process.pid);
+	}
+
+	private flush(run: Run, live: LiveAgent) {
+		try {
+			this.deliver(run, live, { ...live.gate.agentEnded(), toAgent: [] });
+		} catch {
+			run.failure ??= 'gate_failed';
+		}
+	}
+
+	private report(run: Run, { child, stderr, clean }: LiveAgent, reason: 'exited' | 'killed') {
+		const status = child.exitCode ?? child.signalCode ?? '?';
+		const key = run.failure
+			? 'cli.runner.start.agentFailed'
+			: reason === 'exited'
+				? 'cli.runner.start.agentExited'
+				: 'cli.runner.start.agentStopped';
+		this.context.log(this.context.say(key, { run: run.id, status, code: run.failure ?? '' }));
+		run.reply({
+			type: 'ended',
+			run: run.id,
+			reason,
+			exitCode: child.exitCode,
+			stderrTail: clean(stderr.text()),
+			...(run.failure && { code: run.failure })
+		});
+	}
+}
+
+/** Waits until the pipes of an ended agent are read out, but not for a process that keeps them open. */
+async function drained({ child, closed }: LiveAgent) {
+	const deadline = Promise.withResolvers<void>();
+	const timeout = setTimeout(deadline.resolve, DRAIN_MS);
+	await Promise.race([closed, deadline.promise]);
+	clearTimeout(timeout);
+	child.stdout.destroy();
+	child.stderr.destroy();
+	child.stdin.destroy();
+}
+
+export const createAgentRuns = (context: AgentRunsContext): AgentRuns => new MachineRuns(context);

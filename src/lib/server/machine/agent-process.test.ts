@@ -1,0 +1,77 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { PassThrough } from 'node:stream';
+import { describe, expect, it, vi } from 'vitest';
+import { cleanOutput, MCP_TIMEOUT_MS, readLines, studioMcpAnswers } from './agent-process';
+
+const never = new AbortController().signal;
+
+describe('the check of the studio MCP endpoint', () => {
+	it('gives up after 10 s on an endpoint that does not answer', async () => {
+		const server = createServer(() => {});
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+		try {
+			expect(MCP_TIMEOUT_MS).toBe(10_000);
+			expect(await studioMcpAnswers(origin, 't', never, { timeoutMs: 100 })).toBe(false);
+		} finally {
+			server.closeAllConnections();
+			server.close();
+		}
+	});
+
+	it('asks with the run token at /mcp of the studio and follows no redirect', async () => {
+		const send = vi.fn<typeof fetch>(async () => new Response('{"protocolVersion":"x"}'));
+
+		expect(await studioMcpAnswers('https://studio.example.com', 'tok', never, { send })).toBe(true);
+
+		const [url, init] = send.mock.calls[0];
+		expect(url).toBe('https://studio.example.com/mcp');
+		expect(init).toMatchObject({ method: 'POST', redirect: 'error' });
+		expect(new Headers(init!.headers).get('authorization')).toBe('Bearer tok');
+	});
+});
+
+describe('the lines of an agent', () => {
+	const collect = (maxBytes: number, chunks: (string | Buffer)[]) => {
+		const stream = new PassThrough();
+		const lines: string[] = [];
+		const tooLong = vi.fn();
+		readLines(stream, maxBytes, (line) => lines.push(line), tooLong);
+		for (const chunk of chunks) stream.write(chunk);
+		return { lines, tooLong };
+	};
+
+	it('puts together what arrives in pieces, also a character cut in two', () => {
+		const bytes = Buffer.from('ä1\nb\nrest');
+		const { lines } = collect(100, [bytes.subarray(0, 1), bytes.subarray(1)]);
+
+		expect(lines).toEqual(['ä1', 'b']);
+	});
+
+	it.each([
+		['one piece', ['ok\n123456\nlater\n']],
+		['several pieces without an end', ['ok\n123', '456', 'later\n']]
+	])('stops once at a line over the limit that comes in %s', (_case, chunks) => {
+		const { lines, tooLong } = collect(5, chunks);
+
+		expect(lines).toEqual(['ok']);
+		expect(tooLong).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('error output that goes to studio', () => {
+	const clean = (raw: string) => cleanOutput(raw, (text) => text, []);
+
+	it('keeps relative paths and addresses, and no absolute path', () => {
+		expect(clean('./src/a.ts ../KS-1/b https://studio.example.com/mcp (/var/lib/x/y:3)')).toBe(
+			'./src/a.ts ../KS-1/b https://studio.example.com/mcp (<path>:3)'
+		);
+	});
+
+	it('is cut to 2 KB between characters', () => {
+		const tail = clean(`a${'€'.repeat(1000)}`);
+
+		expect(tail).toBe('€'.repeat(682));
+	});
+});

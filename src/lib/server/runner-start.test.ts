@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import type { Duplex } from 'node:stream';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,7 +93,8 @@ function writeConfig(origin: string, credential = 'c'.repeat(43), dir = configDi
 			slots: 3,
 			workspaces: { site: { path: workspaceDir } },
 			agents: { claude: { command: 'secret-agent-binary', args: ['--token=abc'] } }
-		})
+		}),
+		{ mode: 0o600 }
 	);
 }
 
@@ -180,6 +181,23 @@ describe('start-up checks', () => {
 		expect(result.message).toContain('slots');
 		expect(createSocket).not.toHaveBeenCalled();
 	});
+
+	it.each([0o620, 0o602])(
+		'refuses a runner.json with mode %o, which others may change, and says how to close it',
+		async (mode) => {
+			writeConfig('http://127.0.0.1:3000');
+			chmodSync(join(configDir, FLOOR_FILE), mode);
+			const createSocket = vi.fn();
+
+			const result = await runnerStartCommand(ctx({ createSocket }));
+
+			expect(result.exitCode).toBe(1);
+			expect(result.message).toMatch(/^\[runner_json_unsafe\] /);
+			expect(result.message).toContain('chmod 600 ~/"config/kabai-studio/runner.json"');
+			expect(result.message).not.toContain(home);
+			expect(createSocket).not.toHaveBeenCalled();
+		}
+	);
 
 	it('speaks the catalogue language', async () => {
 		const result = await runnerStartCommand(ctx({ locale: 'de' }));

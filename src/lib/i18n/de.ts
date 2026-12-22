@@ -376,6 +376,15 @@ export const de: Catalogue = {
 		'[children_unknown] Ohne ps ist unbekannt, was die Agents gestartet haben. Keine Verbindung: übrige Prozesse beenden, dann den Runner neu starten.',
 	'cli.runner.start.runFailed':
 		'[run_failed] Run {run} ist auf diesem Rechner gescheitert ({kind}); er wird beendet.',
+	'cli.runner.start.floorUnsafe':
+		'Andere dürfen {file} ändern, die Datei bestimmt, was auf diesem Rechner läuft.',
+	'cli.runner.start.floorUnsafe.hint': 'Ausführen: chmod 600 {file}',
+	'cli.runner.start.agentStarted':
+		'Run {run}: Agent „{agent}“ im Workspace „{workspace}“ gestartet.',
+	'cli.runner.start.agentExited': 'Run {run}: Der Agent hat sich beendet ({status}).',
+	'cli.runner.start.agentStopped': 'Run {run}: Agent beendet.',
+	'cli.runner.start.agentFailed': 'Run {run}: Agent wegen eines Fehlers beendet ({code}).',
+	'cli.runner.start.runRefused': 'Run {run}: nicht gestartet ({code}).',
 	'cli.runner.start.stopped': 'Runner beendet.',
 	'cli.runner.start.frameNotSupported':
 		'[frame_not_supported] Studio hat einen Frame gesendet, den diese Version nicht annimmt; die Verbindung wird geschlossen.',
