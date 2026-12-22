@@ -973,6 +973,18 @@ describe('foreign code behind the runs seam', () => {
 		}
 	);
 
+	it('drops the connection without an answer when end fails after a failed spawn', async () => {
+		const m = await connected({ spawn: boom, end: reject });
+
+		m.socket.emit('message', frame(spawn));
+
+		await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(m.socket.sent).toHaveLength(1);
+		stop.abort();
+		await m.running;
+	});
+
 	it('drops the connection without an answer when end hangs after a failed spawn', async () => {
 		const m = await connected({ spawn: boom, end: () => new Promise(() => {}) });
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

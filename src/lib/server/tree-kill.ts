@@ -85,17 +85,6 @@ const mayKill = (pid: number) => pid > 1 && pid !== process.pid;
 const isStill = (table: ProcessTable, entry: ProcessEntry) =>
 	table.get(entry.pid)?.started === entry.started;
 
-/** This process and every process above it: ending the tree of one of those would end the runner with it. */
-function runnerAndAncestors(table: ProcessTable): Set<number> {
-	const found = new Set([process.pid]);
-	let entry = table.get(process.pid);
-	while (entry && !found.has(entry.ppid)) {
-		found.add(entry.ppid);
-		entry = table.get(entry.ppid);
-	}
-	return found;
-}
-
 /**
  * The agent and its descendants, empty once the agent is gone. A PID with another start time is not the agent: it is
  * refused, not called gone, because `ps` derives the start time from the wall clock, which can be stepped.
@@ -105,8 +94,8 @@ function capture(table: ProcessTable, { pid, started }: AgentProcess): ProcessEn
 	if (!agent) return [];
 	if (agent.started !== started) throw refusal('agent_start_mismatch', pid);
 	const tree = [agent, ...descendantsOf(table, [pid])];
-	const above = runnerAndAncestors(table);
-	if (tree.some((entry) => above.has(entry.pid))) throw refusal('agent_above_runner', pid);
+	// a tree with any ancestor of this process in it holds this process too
+	if (tree.some((entry) => entry.pid === process.pid)) throw refusal('agent_above_runner', pid);
 	return tree.filter((entry) => mayKill(entry.pid));
 }
 
