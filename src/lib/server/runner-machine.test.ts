@@ -62,20 +62,32 @@ function setup() {
 	const newTicket = () =>
 		board.createTicket(db, user, projectId, { title: 'T', column_id: column }).id;
 	const profile = (pool: string) =>
-		runs.createProfile(db, user, {
-			name: pool,
-			executor: 'builtin',
-			provider: 'anthropic', // a cloud model: no cold start watch with its own timers
-			model: 'm',
-			pool
-		}).id;
+		runs.createProfile(
+			db,
+			user,
+			pool.startsWith(runs.RUNNER_POOL_PREFIX)
+				? { name: pool, executor: 'acp', agent: 'coder', pool }
+				: // a cloud model: no cold start watch with its own timers
+					{ name: pool, executor: 'builtin', provider: 'anthropic', model: 'm', pool }
+		).id;
 	const machinePool = profile(`runner:${MACHINE}`);
 	const cloud = profile('cloud');
-	const queue = (profileId: number, ticketId = newTicket()) =>
-		runs.createRun(db, user, { ticketId, profileId }).id;
+	// written directly: these tests queue agents of several machines into one project, which setWorkspace would refuse
+	const workspaceFor = (profileId: number) => {
+		const { executor, pool } = runs.getProfile(db, profileId);
+		if (executor !== 'acp') return;
+		db.prepare("UPDATE projects SET machine = ?, workspace = 'app' WHERE id = ?").run(
+			pool.slice(runs.RUNNER_POOL_PREFIX.length),
+			projectId
+		);
+	};
+	const queue = (profileId: number, ticketId = newTicket()) => {
+		workspaceFor(profileId);
+		return runs.createRun(db, user, { ticketId, profileId }).id;
+	};
 	const state = (id: number) => db.prepare('SELECT state FROM runs WHERE id = ?').get(id)!.state;
 	const error = (id: number) => db.prepare('SELECT error FROM runs WHERE id = ?').get(id)!.error;
-	return { projectId, newTicket, machinePool, cloud, queue, state, error };
+	return { projectId, newTicket, profile, machinePool, cloud, queue, state, error };
 }
 
 /** An executor that works until the test ends it or its run is aborted, like a real one whose agent runs on the machine. */
@@ -97,7 +109,8 @@ function hangingExecutor() {
 }
 
 function start(executor: Executor, approve?: ApprovalPolicy) {
-	const runner = startRunner(db, { builtin: executor }, undefined, undefined, { approve });
+	const executors = { builtin: executor, acp: executor };
+	const runner = startRunner(db, executors, undefined, undefined, { approve });
 	cleanups.push(runner.stop);
 	return runner;
 }
@@ -195,13 +208,7 @@ describe("a machine's pool", () => {
 describe('fail-closed pools of machines', () => {
 	it('gives a runner pool without a connected machine no slot in the claim and the wait reason, even without a pairing, while other pools keep the default', () => {
 		const s = setup();
-		const ghost = runs.createProfile(db, user, {
-			name: 'ghost',
-			executor: 'builtin',
-			provider: 'anthropic',
-			model: 'm',
-			pool: 'runner:ghost'
-		}).id;
+		const ghost = s.profile('runner:ghost');
 		const gpu = runs.createProfile(db, user, {
 			name: 'gpu',
 			executor: 'builtin',
@@ -234,13 +241,7 @@ describe('why a run of a machine waits', () => {
 	it('names the machine and the way out, never a full pool of 0: never connected, not connected since, not paired', async () => {
 		const s = setup();
 		const { credential } = pair();
-		const ghost = runs.createProfile(db, user, {
-			name: 'ghost',
-			executor: 'builtin',
-			provider: 'anthropic',
-			model: 'm',
-			pool: 'runner:ghost'
-		}).id;
+		const ghost = s.profile('runner:ghost');
 		const [mine, other] = [s.queue(s.machinePool), s.queue(ghost)];
 		const reason = (run: number) => runs.waitReason(db, run, limits())!;
 
@@ -387,13 +388,7 @@ describe('the server dead-man for a lost machine', () => {
 		const s = setup();
 		const fake = hangingExecutor();
 		start(fake.executor);
-		const otherPool = runs.createProfile(db, user, {
-			name: 'runner:other',
-			executor: 'builtin',
-			provider: 'anthropic',
-			model: 'm',
-			pool: 'runner:other'
-		}).id;
+		const otherPool = s.profile('runner:other');
 		const lostRun = s.queue(s.machinePool);
 		const otherRun = s.queue(otherPool);
 		const lostSocket = await connect(pair().credential, 1);

@@ -433,7 +433,7 @@ describe('agent profiles', () => {
 		}).id;
 		expect(runs.getProfile(db, id)).toMatchObject({
 			name: 'Claude',
-			args: [],
+			agent: null,
 			params: { temperature: 0.2 },
 			permission_policy: {},
 			api_key_ref: 'secret:anthropic'
@@ -449,8 +449,8 @@ describe('agent profiles', () => {
 		runs.createProfile(db, system, {
 			name: 'Agent',
 			executor: 'acp',
-			command: 'agent',
-			args: ['--acp']
+			agent: 'opencode',
+			pool: 'runner:box'
 		}); // onboarding creates the defaults as system
 	});
 
@@ -471,7 +471,7 @@ describe('agent profiles', () => {
 				.message
 		).toBe('Ein builtin-Profil braucht model.');
 		expect(caught(() => runs.updateProfile(db, user, profileId, { executor: 'acp' })).message).toBe(
-			'Ein acp-Profil braucht command.'
+			'Ein acp-Profil braucht agent.'
 		);
 		expect(caught(() => runs.createProfile(db, user, LOCAL)).code).toBe('name_taken');
 		runs.updateProfile(db, user, profileId, { name: 'Lokal' }); // its own name is no conflict

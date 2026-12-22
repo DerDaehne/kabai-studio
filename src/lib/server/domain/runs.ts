@@ -45,8 +45,8 @@ export type Profile = {
 	provider: string | null;
 	base_url: string | null;
 	model: string | null;
-	command: string | null;
-	args: string[];
+	/** acp: key of an agent on the machine of the pool `runner:<name>`; command and arguments stay in its runner.json. */
+	agent: string | null;
 	/** A reference `secret:<name>` or `${ENV_NAME}` — never the key itself. */
 	api_key_ref: string | null;
 	params: Record<string, unknown>;
@@ -106,8 +106,7 @@ const PROFILE_FIELDS = [
 	'provider',
 	'base_url',
 	'model',
-	'command',
-	'args',
+	'agent',
 	'api_key_ref',
 	'params',
 	'extra_prompt',
@@ -116,7 +115,7 @@ const PROFILE_FIELDS = [
 	'max_tokens',
 	'pool'
 ] as const;
-const JSON_FIELDS = ['args', 'params', 'permission_policy'];
+const JSON_FIELDS = ['params', 'permission_policy'];
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const usage = (u: Usage = {}) => [u.tokensIn ?? 0, u.tokensOut ?? 0, u.cost ?? 0];
@@ -737,17 +736,54 @@ export function checkKeyRef(ref: string) {
 		);
 }
 
+export const MACHINE_KEY_MAX = 128;
+
+function checkMachineKey(value: string | null | undefined, label: string) {
+	if (
+		value &&
+		value.length <= MACHINE_KEY_MAX &&
+		!/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(value)
+	)
+		return;
+	throw new DomainError(
+		'invalid_key',
+		`${label} braucht 1 bis ${MACHINE_KEY_MAX} druckbare Zeichen.`,
+		'Wähle einen der angebotenen Einträge; ändere sonst den Schlüssel in der runner.json des Rechners.'
+	);
+}
+
+/** A coding agent runs on a paired machine, the built-in agent in the server: the pool follows from that. */
+function checkPlace(p: Partial<Profile>) {
+	const pool = p.pool ?? 'local';
+	const onMachine = pool.startsWith(RUNNER_POOL_PREFIX);
+	if (p.executor === 'acp') {
+		if (!onMachine)
+			throw new DomainError(
+				'invalid_pool',
+				'Ein acp-Profil läuft auf einem gekoppelten Rechner.',
+				`Setze pool auf ${RUNNER_POOL_PREFIX}<Rechnername>.`
+			);
+		checkMachineKey(pool.slice(RUNNER_POOL_PREFIX.length), 'Der Rechnername');
+		checkMachineKey(p.agent, 'Der Agent');
+	} else if (onMachine)
+		throw new DomainError(
+			'invalid_pool',
+			'Ein builtin-Profil läuft im Server und belegt keinen Rechner.',
+			'Setze pool auf local oder cloud.'
+		);
+}
+
 function checkProfile(db: DatabaseSync, p: Partial<Profile>, id: number | null) {
 	if (p.api_key_ref != null) checkKeyRef(p.api_key_ref);
-	const missing = (
-		p.executor === 'acp' ? (['command'] as const) : (['provider', 'model'] as const)
-	).filter((k) => !p[k]);
+	const required = p.executor === 'acp' ? (['agent'] as const) : (['provider', 'model'] as const);
+	const missing = required.filter((k) => !p[k]);
 	if (missing.length)
 		throw new DomainError(
 			'missing_field',
 			`Ein ${p.executor}-Profil braucht ${missing.join(' und ')}.`,
 			`Setze ${missing.join(', ')}.`
 		);
+	checkPlace(p);
 	if (
 		db
 			.prepare('SELECT 1 FROM agent_profiles WHERE name = ? AND id IS NOT ?')

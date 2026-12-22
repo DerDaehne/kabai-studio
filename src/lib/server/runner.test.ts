@@ -500,9 +500,11 @@ describe('startRunner', () => {
 		const acp = runs.createProfile(s.db, user, {
 			name: 'ACP',
 			executor: 'acp',
-			command: 'agent'
+			agent: 'coder',
+			pool: 'runner:box'
 		}).id;
-		start(s.db, { builtin: fakeExecutor().executor });
+		s.db.exec("UPDATE projects SET machine = 'box', workspace = 'app'");
+		start(s.db, { builtin: fakeExecutor().executor }, { global: 4, pools: { 'runner:box': 1 } });
 		const id = s.queue(acp);
 		await flush();
 		expect(s.row(id).error).toBe(

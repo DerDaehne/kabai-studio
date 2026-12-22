@@ -1439,10 +1439,27 @@ describe('core schema', () => {
 			/CHECK/
 		],
 		[
-			'acp profile without command',
-			"INSERT INTO agent_profiles (name, executor) VALUES ('x', 'acp')",
+			'acp profile without agent',
+			"INSERT INTO agent_profiles (name, executor, pool) VALUES ('x', 'acp', 'runner:box')",
 			/CHECK/
 		],
+		[
+			'acp profile outside a machine pool',
+			"INSERT INTO agent_profiles (name, executor, agent, pool) VALUES ('x', 'acp', 'a', 'local')",
+			/CHECK/
+		],
+		[
+			'acp profile in a machine pool without a machine name',
+			"INSERT INTO agent_profiles (name, executor, agent, pool) VALUES ('x', 'acp', 'a', 'runner:')",
+			/CHECK/
+		],
+		[
+			'builtin profile in a machine pool',
+			"UPDATE agent_profiles SET pool = 'runner:box' WHERE id = 1",
+			/CHECK/
+		],
+		['machine without workspace', "UPDATE projects SET machine = 'box' WHERE id = 1", /CHECK/],
+		['workspace without machine', "UPDATE projects SET workspace = 'app' WHERE id = 1", /CHECK/],
 		[
 			'profile parameters not a JSON object',
 			"UPDATE agent_profiles SET params = '[1]' WHERE id = 1",
@@ -1664,7 +1681,7 @@ describe('023 dropping the review approval on a database at 022 with an approved
 		const { tickets, projects, ...before } = everyRow(db);
 		expect(tickets.filter((t) => t.review_approved_at !== null)).toHaveLength(1);
 
-		expect(migrate(db)).toEqual(['023_drop_review_approval.sql']);
+		expect(migrate(db, shippedBefore('/migrations/024'))).toEqual(['023_drop_review_approval.sql']);
 
 		const after = everyRow(db);
 		expect(after.tickets).toEqual(without(tickets, DROPPED.tickets));
@@ -1672,14 +1689,14 @@ describe('023 dropping the review approval on a database at 022 with an approved
 		const { tickets: _t, projects: _p, ...rest } = after;
 		expect(rest).toEqual(before);
 		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
-		expect(migrate(db)).toEqual([]);
+		expect(migrate(db, shippedBefore('/migrations/024'))).toEqual([]);
 	});
 
 	it('removes exactly the three columns and leaves the rest of both tables as they were', () => {
 		const db = dbAt022();
 		const before = { tickets: columnsOf(db, 'tickets'), projects: columnsOf(db, 'projects') };
 
-		migrate(db);
+		migrate(db, shippedBefore('/migrations/024'));
 
 		expect(columnsOf(db, 'tickets')).toEqual(
 			before.tickets.filter((name) => !DROPPED.tickets.includes(name))
@@ -1855,5 +1872,112 @@ describe('latestMigration', () => {
 			'CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT'
 		);
 		expect(latestMigration(db)).toBeNull();
+	});
+});
+
+describe('migration 024: agent on a machine', () => {
+	const token = (n: number) => n.toString(16).padStart(64, '0');
+	const count = (db: ReturnType<typeof openDb>, table: string) =>
+		db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n;
+
+	function databaseAt023() {
+		const db = openDb(':memory:');
+		migrate(db, shippedBefore('/migrations/024'));
+		db.exec(`
+			INSERT INTO projects (id, key, name, variant, ticket_seq) VALUES (1, 'P', 'P', 'software', 9);
+			INSERT INTO columns (id, project_id, step, name, position) VALUES (10, 1, 'implement', 'impl', 0);
+			INSERT INTO tickets (id, project_id, number, column_id, title, position) VALUES
+				(1, 1, 1, 10, 'a', 0), (2, 1, 2, 10, 'b', 1), (3, 1, 3, 10, 'c', 2), (4, 1, 4, 10, 'd', 3);
+			INSERT INTO agent_profiles (id, name, executor, provider, model, pool, extra_prompt, max_steps) VALUES
+				(1, 'Plain', 'builtin', 'openai-compatible', 'm', 'local', 'keep me', 7),
+				(2, 'Local on a machine', 'builtin', 'openai-compatible', 'm', 'runner:box', '', NULL),
+				(3, 'Cloud on a machine', 'builtin', 'anthropic', 'm', 'runner:box', '', NULL);
+			INSERT INTO agent_profiles (id, name, executor, command, args, pool) VALUES
+				(4, 'Old agent', 'acp', 'agent', '["--acp"]', 'runner:box');
+			INSERT INTO runs (id, ticket_id, column_id, agent_profile_id, trigger, state, token_hash, started_at, finished_at, halted) VALUES
+				(1, 1, 10, 4, 'manual', 'succeeded', NULL, '2026-01-01', '2026-01-01', 0),
+				(2, 1, 10, 4, 'manual', 'paused', NULL, '2026-01-01', '2026-01-01', 1),
+				(3, 2, 10, 4, 'manual', 'running', '${token(3)}', '2026-01-01', NULL, 0),
+				(4, 3, 10, 4, 'manual', 'queued', NULL, NULL, NULL, 0),
+				(5, 4, 10, 2, 'manual', 'queued', NULL, NULL, NULL, 0),
+				(6, 4, 10, 3, 'manual', 'succeeded', NULL, '2026-01-01', '2026-01-01', 0);
+			INSERT INTO run_events (run_id, seq, type) VALUES (1, 1, 'log'), (3, 1, 'log'), (6, 1, 'log');
+			INSERT INTO questions (ticket_id, run_id, question) VALUES (1, 2, 'Weiter?');
+			INSERT INTO comments (ticket_id, author_kind, author, body, run_id) VALUES (1, 'agent', 'a', 'x', 1);
+		`);
+		return db;
+	}
+
+	it('keeps builtin profiles, moves those of a machine pool back to the server and drops acp profiles', () => {
+		const db = databaseAt023();
+
+		expect(migrate(db, shippedBefore('/migrations/025'))).toEqual([
+			'024_machine_profiles_and_workspaces.sql'
+		]);
+
+		expect(
+			db.prepare('SELECT id, name, pool, agent, extra_prompt, max_steps FROM agent_profiles').all()
+		).toEqual([
+			{ id: 1, name: 'Plain', pool: 'local', agent: null, extra_prompt: 'keep me', max_steps: 7 },
+			{
+				id: 2,
+				name: 'Local on a machine',
+				pool: 'local',
+				agent: null,
+				extra_prompt: '',
+				max_steps: null
+			},
+			{
+				id: 3,
+				name: 'Cloud on a machine',
+				pool: 'cloud',
+				agent: null,
+				extra_prompt: '',
+				max_steps: null
+			}
+		]);
+		expect(db.prepare('SELECT machine, workspace FROM projects').all()).toEqual([
+			{ machine: null, workspace: null }
+		]);
+	});
+
+	it('keeps the history of runs, ends the open ones of dropped profiles and says so on the ticket', () => {
+		const db = databaseAt023();
+		const before = ['runs', 'run_events', 'questions', 'tickets'].map((table) => count(db, table));
+
+		migrate(db, shippedBefore('/migrations/025'));
+
+		expect(['runs', 'run_events', 'questions', 'tickets'].map((table) => count(db, table))).toEqual(
+			before
+		);
+		expect(
+			db
+				.prepare('SELECT id, agent_profile_id AS profile, state, halted FROM runs ORDER BY id')
+				.all()
+		).toEqual([
+			{ id: 1, profile: null, state: 'succeeded', halted: 0 },
+			{ id: 2, profile: null, state: 'paused', halted: 0 },
+			{ id: 3, profile: null, state: 'cancelled', halted: 0 },
+			{ id: 4, profile: null, state: 'cancelled', halted: 0 },
+			{ id: 5, profile: 2, state: 'queued', halted: 0 },
+			{ id: 6, profile: 3, state: 'succeeded', halted: 0 }
+		]);
+		expect(
+			db.prepare("SELECT run_id FROM comments WHERE author_kind = 'system' ORDER BY id").all()
+		).toEqual([{ run_id: 2 }, { run_id: 3 }, { run_id: 4 }]);
+		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+		expect(db.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }]);
+		expect(migrate(db, shippedBefore('/migrations/025'))).toEqual([]);
+	});
+
+	it('still clears the profile of a run when the profile is deleted afterwards', () => {
+		const db = databaseAt023();
+		migrate(db);
+
+		db.exec('DELETE FROM agent_profiles WHERE id = 3');
+
+		expect(db.prepare('SELECT agent_profile_id AS profile FROM runs WHERE id = 6').get()).toEqual({
+			profile: null
+		});
 	});
 });
