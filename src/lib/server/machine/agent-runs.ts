@@ -33,6 +33,9 @@ import { prepareWorktree, WorktreeError, type Worktree } from './worktree.ts';
 const MAX_LINE_BYTES = 4 * MAX_FRAME_BYTES;
 /** How long the output of an ended agent may take to arrive. */
 const DRAIN_MS = 500;
+/** The pause before a failed end is tried again, doubled each time up to the maximum. */
+const FIRST_RETRY_MS = 500;
+const MAX_RETRY_MS = 30_000;
 
 export type AgentRunsContext = {
 	floor: Floor;
@@ -67,6 +70,7 @@ type Run = {
 	/** Settles once the start has been answered. */
 	started?: Promise<void>;
 	ending?: Promise<void>;
+	retry?: { timer?: ReturnType<typeof setTimeout>; delayMs: number };
 	/** Why the run cannot go on; sent with its end. */
 	failure?: string;
 };
@@ -294,7 +298,7 @@ class MachineRuns implements AgentRuns {
 		this.endQuietly(run, 'killed');
 	}
 
-	/** For the ends nobody waits for; a run that could not be ended is tried again by the next `endAll`. */
+	/** For the ends nobody waits for. */
 	private endQuietly(run: Run, reason: 'exited' | 'killed') {
 		this.finish(run, reason).catch((err) =>
 			this.context.log(
@@ -314,9 +318,22 @@ class MachineRuns implements AgentRuns {
 	private finish(run: Run, reason: 'exited' | 'killed'): Promise<void> {
 		run.ending ??= this.endAgent(run, reason).catch((err) => {
 			run.ending = undefined;
+			this.retryLater(run, reason);
 			throw err;
 		});
 		return run.ending;
+	}
+
+	/** A run keeps its slot until its agent is gone, so the end is tried until it succeeds. */
+	private retryLater(run: Run, reason: 'exited' | 'killed') {
+		const retry = (run.retry ??= { delayMs: FIRST_RETRY_MS });
+		if (retry.timer) return;
+		retry.timer = setTimeout(() => {
+			retry.timer = undefined;
+			if (this.runs.get(run.id) === run) this.endQuietly(run, reason);
+		}, retry.delayMs);
+		retry.timer.unref();
+		retry.delayMs = Math.min(retry.delayMs * 2, MAX_RETRY_MS);
 	}
 
 	private async endAgent(run: Run, reason: 'exited' | 'killed') {
@@ -326,6 +343,7 @@ class MachineRuns implements AgentRuns {
 		await this.killAgent(live);
 		await drained(live);
 		this.flush(run, live);
+		clearTimeout(run.retry?.timer);
 		this.runs.delete(run.id);
 		this.report(run, live, reason);
 	}

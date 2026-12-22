@@ -17,7 +17,7 @@ import { createRunnerChannel, type RunnerChannel } from '../runner-channel';
 import type { RunEnd } from '../runner-channel-runs';
 import { CREDENTIAL_FILE, FLOOR_FILE } from '../runner-pair';
 import { runnerStartCommand, type StartContext } from '../runner-start';
-import { processTable } from '../tree-kill';
+import { killTree, processTable, type TreeKill } from '../tree-kill';
 
 // no input makes the real gate throw, so this one does when the agent says so
 vi.mock('./acp-gate', async (importOriginal) => {
@@ -360,6 +360,77 @@ describe('what keeps an agent from starting', () => {
 
 		expect(processes.killTree).not.toHaveBeenCalled();
 		await expectGone(agentPids());
+	});
+});
+
+/** The real tree kill, whose outcome is spoiled by `spoil` until `release` is called. */
+function stubbornTreeKill(spoil: (result: TreeKill, pid: number) => TreeKill) {
+	let stuck = true;
+	const kill = vi.fn(async (...[agent]: Parameters<typeof killTree>) => {
+		const result = await killTree(agent, { graceMs: 100 });
+		return stuck ? spoil(result, agent.pid) : result;
+	});
+	return { kill, processes: { processTable, killTree: kill }, release: () => void (stuck = false) };
+}
+
+const stillPending = (promise: Promise<unknown>) =>
+	Promise.race([promise.then(() => false), sleep(300).then(() => true)]);
+
+describe('a run whose agent cannot be ended at once', () => {
+	const entry = (pid: number) => ({ pid, ppid: 1, pgrp: pid, started: 'x' });
+
+	it.each<[string, Parameters<typeof stubbornTreeKill>[0]]>([
+		['has a process left', (result, pid) => ({ ...result, left: [entry(pid)] })],
+		['could not be checked', (result) => ({ ...result, degraded: true })],
+		[
+			'is refused',
+			() => {
+				throw Object.assign(new Error('no'), { code: 'agent_start_mismatch' });
+			}
+		]
+	])('keeps its slot while the tree %s, and ends unasked once it is gone', async (_case, spoil) => {
+		const tree = stubbornTreeKill(spoil);
+		await startMachine({ slots: 1 }, { processes: tree.processes });
+		const run = openRun();
+		await run.prompt('exit 3');
+
+		expect(await stillPending(run.ended)).toBe(true);
+		expect(await refused(openRun())).toBe('no_free_slot');
+		tree.release();
+
+		expect(await run.ended).toMatchObject({ reason: 'exited', exitCode: 3 });
+		await openRun().spawned();
+	});
+
+	it('tries again with growing pauses, not in a busy loop', async () => {
+		const tree = stubbornTreeKill((result) => ({ ...result, degraded: true }));
+		await startMachine({}, { processes: tree.processes });
+		const run = openRun();
+		await run.prompt('exit 3');
+
+		await sleep(2_000);
+
+		// after 0, 0.5 and 1.5 s, each attempt taking its grace
+		expect(tree.kill.mock.calls.length).toBeGreaterThanOrEqual(2);
+		expect(tree.kill.mock.calls.length).toBeLessThanOrEqual(3);
+		tree.release();
+		await run.ended;
+	});
+
+	it('ends the agent itself through its handle when the tree kill is refused', async () => {
+		let refusing = true;
+		const refusedKill = async (...[agent]: Parameters<typeof killTree>) => {
+			if (refusing) throw new Error('refused');
+			return killTree(agent);
+		};
+		await startMachine({}, { processes: { processTable, killTree: refusedKill } });
+		const run = openRun();
+		await run.prompt(`flood ${17 * 1024 * 1024}`, 'hang');
+
+		await expectGone(agentPids());
+		refusing = false;
+
+		expect(await run.ended).toMatchObject({ reason: 'killed' });
 	});
 });
 
