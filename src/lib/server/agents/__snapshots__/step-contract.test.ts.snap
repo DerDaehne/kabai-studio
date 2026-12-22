@@ -4,7 +4,7 @@ exports[`the phase contract of a step > in direct: critique shows goal, done-whe
 "## Step: critique (2 of 3)
 Goal: Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check the result against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence you can give from the board: the file and line, the quoted text, or a concrete input that contradicts a criterion, with the steps to repeat it; an opinion is not a finding. Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.
 Done when: your summary says what you did and what is open
-Then: a human accepts the result
+Then: a human approves the result
 Finish with finish_step: done, back (to implement), or blocked (your question)."
 `;
 
@@ -20,7 +20,7 @@ exports[`the phase contract of a step > in knowledge: critique shows goal, done-
 "## Step: critique (3 of 4)
 Goal: Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check the result against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence you can give from the board: the file and line, the quoted text, or a concrete input that contradicts a criterion, with the steps to repeat it; an opinion is not a finding. Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.
 Done when: your summary says what you did and what is open
-Then: a human accepts the result
+Then: a human approves the result
 Finish with finish_step: done, back (to draft), or blocked (your question)."
 `;
 
@@ -44,7 +44,7 @@ exports[`the phase contract of a step > in software: critique shows goal, done-w
 "## Step: critique (4 of 5)
 Goal: Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check the result against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence you can give from the board: the file and line, the quoted text, or a concrete input that contradicts a criterion, with the steps to repeat it; an opinion is not a finding. Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.
 Done when: your summary says what you did and what is open
-Then: a human accepts the result
+Then: a human approves the result
 Finish with finish_step: done, back (to implement), or blocked (your question)."
 `;
 

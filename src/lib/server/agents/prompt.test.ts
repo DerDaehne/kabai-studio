@@ -441,6 +441,15 @@ describe('variant and size', () => {
 		expect(Math.ceil(BASE_PROMPT.full.length / 4)).toBeLessThanOrEqual(1200);
 	});
 
+	it.each(['compact', 'full'] as const)(
+		'tells agents in the %s prompt which words the human reads for critique, acceptance and run',
+		(variant) => {
+			expect(BASE_PROMPT[variant]).toContain(
+				'`critique` = review („Prüfen“), `acceptance` = approval („Freigabe“), run = run („Durchlauf“)'
+			);
+		}
+	);
+
 	it('uses the compact variant for the local pool and the full one otherwise', () => {
 		const w = world();
 		expect(assemble(w, local).system.startsWith(BASE_PROMPT.compact)).toBe(true);

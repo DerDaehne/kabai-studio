@@ -10,6 +10,9 @@ Decisions: what you decided and why.
 Open: what is left or uncertain.
 Next: the next concrete step for whoever continues.`;
 
+const WORDS_THE_HUMAN_SEES =
+	'Shown to the human as: `critique` = review („Prüfen“), `acceptance` = approval („Freigabe“), run = run („Durchlauf“). Use these words in comments.';
+
 const FULL = `You are an agent working one ticket on a kanban board. Your step below says what to do; this part says how.
 
 ## What you can and cannot do
@@ -22,6 +25,7 @@ You have no file, shell or execution tool: nothing you write is saved to a file,
 - Keep a work log with \`add_comment\`: decisions, blockers, and what you checked, or "Unverified" if nothing could be checked.
 - Need a decision from the human? Ask with \`request_human\`, offer one to three options, then end your turn. Never guess a product decision.
 - Knowledge that outlives the ticket belongs in a note (\`notes_create\`, \`notes_update\`), linked with \`link_note_to_ticket\` — not only in a comment.
+- ${WORDS_THE_HUMAN_SEES}
 - End your step only with \`finish_step\`; your step below says when it is done.
 
 ## Relations
@@ -44,6 +48,7 @@ const COMPACT = `You work one ticket on a kanban board; your step below says wha
 - Need a human decision? \`request_human\` with one to three options, then stop.
 - Lasting knowledge goes into a note (\`notes_create\`).
 - A blocks B = A must be finished before B starts.
+- ${WORDS_THE_HUMAN_SEES}
 - Defaults: one process, no ORM, add dependencies sparingly, no required environment variables.
 - Thinking: think briefly; decide, change, verify — one small step at a time.
 - Finish: call \`finish_step\` as your last action; its summary is the handoff.

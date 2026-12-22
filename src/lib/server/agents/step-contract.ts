@@ -7,7 +7,7 @@ const isCounted = (c: Column) => c.phase === 'work' || c.phase === 'acceptance';
 
 function thenText(next: Column | undefined): string {
 	if (next?.phase === 'work') return `a fresh agent works the next step, ${next.step}`;
-	if (next?.phase === 'acceptance') return 'a human accepts the result';
+	if (next?.phase === 'acceptance') return 'a human approves the result';
 	return 'the ticket is done';
 }
 

@@ -59,7 +59,9 @@ describe('the phase contract of a step', () => {
 		expect(lineOf(stepContract('refine', cols), 'Then')).toBe(
 			'Then: a fresh agent works the next step, plan'
 		);
-		expect(lineOf(stepContract('critique', cols), 'Then')).toBe('Then: a human accepts the result');
+		expect(lineOf(stepContract('critique', cols), 'Then')).toBe(
+			'Then: a human approves the result'
+		);
 	});
 
 	it('offers back only where the variant has a step to return to', () => {
