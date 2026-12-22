@@ -243,15 +243,21 @@ test.describe('at 1440 px', () => {
 		const positionOf = () => moving.evaluate((el) => el.getBoundingClientRect().left);
 		await expect.poll(positionOf).toBeGreaterThan(300); // beside the 2×2 question
 		const before = await positionOf();
-		const unfinishedAnimations = () =>
-			page.evaluate(
-				() =>
-					[...document.querySelectorAll('.slot')]
-						.find((el) => el.textContent?.includes('boom'))!
-						.getAnimations()
-						.filter((animation) => animation.playState !== 'finished').length
-			);
-		await expect.poll(unfinishedAnimations).toBe(0); // the slide-in has ended, so only the glide can move the slot
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						[...document.querySelectorAll('.slot')]
+							.find((el) => el.textContent?.includes('boom'))!
+							.getAnimations()
+							.filter((animation) => animation.playState !== 'finished').length
+				)
+			)
+			.toBe(0); // the slide-in has ended, so only the glide can move the slot
+		// the tile behind takes over the place of the question
+		const restingPlace = await tileOf(page, asking.ref).evaluate(
+			(el) => el.getBoundingClientRect().left
+		);
 		await page.evaluate(() => {
 			const slot = [...document.querySelectorAll('.slot')].find((el) =>
 				el.textContent?.includes('boom')
@@ -269,11 +275,9 @@ test.describe('at 1440 px', () => {
 		const devtools = await page.context().newCDPSession(page);
 		await devtools.send('Animation.setPlaybackRate', { playbackRate: 0.25 });
 		await page.keyboard.press('1');
-		await expect.poll(positionOf).toBeLessThan(before - 100);
-		await expect.poll(unfinishedAnimations).toBe(0); // only the resting place bounds what counts as in between
-		const after = await positionOf();
+		await expect.poll(positionOf).toBeCloseTo(restingPlace, 0);
 		const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
-		const inFlight = seen.filter((left) => left < before - 30 && left > after + 30);
+		const inFlight = seen.filter((left) => left < before - 30 && left > restingPlace + 30);
 		expect(inFlight.length).toBeGreaterThan(0); // seen well between the old and the new place, not jumping
 		await page.keyboard.press('u');
 	});
