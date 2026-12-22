@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-	import { onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import { onLiveEvent, reloadWhenBehind } from '#lib/shell/live.svelte.ts';
 	import AgentText from '#lib/ui/AgentText.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import { travel } from '#lib/ui/motion.ts';
@@ -51,6 +51,11 @@
 			if (event.type === 'run.phase') phase = event as unknown as Phase;
 			if (event.type === 'run.event') receive(liveTraceEvent(event));
 		})
+	);
+
+	reloadWhenBehind(
+		() => [trace],
+		() => reload()
 	);
 
 	function receive(event: TraceEvent) {

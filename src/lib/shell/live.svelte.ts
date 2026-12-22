@@ -8,6 +8,7 @@ import {
 	type LiveState
 } from '#lib/live.ts';
 import { connectLiveUpdates, type LiveUpdatesHandle } from '#lib/live-updates.ts';
+import type { TraceEvent } from '#lib/trace/trace.ts';
 import type { Tone } from '#lib/ui/Badge.svelte';
 import type { Tone as RektaTone } from '#lib/ui/rekta/tone.ts';
 import { onMount } from 'svelte';
@@ -163,7 +164,33 @@ export function connectLive(reload: () => void): LiveUpdatesHandle {
 	});
 }
 
+// The last stored event the stream delivered per run, kept here so it counts also while no view listens.
+const deliveredSeqs = new Map<number, number>();
+
+export const deliveredSeq = (runId: number) => deliveredSeqs.get(runId) ?? 0;
+
+/**
+ * Call during a view's initialization. A reload can answer with events read before ones the stream has already
+ * delivered, and nothing sends those again, so `reload` runs once more. Only once per run and delivered event:
+ * a database that lost the events for good (a restored backup) must not be asked forever.
+ */
+export function reloadWhenBehind(
+	loadedRuns: () => { id: number; events: TraceEvent[] }[],
+	reload: () => void
+) {
+	const reloadedFor = new Map<number, number>();
+	$effect(() => {
+		const behind = loadedRuns().filter(({ id, events }) => {
+			const delivered = deliveredSeq(id);
+			return (events.at(-1)?.seq ?? 0) < delivered && reloadedFor.get(id) !== delivered;
+		});
+		for (const { id } of behind) reloadedFor.set(id, deliveredSeq(id));
+		if (behind.length) reload();
+	});
+}
+
 function dispatch(event: LiveEvent, reload: () => void) {
+	if (event.type === 'run.event') deliveredSeqs.set(event.runId as number, event.seq as number);
 	if (event.type === 'question.asked') announceSignal();
 	if (STATE_CHANGES.has(event.type)) reload();
 	for (const listener of listeners) listener(event);

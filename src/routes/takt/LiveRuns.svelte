@@ -4,7 +4,7 @@
 	import type { MessageKey } from '#lib/i18n/index.ts';
 	import type { LiveEvent, LiveRun } from '#lib/live.ts';
 	import type { RunTrack } from '#lib/server/start-view.ts';
-	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import { invalidateLive, onLiveEvent, reloadWhenBehind } from '#lib/shell/live.svelte.ts';
 	import { advanceSeries, type SeriesPoint } from '#lib/trace/step-series.ts';
 	import {
 		buildTrace,
@@ -74,6 +74,10 @@
 	}
 
 	onMount(() => onLiveEvent(follow));
+	reloadWhenBehind(
+		() => tracks,
+		() => void invalidateLive()
+	);
 </script>
 
 {#if runs.length}

@@ -11,7 +11,12 @@
 	import { t } from '#lib/i18n/t.ts';
 	import type { LiveEvent, ProjectRef, QueuedQuestion } from '#lib/live.ts';
 	import { inFocus } from '#lib/shell/focus.ts';
-	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
+	import {
+		deliveredSeq,
+		invalidateLive,
+		onLiveEvent,
+		reloadWhenBehind
+	} from '#lib/shell/live.svelte.ts';
 	import { plainText, splitLead } from '#lib/markdown.ts';
 	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
 	import { shell } from '#lib/shell/shell.svelte.ts';
@@ -68,8 +73,6 @@
 	let tokens = $derived(Object.fromEntries(data.tracks.map((track) => [track.id, track.tokens])));
 	let steps = $derived(Object.fromEntries(data.tracks.map((track) => [track.id, track.steps])));
 	const phases: Record<number, LivePhase> = $state({});
-	// The newest stored event each run was seen with over the stream, also before its track is loaded.
-	const seenSeq: Record<number, number> = {};
 
 	let now = $state(Date.now());
 	let panorama = $state<HTMLElement>();
@@ -158,13 +161,11 @@
 	function follow(event: LiveEvent) {
 		const runId = event.runId as number;
 		if (event.type === 'run.phase') {
-			const afterSeq = Math.max(seenSeq[runId] ?? 0, events[runId]?.at(-1)?.seq ?? 0);
+			const afterSeq = Math.max(deliveredSeq(runId), events[runId]?.at(-1)?.seq ?? 0);
 			phases[runId] = { ...(event as unknown as LivePhase), afterSeq };
 		}
-		if (event.type !== 'run.event') return;
+		if (event.type !== 'run.event' || !events[runId]) return;
 		const traced = liveTraceEvent(event);
-		seenSeq[runId] = Math.max(seenSeq[runId] ?? 0, traced.seq);
-		if (!events[runId]) return;
 		const run = {
 			events: events[runId],
 			steps: steps[runId],
@@ -180,6 +181,11 @@
 	}
 
 	onMount(() => onLiveEvent(follow));
+
+	reloadWhenBehind(
+		() => data.tracks,
+		() => void invalidateLive()
+	);
 
 	// Tiles build in while the view arrives; one that a live update adds later appears without it
 	let arriving = $state(true);
