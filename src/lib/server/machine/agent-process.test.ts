@@ -32,6 +32,14 @@ describe('the check of the studio MCP endpoint', () => {
 	});
 });
 
+describe('an MCP endpoint that answers with a failure', () => {
+	it('does not count, whatever its body says', async () => {
+		const send = async () => new Response('{"protocolVersion":"x"}', { status: 500 });
+
+		expect(await studioMcpAnswers('https://studio.example.com', 't', never, { send })).toBe(false);
+	});
+});
+
 describe('the lines of an agent', () => {
 	const collect = (maxBytes: number, chunks: (string | Buffer)[]) => {
 		const stream = new PassThrough();

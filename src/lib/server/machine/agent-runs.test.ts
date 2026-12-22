@@ -100,6 +100,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	vi.unstubAllEnvs();
 	for (const stop of stops.splice(0)) stop.abort();
 	await Promise.all(running.splice(0));
 	channel.close();
@@ -330,13 +331,22 @@ describe('what keeps an agent from starting', () => {
 		expect(agentPids()).toEqual([]);
 	});
 
-	it.each([
-		['does not exist', 'no-such-agent-binary'],
-		['is a path relative to the worktree', './agent']
-	])('refuses a command that %s', async (_case, command) => {
-		await startMachine({ agents: { fake: { command } } });
+	it('refuses a command that does not exist', async () => {
+		await startMachine({ agents: { fake: { command: 'no-such-agent-binary' } } });
 
 		expect(await refused(openRun())).toBe('agent_start_failed');
+	});
+
+	it('runs no file of the repository for a command that is a relative path', async () => {
+		const script = `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(marker)}, '1')\n`;
+		writeFileSync(join(repo, 'agent'), script, { mode: 0o755 });
+		gitIn(repo, 'add', 'agent');
+		gitIn(repo, '-c', 'user.name=seed', '-c', 'user.email=seed@example.com', 'commit', '-qm', 'a');
+		await startMachine({ agents: { fake: { command: './agent' } } });
+
+		expect(await refused(openRun())).toBe('agent_start_failed');
+		await sleep(500);
+		expect(existsSync(marker)).toBe(false);
 	});
 
 	it('refuses, and ends the process again, when the process list cannot be read', async () => {
@@ -424,6 +434,8 @@ describe('the environment of the agent', () => {
 	});
 
 	it('commits as the studio agent without one, never as the global identity', async () => {
+		// the runner reads the repository with git, which would see this one
+		vi.stubEnv('GIT_CONFIG_GLOBAL', join(home, '.gitconfig'));
 		await startMachine();
 
 		expect(await author()).toBe(
