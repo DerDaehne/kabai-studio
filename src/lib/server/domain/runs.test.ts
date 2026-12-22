@@ -611,6 +611,9 @@ describe('coding agent profiles and workspaces', () => {
 		for (const bad of [{ pool: 'local' }, { pool: undefined }, { pool: 'runner:' }]) {
 			expect(() => runs.createProfile(db, user, { ...AGENT, ...bad })).toThrow(DomainError);
 		}
+		expect(caught(() => runs.createProfile(db, user, { ...AGENT, pool: 'gpu-server' })).code).toBe(
+			'invalid_pool'
+		);
 		expect(caught(() => runs.updateProfile(db, user, profileId, { pool: 'runner:box' })).code).toBe(
 			'invalid_pool'
 		);
