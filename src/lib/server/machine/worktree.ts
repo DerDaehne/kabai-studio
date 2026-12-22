@@ -188,7 +188,7 @@ async function repositoryOf(workspacePath: string): Promise<string> {
 		throw error;
 	});
 	const [topLevel, commonDir] = output.split('\n');
-	if ((await realpath(topLevel)) !== (await realpath(workspacePath))) throw notARepo;
+	if (topLevel !== (await realpath(workspacePath))) throw notARepo;
 	return realpath(commonDir);
 }
 

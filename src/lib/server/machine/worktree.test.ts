@@ -158,6 +158,34 @@ describe('the worktree of a ticket', () => {
 		expect((await prepare()).base).toBe(tip);
 	});
 
+	it('still serves the next ticket of a repository after one was refused', async () => {
+		mkdirSync(target(), { recursive: true });
+		await expect(prepare()).rejects.toMatchObject({ code: 'worktree_conflict' });
+
+		await expect(prepare({ ref: 'KS-13' })).resolves.toMatchObject({ path: target('KS-13') });
+	});
+
+	it('is taken over when the workspace and the root are reached through symlinks', async () => {
+		mkdirSync(root);
+		symlinkSync(workspace, join(sandbox, 'workspace-link'));
+		symlinkSync(root, join(sandbox, 'root-link'));
+		const linked = {
+			workspacePath: join(sandbox, 'workspace-link'),
+			root: join(sandbox, 'root-link')
+		};
+		const first = await prepare(linked);
+
+		expect(await prepare(linked)).toEqual(first);
+	});
+
+	it('is taken over when the .git folder of the workspace is a symlink', async () => {
+		renameSync(join(workspace, '.git'), join(sandbox, 'git-folder'));
+		symlinkSync(join(sandbox, 'git-folder'), join(workspace, '.git'));
+		const first = await prepare();
+
+		expect(await prepare()).toEqual(first);
+	});
+
 	it('is created once when two runs of a ticket ask at the same time', async () => {
 		const [first, second] = await Promise.all([prepare(), prepare()]);
 
