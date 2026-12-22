@@ -49,6 +49,17 @@ describe('checkFloor', () => {
 		);
 	});
 
+	it('refuses a workspace key that cannot name a folder, naming the key', () => {
+		const withKey = (key: string) => ({
+			studioOrigin: ORIGIN,
+			workspaces: { [key]: { path: '/srv/repos/app' } }
+		});
+
+		for (const key of ['my shop', '-shop', '.shop', 'a/b', 'a..b', 'shop\n', ''])
+			expect(problem(withKey(key))).toBe(`workspaces.${key}: workspaceName`);
+		for (const key of ['shop', 'web-2.0', 'b\u00fcro_1']) expect(problem(withKey(key))).toBe('ok');
+	});
+
 	it('refuses fewer than one slot and slots that are not a whole number', () => {
 		for (const slots of [0, -1, 1.5, '2'])
 			expect(problem({ studioOrigin: ORIGIN, slots })).toBe('slots: slots');

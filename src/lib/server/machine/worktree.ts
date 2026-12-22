@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { chmod, lstat, mkdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { isWorkspaceKey } from '../runner-floor.ts';
 
 export type WorktreeRequest = {
 	workspaceKey: string;
@@ -39,7 +40,6 @@ export class WorktreeError extends Error {
 const GIT_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const TICKET_REF = /^[A-Z][A-Z0-9]*-[1-9][0-9]*$/;
-const FOLDER_NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
 /** Where the owner keeps their own git configuration; every other GIT_* variable of the runner is dropped. */
 const KEPT_GIT_VARIABLES = ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM'];
 /** Repository settings that make a checkout run a program, or hide further settings until it runs. */
@@ -158,7 +158,7 @@ function checkNames(ref: string, workspaceKey: string): void {
 			'invalid_ticket_ref',
 			`Not a ticket reference like KS-12: ${JSON.stringify(ref)}`
 		);
-	if (!FOLDER_NAME.test(workspaceKey) || workspaceKey.includes('..'))
+	if (!isWorkspaceKey(workspaceKey))
 		throw new WorktreeError(
 			'invalid_workspace_key',
 			`Rename the workspace to letters, digits, "_", "-" or ".": ${JSON.stringify(workspaceKey)}`

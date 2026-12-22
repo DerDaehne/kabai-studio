@@ -66,6 +66,8 @@ export const en = {
 	'cli.runner.floor.notText': '{file}: “{field}” must be a non-empty text.',
 	'cli.runner.floor.notBoolean': '{file}: “{field}” must be true or false.',
 	'cli.runner.floor.notTextList': '{file}: “{field}” must be a list of non-empty texts.',
+	'cli.runner.floor.workspaceName':
+		'{file}: “{field}” has a name that cannot be used. A workspace name starts with a letter, digit or "_" and holds only letters, digits, "_", "-" and ".", without "..".',
 	'cli.runner.floor.pathNotAbsolute': '{file}: “{field}” must be an absolute path.',
 	'cli.runner.floor.pathMissing': '{file}: “{field}” is not an existing folder.',
 	'cli.runner.floor.slots': '{file}: “{field}” must be a whole number of at least 1.',

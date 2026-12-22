@@ -23,11 +23,17 @@ export type FloorProblem =
 	| 'pathNotAbsolute'
 	| 'pathMissing'
 	| 'slots'
-	| 'origin';
+	| 'origin'
+	| 'workspaceName';
 export type FloorCheck =
 	{ ok: true; floor: Floor } | { ok: false; field: string; problem: FloorProblem };
 
 export const DEFAULT_ENV_ALLOW = ['PATH', 'HOME', 'LANG', 'USER'];
+
+const WORKSPACE_KEY = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
+
+/** A workspace key names a folder on the machine, so it must not leave that folder or read as an option. */
+export const isWorkspaceKey = (key: string) => WORKSPACE_KEY.test(key) && !key.includes('..');
 
 /** What pairing writes when there is no runner.json yet: nothing allowed but one slot. */
 export const defaultFloor = (studioOrigin: string): Floor => ({
@@ -76,9 +82,10 @@ function parseFloor(raw: unknown, isDirectory: (path: string) => boolean): Floor
 		studioOrigin: origin(root.studioOrigin, 'studioOrigin'),
 		slots: slots(root.slots ?? 1, 'slots'),
 		envAllow: textList(root.envAllow ?? DEFAULT_ENV_ALLOW, 'envAllow'),
-		workspaces: entries(root.workspaces, 'workspaces', (value, field) =>
-			workspace(value, field, isDirectory)
-		),
+		workspaces: entries(root.workspaces, 'workspaces', (value, field, key) => {
+			if (!isWorkspaceKey(key)) throw new FloorInvalid(field, 'workspaceName');
+			return workspace(value, field, isDirectory);
+		}),
 		agents: entries(root.agents, 'agents', agent),
 		stdioMcp: entries(root.stdioMcp, 'stdioMcp', text)
 	};
@@ -109,11 +116,11 @@ function agent(value: unknown, field: string): AgentCommand {
 function entries<T>(
 	value: unknown,
 	field: string,
-	check: (value: unknown, field: string) => T
+	check: (value: unknown, field: string, key: string) => T
 ): Record<string, T> {
 	const fields = record(value ?? {}, field);
 	return Object.fromEntries(
-		Object.entries(fields).map(([key, entry]) => [key, check(entry, `${field}.${key}`)])
+		Object.entries(fields).map(([key, entry]) => [key, check(entry, `${field}.${key}`, key)])
 	);
 }
 

@@ -67,6 +67,8 @@ export const de: Catalogue = {
 	'cli.runner.floor.notText': '{file}: „{field}“ muss ein nicht leerer Text sein.',
 	'cli.runner.floor.notBoolean': '{file}: „{field}“ muss true oder false sein.',
 	'cli.runner.floor.notTextList': '{file}: „{field}“ muss eine Liste nicht leerer Texte sein.',
+	'cli.runner.floor.workspaceName':
+		'{file}: „{field}“ hat einen unbrauchbaren Namen. Ein Workspace-Name beginnt mit Buchstabe, Ziffer oder „_“ und enthält nur Buchstaben, Ziffern, „_“, „-“ und „.“, ohne „..“.',
 	'cli.runner.floor.pathNotAbsolute': '{file}: „{field}“ muss ein absoluter Pfad sein.',
 	'cli.runner.floor.pathMissing': '{file}: „{field}“ ist kein vorhandener Ordner.',
 	'cli.runner.floor.slots': '{file}: „{field}“ muss eine ganze Zahl ab 1 sein.',
