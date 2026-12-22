@@ -1,3 +1,4 @@
+import { spawn as spawnProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import type { Duplex } from 'node:stream';
 import { createServer, type Server } from 'node:http';
@@ -5,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
@@ -1209,4 +1211,44 @@ describe('checkPairing', () => {
 		expect(result?.exitCode).toBe(1);
 		expect(result?.message).toMatch(/^\[runner_json_missing\] /);
 	});
+});
+
+describe('the runner process', () => {
+	/** Stands in for a runner that has ended while one of its hooks still holds the event loop. */
+	const heldOpen = `
+		export async function runnerStartCommand() {
+			setInterval(() => {}, 1000);
+			return { exitCode: 0, message: 'Runner stopped.' };
+		}`;
+	const swapRunner = `
+		import { registerHooks } from 'node:module';
+		registerHooks({
+			load: (url, context, next) =>
+				url.endsWith('/runner-start.ts')
+					? { format: 'module', shortCircuit: true, source: ${JSON.stringify(heldOpen)} }
+					: next(url, context)
+		});`;
+
+	it('exits although a hook that never settles holds the event loop', async () => {
+		const child = spawnProcess(
+			process.execPath,
+			[
+				'--import',
+				`data:text/javascript,${encodeURIComponent(swapRunner)}`,
+				'server.ts',
+				'runner',
+				'start'
+			],
+			{ cwd: fileURLToPath(new URL('../../../', import.meta.url)), stdio: 'pipe' }
+		);
+		let output = '';
+		child.stdout.on('data', (data) => (output += data));
+		const stuck = setTimeout(() => child.kill('SIGKILL'), 8_000);
+
+		const code = await new Promise((resolve) => child.once('exit', resolve));
+		clearTimeout(stuck);
+
+		expect(output).toContain('Runner stopped.');
+		expect(code).toBe(0);
+	}, 15_000);
 });
