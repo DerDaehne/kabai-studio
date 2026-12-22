@@ -20,7 +20,7 @@ import {
 	issuePairingCode,
 	pairRunner
 } from '../../src/lib/server/domain/runners.ts';
-import { createProfile, createRun } from '../../src/lib/server/domain/runs.ts';
+import { createProfile, createRun, setWorkspace } from '../../src/lib/server/domain/runs.ts';
 import { expect, intoWorkStep, open, test } from './fixtures.ts';
 
 const ROOT = new URL('../..', import.meta.url);
@@ -202,12 +202,13 @@ test('a queued run of a machine says live on the board and in the Run-Akte why i
 		{ kind: 'user' },
 		{
 			name: `On the machine ${randomUUID()}`,
-			executor: 'builtin',
-			provider: 'anthropic',
-			model: 'm',
+			executor: 'acp',
+			agent: 'opencode',
 			pool: `runner:${MACHINE}`
 		}
 	);
+	const projectId = Number(process.env.STUDIO_BROWSER_PROJECT_ID);
+	setWorkspace(db, { kind: 'user' }, projectId, { machine: MACHINE, workspace: 'app' });
 	const run = createRun(db, { kind: 'user' }, { ticketId: ticket.id, profileId: profile.id }).id;
 	// held back, so the machine's hello does not start it: the wait reason is what changes
 	db.prepare("UPDATE runs SET not_before = '2999-01-01T00:00:00.000Z' WHERE id = ?").run(run);
@@ -239,8 +240,8 @@ test('a queued run of a machine says live on the board and in the Run-Akte why i
 		await expect(tab).toContainText('kabai-studio runner start');
 	} finally {
 		runner?.child.kill('SIGKILL');
-		await runAkte.context().close();
 		disconnectRunner(db, machine.id);
 		rmSync(machine.home, { recursive: true, force: true });
+		db.prepare('UPDATE projects SET machine = NULL, workspace = NULL WHERE id = ?').run(projectId);
 	}
 });

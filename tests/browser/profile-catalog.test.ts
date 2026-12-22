@@ -7,7 +7,8 @@ test('the model field offers the current catalog models with their price for Ant
 }) => {
 	await open(page, '/settings/profiles/new');
 	const provider = page.getByLabel('Provider');
-	const model = page.getByLabel('Modell');
+	// the profile kind switch also offers a "Modell", as a radio
+	const model = page.getByRole('combobox', { name: 'Modell' });
 	const datalistOptions = () =>
 		model.evaluate((input: HTMLInputElement) => {
 			const list = input.list;
