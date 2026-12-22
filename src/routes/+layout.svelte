@@ -103,7 +103,7 @@
 			command: () => openCommandLine(':'),
 			help: () => (keysOpen = true),
 			goStellwerk: () => goto('/'),
-			goTakt: () => goto('/takt'),
+			goTakt: () => goto('/activity'),
 			goBoard: () => goto('/board'),
 			jumpBack: () => history.back()
 		});

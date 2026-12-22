@@ -7,6 +7,8 @@ export type CommandMode = ':' | '/';
 export type Suggestion = {
 	id: string;
 	label: string;
+	/** Other spellings that find this suggestion without being listed. */
+	aliases?: string[];
 	detail?: string;
 	href?: string;
 	/** What executing this suggestion does; see `bindCommands` in shell.svelte.ts. */
@@ -217,7 +219,10 @@ export function suggest(
 ): Suggestion[] {
 	const candidates = mode === ':' ? sources.commands : [...sources.view, ...sources.tickets];
 	return candidates.filter((candidate) =>
-		matchesWordStart(`${candidate.label} ${candidate.detail ?? ''}`, query)
+		matchesWordStart(
+			[candidate.label, candidate.detail, ...(candidate.aliases ?? [])].join(' '),
+			query
+		)
 	);
 }
 

@@ -1,6 +1,6 @@
 import { deserialize, type ActionResult } from '$app/forms';
 
-/** Calls a form action (`/takt?/answer`) from a key press, the same way a submitted form would. */
+/** Calls a form action (`/activity?/answer`) from a key press, the same way a submitted form would. */
 export async function postAction(
 	url: string,
 	fields: Record<string, string>

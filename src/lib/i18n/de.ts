@@ -220,6 +220,7 @@ export const de: Catalogue = {
 	'runs.usage': 'Tokens {in} ein · {out} aus · {cost}',
 	'runs.pauseOne': 'Durchlauf {id} anhalten, andere laufen weiter',
 	'runs.pauseNone': 'In diesem Ticket läuft kein Durchlauf',
+	'runs.command.name': ':starten',
 	'runs.command.createProfile': 'Erst ein Agent-Profil anlegen',
 	'runs.command.startWith': 'Starten mit „{name}“',
 	'runs.command.startOther': 'Mit diesem Profil starten',

@@ -35,7 +35,14 @@ const keymapTable = {
 	back: { group: 'keys.group.open', keys: [['Escape']], label: 'keys.back' },
 	jumpBack: { group: 'keys.group.open', keys: [['Ctrl+o']], label: 'keys.jumpBack' },
 	goStellwerk: { group: 'keys.group.open', keys: [['g', 's']], label: 'keys.goStellwerk' },
-	goTakt: { group: 'keys.group.open', keys: [['g', 't']], label: 'keys.goTakt' },
+	goTakt: {
+		group: 'keys.group.open',
+		keys: [
+			['g', 'a'],
+			['g', 't']
+		],
+		label: 'keys.goTakt'
+	},
 	goBoard: { group: 'keys.group.open', keys: [['g', 'b']], label: 'keys.goBoard' },
 	goLastRun: { group: 'keys.group.open', keys: [['g', 'r']], label: 'keys.goLastRun' },
 	answer: { group: 'keys.group.decide', keys: [['1'], ['2'], ['3']], label: 'keys.answer' },
@@ -136,7 +143,7 @@ export function validKeys(
 /** The key context of a page: one of the views, the Run-Akte, or any other page. */
 export function keyContextOf(path: string): KeyContext {
 	if (path === '/') return 'stellwerk';
-	if (path.startsWith('/takt')) return 'takt';
+	if (path.startsWith('/activity')) return 'takt';
 	if (path.startsWith('/board')) return 'board';
 	return isTicketPath(path) ? 'ticket' : 'page';
 }

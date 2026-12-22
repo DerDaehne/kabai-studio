@@ -12,7 +12,11 @@
 	/** The places of the app in their fixed order; a deep link counts as the place it lies in. Titles show lower case. */
 	const places: Place[] = [
 		{ href: '/', title: 'shell.place.start', covers: (path) => path === '/' },
-		{ href: '/takt', title: 'shell.place.takt', covers: (path) => path.startsWith('/takt') },
+		{
+			href: '/activity',
+			title: 'shell.place.takt',
+			covers: (path) => path.startsWith('/activity')
+		},
 		{
 			href: '/board',
 			title: 'shell.place.board',
@@ -32,8 +36,8 @@
 	const path = $derived(page.url.pathname);
 	const current = $derived(places.find((place) => place.covers(path)));
 
-	const openQuestionsOf = (place: Place) => (place.href === '/takt' ? live.openQuestions : 0);
-	// a bare number would be read out as "takt 2"; with a count the link's name says what is counted
+	const openQuestionsOf = (place: Place) => (place.href === '/activity' ? live.openQuestions : 0);
+	// a bare number would be read out as "activity 2"; with a count the link's name says what is counted
 	const accessibleName = (place: Place) =>
 		openQuestionsOf(place)
 			? `${t(place.title)}, ${openQuestionsLabel(openQuestionsOf(place))}`

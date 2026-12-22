@@ -204,7 +204,7 @@
 	async function send(question: QueuedQuestion, option: number, undo: () => void) {
 		answered.add(question.id);
 		const fields = { question: String(question.id), option: String(option) };
-		const result = await postAction('/takt?/answer', fields);
+		const result = await postAction('/activity?/answer', fields);
 		const failure = failureOf(result);
 		if (failure) {
 			answered.delete(question.id);
@@ -217,7 +217,7 @@
 
 	async function takeBack(question: QueuedQuestion) {
 		const failure = failureOf(
-			await postAction('/takt?/retract', { question: String(question.id) })
+			await postAction('/activity?/retract', { question: String(question.id) })
 		);
 		if (failure) return void toast(failure, 'error');
 		answered.delete(question.id);

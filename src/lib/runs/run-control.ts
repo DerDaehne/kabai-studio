@@ -109,20 +109,22 @@ export function haltCommands(
 }
 
 /**
- * The Run-Akte's `:run` commands: `:run` starts with the chosen profile, `:run <name>` with another one. Without
- * any profile `:run` leads to where one is created instead.
+ * The ticket's start commands: `:starten` (`:start`) starts with the chosen profile, `:starten <name>` with another
+ * one; the older `:run` still finds them. Without any profile it leads to where one is created instead.
  */
 export function runCommands(
 	profiles: StartProfile[],
 	chosen: number | undefined,
 	startWith: (profileId: number) => void
 ): Suggestion[] {
+	const command = t('runs.command.name');
 	const profile = profiles.find((p) => p.id === chosen);
 	if (!profile)
 		return [
 			{
 				id: 'run',
-				label: ':run',
+				label: command,
+				aliases: [':run'],
 				detail: t('runs.command.createProfile'),
 				href: '/settings/profiles'
 			}
@@ -131,13 +133,15 @@ export function runCommands(
 	return [
 		{
 			id: 'run',
-			label: ':run',
+			label: command,
+			aliases: [':run'],
 			detail: t('runs.command.startWith', { name: profile.name }),
 			run: () => startWith(profile.id)
 		},
 		...others.map((other) => ({
 			id: `run-${other.id}`,
-			label: `:run ${other.name}`,
+			label: `${command} ${other.name}`,
+			aliases: [`:run ${other.name}`],
 			detail: t('runs.command.startOther'),
 			run: () => startWith(other.id)
 		}))

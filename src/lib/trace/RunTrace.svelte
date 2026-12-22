@@ -124,7 +124,7 @@
 {#if trace.state === 'paused' && trace.continuedBy}
 	<p><a href="?run={trace.continuedBy}">{t('trace.continuedIn', { id: trace.continuedBy })}</a></p>
 {:else if trace.state === 'paused' && trace.waitsForAnswer}
-	<p><a href="/takt">{t('trace.waitsForAnswer')}</a></p>
+	<p><a href="/activity">{t('trace.waitsForAnswer')}</a></p>
 {:else if trace.state === 'paused' && trace.halted}
 	<p>{t('trace.halted')}</p>
 {/if}

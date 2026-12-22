@@ -91,7 +91,7 @@
 	let ownButton = $state<HTMLButtonElement>();
 
 	const post = (action: 'answer' | 'retract', fields: Record<string, string>) =>
-		postAction(`/takt?/${action}`, fields);
+		postAction(`/activity?/${action}`, fields);
 
 	const fieldsOf = (given: Answer): Record<string, string> =>
 		'text' in given ? { text: given.text } : { option: String(given.option) };

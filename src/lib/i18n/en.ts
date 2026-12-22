@@ -216,6 +216,7 @@ export const en = {
 	'runs.usage': 'Tokens {in} in · {out} out · {cost}',
 	'runs.pauseOne': 'Pause run {id}, other runs keep working',
 	'runs.pauseNone': 'No run is working in this ticket',
+	'runs.command.name': ':start',
 	'runs.command.createProfile': 'Create an agent profile first',
 	'runs.command.startWith': 'Start a run with “{name}”',
 	'runs.command.startOther': 'Start a run with this profile',
