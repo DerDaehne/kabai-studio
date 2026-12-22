@@ -19,18 +19,19 @@ const PROVIDER_AUTH_HINTS = {
 const LOCAL_HINTS: Record<Exclude<ProviderErrorCode, 'provider_auth'>, string> = {
 	provider_unreachable: `Modell-Server starten oder Adresse und Port prüfen (${DEFAULT_PORTS}).`,
 	model_unknown: 'Modell im Profil wählen, Modelle laden.',
-	provider_rate_limited: 'Modell-Server ist ausgelastet — später neuen Run starten.',
-	provider_unavailable: 'Log des Modell-Servers prüfen, ggf. neu starten, dann neuen Run starten.'
+	provider_rate_limited: 'Modell-Server ist ausgelastet — später neuen Durchlauf starten.',
+	provider_unavailable:
+		'Log des Modell-Servers prüfen, ggf. neu starten, dann neuen Durchlauf starten.'
 };
 
 const CLOUD_HINTS: Record<Exclude<ProviderErrorCode, 'provider_auth'>, string> = {
 	provider_unreachable:
-		'Netzwerkzugang des Servers prüfen (DNS, Proxy, Firewall), dann neuen Run starten.',
+		'Netzwerkzugang des Servers prüfen (DNS, Proxy, Firewall), dann neuen Durchlauf starten.',
 	model_unknown: 'Modell-ID im Profil mit der Modellliste in der Doku des Providers abgleichen.',
 	provider_rate_limited:
-		'Rate-Limit oder Guthaben im Konto des Providers prüfen, später neuen Run starten.',
+		'Rate-Limit oder Guthaben im Konto des Providers prüfen, später neuen Durchlauf starten.',
 	provider_unavailable:
-		'Provider gestört oder überlastet — Statusseite prüfen, später neuen Run starten.'
+		'Provider gestört oder überlastet — Statusseite prüfen, später neuen Durchlauf starten.'
 };
 
 /**
@@ -108,8 +109,8 @@ export function providerFailure(
 		'provider_error',
 		mask(`${providerNoun(cloud)} hat mit einem Fehler geantwortet: ${errorText(cause)}`),
 		cloud
-			? 'Prüfe im Agent-Profil model und api_key_ref, dann starte einen neuen Run.'
-			: 'Prüfe im Agent-Profil base_url, model und api_key_ref und im Log des Modell-Servers die Ursache, dann starte einen neuen Run.'
+			? 'Prüfe im Agent-Profil model und api_key_ref, dann starte einen neuen Durchlauf.'
+			: 'Prüfe im Agent-Profil base_url, model und api_key_ref und im Log des Modell-Servers die Ursache, dann starte einen neuen Durchlauf.'
 	);
 }
 
@@ -133,6 +134,6 @@ export function inactiveProviderFailure(
 		text,
 		cloud
 			? CLOUD_HINTS.provider_unavailable
-			: 'Prüfe im Log des Modell-Servers, ob er hängt oder abgestürzt ist, dann starte einen neuen Run.'
+			: 'Prüfe im Log des Modell-Servers, ob er hängt oder abgestürzt ist, dann starte einen neuen Durchlauf.'
 	);
 }

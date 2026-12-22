@@ -29,9 +29,6 @@
 			covers: (path) => path.startsWith('/settings')
 		}
 	];
-	// the start place is the product's name in German, with its first word set heavier
-	const PRODUCT = ['kabai', 'studio'];
-
 	const path = $derived(page.url.pathname);
 	const current = $derived(places.find((place) => place.covers(path)));
 
@@ -63,13 +60,12 @@
 <header class="head">
 	<nav class="titles" aria-label={t('shell.places')} bind:this={strip} data-title-row>
 		{#each places as place (place.href)}
-			{@const title = t(place.title)}
 			<a
 				href={place.href}
 				aria-current={place === current ? (place.href === path ? 'page' : 'true') : undefined}
 				aria-label={accessibleName(place)}
 			>
-				{#if title === PRODUCT.join(' ')}<b>{PRODUCT[0]}</b> {PRODUCT[1]}{:else}{title}{/if}
+				{t(place.title)}
 				{#if openQuestionsOf(place)}<span class="count">{openQuestionsOf(place)}</span>{/if}
 			</a>
 		{/each}
@@ -137,9 +133,6 @@
 	}
 	a[aria-current] ~ a {
 		translate: var(--active-room, 0) 0;
-	}
-	b {
-		font-weight: var(--weight-semibold);
 	}
 	.count {
 		display: inline-block;

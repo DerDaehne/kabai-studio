@@ -17,10 +17,11 @@ type HaltedRun = {
 };
 
 const NOT_AUS_REFUSED_HINT =
-	'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet über den Not-Aus.';
+	'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet, ob alles gestoppt wird.';
 const PAUSE_REFUSED_HINT =
-	'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet, ob Runs anhalten.';
-const RESUME_WAY_OUT = ':fortsetzen zeigt die angehaltenen Runs; :fortsetzen all setzt alle fort.';
+	'Läuft etwas aus dem Ruder: frag den Menschen (requestHuman) — er entscheidet, ob Durchläufe anhalten.';
+const RESUME_WAY_OUT =
+	':fortsetzen zeigt die angehaltenen Durchläufe; :fortsetzen all setzt alle fort.';
 
 /** Stopping, pausing and resuming agents is the human's control over them, so no agent may do it. */
 function requireHuman(actor: Actor, message: string, hint: string) {
@@ -29,9 +30,9 @@ function requireHuman(actor: Actor, message: string, hint: string) {
 }
 
 const requireHumanToPause = (actor: Actor) =>
-	requireHuman(actor, 'Runs hält nur der Mensch an.', PAUSE_REFUSED_HINT);
+	requireHuman(actor, 'Durchläufe hält nur der Mensch an.', PAUSE_REFUSED_HINT);
 const requireHumanToResume = (actor: Actor) =>
-	requireHuman(actor, 'Angehaltene Runs setzt nur der Mensch fort.', PAUSE_REFUSED_HINT);
+	requireHuman(actor, 'Angehaltene Durchläufe setzt nur der Mensch fort.', PAUSE_REFUSED_HINT);
 
 const AWAITING_RESUME = `SELECT id FROM runs r WHERE ${awaitsResume('r')} ORDER BY id`;
 
@@ -55,7 +56,8 @@ const SET_HALT: Record<HaltKind, string> = {
 	pause: "INSERT OR IGNORE INTO runner_halt (id, kind) VALUES (1, 'pause')"
 };
 const REQUIRE_HUMAN_TO: Record<HaltKind, (actor: Actor) => void> = {
-	stop: (actor) => requireHuman(actor, 'Den Not-Aus setzt nur der Mensch.', NOT_AUS_REFUSED_HINT),
+	stop: (actor) =>
+		requireHuman(actor, '„Alles stoppen“ kann nur der Mensch.', NOT_AUS_REFUSED_HINT),
 	pause: requireHumanToPause
 };
 const END_ACTIVE_RUN: Record<HaltKind, (db: DatabaseSync, actor: Actor, run: ActiveRun) => void> = {
@@ -84,7 +86,7 @@ function cancelForHalt(db: DatabaseSync, actor: Actor, run: ActiveRun) {
 		db,
 		{ kind: 'system', runId: run.id },
 		run.ticket_id,
-		`Run ${run.id} wurde durch den Not-Aus (:stop) abgebrochen.\nAusweg: Nach dem Fortsetzen (:fortsetzen all) einen neuen Run für das Ticket starten (:run).`
+		`Durchlauf ${run.id} wurde durch „Alles stoppen“ (:stop) abgebrochen.\nAusweg: Nach dem Fortsetzen (:fortsetzen all) das Ticket neu starten (:starten).`
 	);
 }
 
@@ -103,16 +105,16 @@ export function pauseRun(db: DatabaseSync, actor: Actor, runId: number) {
 		if (!run)
 			throw new DomainError(
 				'not_found',
-				`Run ${runId} gibt es nicht.`,
-				'Die Nummer steht im Run-Reiter der Run-Akte.'
+				`Durchlauf ${runId} gibt es nicht.`,
+				'Die Nummer steht im Ticket unter „Durchläufe“.'
 			);
 		if (run.state !== 'running' && run.state !== 'waiting_approval')
 			throw new DomainError(
 				'run_not_active',
-				`Run ${runId} ist „${run.state}“ — anhalten lässt sich nur ein laufender Run.`,
+				`Durchlauf ${runId} ist „${run.state}“ — anhalten lässt sich nur ein laufender Durchlauf.`,
 				run.state === 'queued'
 					? 'Er hat noch nichts getan: brich ihn ab (x), wenn er nicht starten soll.'
-					: 'Er hat schon geendet; einen neuen Run startet :run in der Run-Akte.'
+					: 'Er hat schon geendet; einen neuen Durchlauf startet :starten im Ticket.'
 			);
 		pauseForHuman(db, actor, runId);
 	});
@@ -129,8 +131,8 @@ export function resumeRun(db: DatabaseSync, actor: Actor, runId: number): { id: 
 		if (run.agent_profile_id === null)
 			throw new DomainError(
 				'profile_deleted',
-				`Das Agent-Profil von Run ${runId} gibt es nicht mehr.`,
-				'Starte in der Run-Akte einen neuen Run mit einem anderen Profil (:run).'
+				`Das Agent-Profil von Durchlauf ${runId} gibt es nicht mehr.`,
+				'Starte im Ticket einen neuen Durchlauf mit einem anderen Profil (:starten).'
 			);
 		const { id } = createRun(db, actor, {
 			ticketId: run.ticket_id,
@@ -151,19 +153,19 @@ function haltedRun(db: DatabaseSync, runId: number): HaltedRun {
 			FROM runs r WHERE id = ?`
 		)
 		.get(runId) as HaltedRun | undefined;
-	if (!run) throw new DomainError('not_found', `Run ${runId} gibt es nicht.`, RESUME_WAY_OUT);
+	if (!run) throw new DomainError('not_found', `Durchlauf ${runId} gibt es nicht.`, RESUME_WAY_OUT);
 	if (run.state !== 'paused' || run.halted !== 1)
 		throw new DomainError(
 			'run_not_halted',
-			`Run ${runId} ist nicht angehalten („${run.state}“) — fortsetzen lässt sich nur ein Run, den :anhalten pausiert hat.`,
+			`Durchlauf ${runId} ist nicht angehalten („${run.state}“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten pausiert hat.`,
 			run.state === 'cancelled'
-				? 'Ein abgebrochener Run lässt sich nicht fortsetzen; einen neuen startet :run in der Run-Akte.'
+				? 'Ein abgebrochener Durchlauf lässt sich nicht fortsetzen; einen neuen startet :starten im Ticket.'
 				: RESUME_WAY_OUT
 		);
 	if (run.continuedBy !== null)
 		throw new DomainError(
 			'already_resumed',
-			`Run ${runId} setzt schon in Run ${run.continuedBy} fort.`,
+			`Durchlauf ${runId} setzt schon in Durchlauf ${run.continuedBy} fort.`,
 			RESUME_WAY_OUT
 		);
 	return run;
@@ -201,7 +203,7 @@ export function resumeAll(
 /** Lets the runner claim queued runs again; it wakes on the `runner.released` event. */
 export function releaseHalt(db: DatabaseSync, actor: Actor) {
 	tx(db, (emit) => {
-		requireHuman(actor, 'Den Not-Aus löst nur der Mensch.', NOT_AUS_REFUSED_HINT);
+		requireHuman(actor, 'Nach „Alles stoppen“ setzt nur der Mensch fort.', NOT_AUS_REFUSED_HINT);
 		db.prepare('DELETE FROM runner_halt').run();
 		emit({ type: 'runner.released', actor });
 	});

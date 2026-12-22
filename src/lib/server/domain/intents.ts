@@ -27,7 +27,7 @@ function requireHuman(actor: Actor, intent: string) {
 }
 
 /**
- * „los“: moves a backlog ticket into the first work step of its variant and queues its run ahead of background work;
+ * „Starten“: moves a backlog ticket into the first work step of its variant and queues its run ahead of background work;
  * a ticket already in a work step only gets the run. The human may start a blocked ticket on purpose, so the answer
  * names its open predecessors instead of refusing.
  */
@@ -38,7 +38,7 @@ export function startTicket(
 	profileId?: number
 ): { runId: number; predecessors: Predecessor[] } {
 	return tx(db, (emit) => {
-		requireHuman(actor, '„los“');
+		requireHuman(actor, '„Starten“');
 		const t = ticket(db, ticketId);
 		if (t.column_phase !== 'open' && t.column_phase !== 'work') throw notInWork(actor, t);
 		if (t.column_phase === 'open') {
@@ -56,18 +56,18 @@ export function startTicket(
 	});
 }
 
-/** „abnehmen“: from acceptance to done; open tasks, open children or a missing note refuse it with a way out. */
+/** „freigeben“: from acceptance to done; open tasks, open children or a missing note refuse it with a way out. */
 export function acceptTicket(db: DatabaseSync, actor: Actor, ticketId: number) {
 	tx(db, (emit) => {
-		requireHuman(actor, 'Abnehmen');
+		requireHuman(actor, 'Freigeben');
 		const t = ticket(db, ticketId);
 		if (t.column_phase !== 'acceptance')
 			throw new DomainError(
 				'not_in_acceptance',
-				`${t.ref} liegt in „${stepName(actor, t.column_step)}“, nicht in der Abnahme.`,
-				'Abnehmen geht, sobald die Kritik das Ticket freigegeben hat und es in der Abnahme liegt.'
+				`${t.ref} liegt in „${stepName(actor, t.column_step)}“, nicht in der Freigabe.`,
+				'Freigeben geht, sobald „Prüfen“ bestanden ist und das Ticket in der Freigabe liegt.'
 			);
-		abandonHaltedRuns(db, emit, actor, t, `du hast ${t.ref} abgenommen`);
+		abandonHaltedRuns(db, emit, actor, t, `du hast ${t.ref} freigegeben`);
 		const done = columns(db, t.project_id).find((c) => c.phase === 'done')!;
 		applyMove(db, emit, actor, t, done.id);
 	});
@@ -99,14 +99,14 @@ function assertReturnable(actor: Actor, t: Ticket, comment: string) {
 	if (t.column_phase !== 'acceptance' && t.column_phase !== 'done')
 		throw new DomainError(
 			'not_returnable',
-			`${t.ref} liegt in „${stepName(actor, t.column_step)}“; zurückgeben lässt sich nur ein Ticket aus der Abnahme oder aus „${stepName(actor, 'done')}“.`,
-			'Ein Ticket in Arbeit braucht kein Zurückgeben: Schreib deinen Hinweis als Kommentar, der nächste Run liest ihn.'
+			`${t.ref} liegt in „${stepName(actor, t.column_step)}“; zurückgeben lässt sich nur ein Ticket aus der Freigabe oder aus „${stepName(actor, 'done')}“.`,
+			'Ein Ticket in Arbeit braucht kein Zurückgeben: Schreib deinen Hinweis als Kommentar, der nächste Durchlauf liest ihn.'
 		);
 	if (!comment.trim())
 		throw new DomainError(
 			'comment_required',
 			'Zurückgeben geht nur mit Kommentar.',
-			'Schreib, was fehlt oder nicht stimmt; der nächste Run liest es als Auftrag.'
+			'Schreib, was fehlt oder nicht stimmt; der nächste Durchlauf liest es als Auftrag.'
 		);
 }
 
@@ -130,8 +130,8 @@ function profileFor(db: DatabaseSync, t: Ticket, chosen: number | undefined): nu
 	if (profileId !== undefined) return profileId;
 	throw new DomainError(
 		'no_profile',
-		'Es gibt noch kein Agent-Profil, mit dem ein Run starten könnte.',
-		'Lege unter Einstellungen → Profile eines an, dann erneut „los“.'
+		'Es gibt noch kein Agent-Profil, mit dem ein Durchlauf starten könnte.',
+		'Lege unter Einstellungen → Profile eines an, dann erneut „Starten“.'
 	);
 }
 

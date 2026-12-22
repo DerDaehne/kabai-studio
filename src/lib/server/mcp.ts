@@ -476,7 +476,7 @@ function toolHint(code: string): string | undefined {
 		case 'requires_human':
 			return 'Diesen Schritt macht nur der Mensch. Lass das Ticket, wo es ist; brauchst du eine Entscheidung, frag mit request_human.';
 		case 'self_approval':
-			return 'Eigene Arbeit gibt ein anderer Run oder der Mensch frei; halte dein Ergebnis mit add_comment fest.';
+			return 'Eigene Arbeit gibt ein anderer Durchlauf oder der Mensch frei; halte dein Ergebnis mit add_comment fest.';
 		case 'conflict':
 			return 'Lies die Note mit notes_get neu und wende deine Änderung auf deren aktuelle version an.';
 		case 'cycle':
@@ -661,7 +661,7 @@ function ownNoteIdOf(db: DatabaseSync, ctx: ToolContext, slug: string): number {
 	if (!isOwnNote(db, ctx, id))
 		throw new Refusal({
 			error: 'note_read_only',
-			message: `Die Note „${slug}“ ist global; ein Run ändert nur Notes seines Projekts.`,
+			message: `Die Note „${slug}“ ist global; ein Durchlauf ändert nur Notes seines Projekts.`,
 			hint: 'Lesen und verweisen darfst du; eine Änderung schlägst du dem Menschen mit request_human vor.'
 		});
 	return id;

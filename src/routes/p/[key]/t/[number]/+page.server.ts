@@ -43,7 +43,7 @@ export const load: PageServerLoad = ({ params, url, cookies, depends }) => {
 };
 
 const notThisTicketsRun = (run: string): never =>
-	error(404, `Run ${run} gehört nicht zu diesem Ticket.`);
+	error(404, `Durchlauf ${run} gehört nicht zu diesem Ticket.`);
 
 /** The run `?run=<id>` names (what a run tab links to), otherwise the ticket's newest; none before its first run. */
 function selectedTrace(ticketId: number, url: URL) {

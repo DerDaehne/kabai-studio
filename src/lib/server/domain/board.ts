@@ -80,7 +80,7 @@ function task(db: DatabaseSync, id: number) {
 		throw new DomainError(
 			'not_found',
 			`Task ${id} gibt es nicht.`,
-			'Die Task-IDs stehen im Ticket-Detail.'
+			'Die Task-IDs stehen im Ticket unter „Details“.'
 		);
 	return { ...k, t: ticket(db, k.ticket_id) };
 }
@@ -504,7 +504,7 @@ export function assertNotOwnWork(db: DatabaseSync, actor: Actor, t: Ticket) {
 		throw new DomainError(
 			'self_approval',
 			`${t.ref} wurde zuletzt von dir (${label(actor)}) verschoben — eigene Arbeit darfst du nicht freigeben.`,
-			'Die Freigabe erteilt ein anderer Agent (Review-Run) oder der Mensch. Halte dein Ergebnis als Kommentar fest.'
+			'Das Ergebnis gibt ein anderer Durchlauf oder der Mensch frei. Halte dein Ergebnis als Kommentar fest.'
 		);
 }
 

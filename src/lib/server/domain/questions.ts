@@ -143,8 +143,8 @@ function answeringRunId(db: DatabaseSync, q: QuestionRow): number | undefined {
 function answerCollected(q: QuestionRow, runId: number | undefined) {
 	return new DomainError(
 		'answer_collected',
-		`${runId === undefined ? 'Der Agent' : `Run ${runId}`} hat die Antwort auf Frage ${q.id} schon übernommen, sie gilt jetzt.`,
-		'Gib das Ticket mit Kommentar zurück (r), der nächste Run liest ihn.'
+		`${runId === undefined ? 'Der Agent' : `Durchlauf ${runId}`} hat die Antwort auf Frage ${q.id} schon übernommen, sie gilt jetzt.`,
+		'Gib das Ticket mit Kommentar zurück (r), der nächste Durchlauf liest ihn.'
 	);
 }
 
@@ -214,8 +214,8 @@ export function answerQuestion(
 function continuationOf(db: DatabaseSync, q: OpenQuestion, answer: Answer): Continuation {
 	throwIfShownByStartedRun(db, q);
 	if ('option' in answer && stopsRun(q, answer.option))
-		return { kind: 'stopped', reason: 'die gewählte Option startet keinen Run' };
-	if (q.run_id === null) return { kind: 'none', reason: 'die Frage stammt aus keinem Run' };
+		return { kind: 'stopped', reason: 'die gewählte Option startet keinen Durchlauf' };
+	if (q.run_id === null) return { kind: 'none', reason: 'die Frage stammt aus keinem Durchlauf' };
 	if (q.t.column_phase !== 'work')
 		return { kind: 'none', reason: `${q.t.ref} liegt nicht mehr in einem Arbeitsschritt` };
 	const run = db
@@ -223,9 +223,9 @@ function continuationOf(db: DatabaseSync, q: OpenQuestion, answer: Answer): Cont
 		.get(q.run_id) as { id: number; state: string; profileId: number | null };
 	// ponytail: an answer that beats the asking run's own pause continues nothing; queue the follow-up on pause if that race shows up.
 	if (run.state !== 'paused')
-		return { kind: 'none', reason: `Run ${run.id} ist „${run.state}“, nicht pausiert` };
+		return { kind: 'none', reason: `Durchlauf ${run.id} ist „${run.state}“, nicht pausiert` };
 	if (run.profileId === null)
-		return { kind: 'none', reason: `das Agent-Profil von Run ${run.id} ist gelöscht` };
+		return { kind: 'none', reason: `das Agent-Profil von Durchlauf ${run.id} ist gelöscht` };
 	const followUps = db
 		.prepare(
 			"SELECT id, state FROM runs WHERE resumed_from_run_id = ? AND state IN ('queued', 'running', 'waiting_approval') ORDER BY id"
@@ -261,8 +261,8 @@ function throwIfShownByStartedRun(db: DatabaseSync, q: OpenQuestion) {
 function answerInUse(questionId: number, runId: number) {
 	return new DomainError(
 		'answer_in_use',
-		`Run ${runId} arbeitet schon mit der Antwort auf Frage ${questionId}.`,
-		`Mit „Antwort ändern (u)“ nimmst du die Antwort zurück und Run ${runId} bricht ab — oder schreib eine Korrektur als Kommentar ans Ticket, der nächste Run liest sie.`
+		`Durchlauf ${runId} arbeitet schon mit der Antwort auf Frage ${questionId}.`,
+		`Mit „Antwort ändern (u)“ nimmst du die Antwort zurück und Durchlauf ${runId} bricht ab — oder schreib eine Korrektur als Kommentar ans Ticket, der nächste Durchlauf liest sie.`
 	);
 }
 
@@ -277,7 +277,7 @@ function continueAfterAnswer(
 		planned.kind === 'resume' ? resumeOrNone(db, actor, q.t, planned.run) : planned;
 	if (continuation.kind !== 'none') return continuation;
 	if (q.answer !== null) return continuation; // only a changed answer: the way out is already on the ticket
-	const wayOut = `Die Antwort auf Frage ${q.id} setzt keinen Run fort: ${continuation.reason}.\nAusweg: ${continuation.wayOut ?? 'Starte einen Run für das Ticket, er liest die Antwort.'}`;
+	const wayOut = `Die Antwort auf Frage ${q.id} setzt keinen Durchlauf fort: ${continuation.reason}.\nAusweg: ${continuation.wayOut ?? 'Starte einen Durchlauf für das Ticket, er liest die Antwort.'}`;
 	appendComment(db, emit, actor, q.t, wayOut, true);
 	return continuation;
 }
@@ -352,7 +352,7 @@ function cancelFollowUp(
 			emit,
 			actor,
 			q.t,
-			`Antwort „${retracted}“ auf Frage ${q.id} zurückgenommen, Run ${followUp.id} abgebrochen. Was Run ${followUp.id} getan hat, steht in seiner Spur.`,
+			`Antwort „${retracted}“ auf Frage ${q.id} zurückgenommen, Durchlauf ${followUp.id} abgebrochen. Was Durchlauf ${followUp.id} getan hat, steht in seinem Verlauf.`,
 			true
 		);
 	}

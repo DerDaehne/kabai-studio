@@ -226,7 +226,7 @@ function runColumnOf(db: DatabaseSync, actor: Actor): number | null {
 	if (actor.runId === undefined)
 		throw new DomainError(
 			'requires_run',
-			'Einen Schritt beendet nur der Run, der ihn bearbeitet.',
+			'Einen Schritt beendet nur der Durchlauf, der ihn bearbeitet.',
 			'Der Mensch verschiebt das Ticket mit moveTicket.'
 		);
 	const run = db.prepare('SELECT column_id FROM runs WHERE id = ?').get(actor.runId) as
@@ -238,7 +238,7 @@ function runColumnOf(db: DatabaseSync, actor: Actor): number | null {
 const stepNotCurrent = (actor: Actor, t: Ticket) =>
 	new DomainError(
 		'step_not_current',
-		`Der Schritt dieses Runs existiert nicht mehr; ${t.ref} liegt jetzt in „${stepName(actor, t.column_step)}“. Deine summary wurde nicht gespeichert.`,
+		`Der Schritt dieses Durchlaufs existiert nicht mehr; ${t.ref} liegt jetzt in „${stepName(actor, t.column_step)}“. Deine summary wurde nicht gespeichert.`,
 		`Beende deinen Zug; das Ticket liegt im Schritt „${stepName(actor, t.column_step)}“.`
 	);
 

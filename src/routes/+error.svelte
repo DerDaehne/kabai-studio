@@ -17,7 +17,7 @@
 		: (page.error?.message ?? 'Unbekannter Fehler.')}
 	{#if page.error?.id}(Fehler-ID: {page.error.id}){/if}
 	{#snippet action()}
-		<a class="rk-btn" href="/">Zum kabai studio</a>
+		<a class="rk-btn" href="/">Zur Übersicht</a>
 		{#if onTicket}<a class="rk-btn" href="/board">Zum Board</a>{/if}
 	{/snippet}
 </EmptyState>

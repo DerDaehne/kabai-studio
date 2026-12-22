@@ -47,6 +47,9 @@ const EXCEPTIONS: Record<string, { word: string; reason: string }> = {
 		word: 'accept',
 		reason: 'technical: this version does not accept the frame'
 	},
+	'de cli.runner.start.deadMan': { word: 'Run', reason: 'renamed with the runner start rework' },
+	'de cli.runner.start.runFailed': { word: 'Run', reason: 'renamed with the runner start rework' },
+	'src/lib/server/restore.ts': { word: 'Run', reason: 'a shell command: npm run restore' },
 	'src/lib/server/mcp.ts': { word: 'Run', reason: 'the run token is a technical term' },
 	'src/lib/server/domain/core.ts': {
 		word: 'Run',
@@ -54,9 +57,12 @@ const EXCEPTIONS: Record<string, { word: string; reason: string }> = {
 	}
 };
 
+// placeholder names like {run} are identifiers, not words on screen
+const withoutPlaceholders = (text: string) => text.replace(/\{\w+\}/g, '…');
+
 const violations = (place: string, text: string, rules: Banned[]) =>
 	rules
-		.filter(({ pattern }) => pattern.test(text))
+		.filter(({ pattern }) => pattern.test(withoutPlaceholders(text)))
 		.filter(({ word }) => EXCEPTIONS[place]?.word !== word)
 		.map(({ word }) => `${place}: ${word} in ${JSON.stringify(text)}`);
 

@@ -20,7 +20,7 @@ export function once<T>(
 	if (actor.runId === undefined)
 		throw new DomainError(
 			'idempotency_needs_run',
-			'Ein idempotency_key gilt nur innerhalb eines Runs.',
+			'Ein idempotency_key gilt nur innerhalb eines Durchlaufs.',
 			'Lass idempotency_key weg.'
 		);
 	const chainRoot = chainRootOf(db, actor.runId);
@@ -52,7 +52,7 @@ function earlierResult<T>(key: string, earlier: EarlierCall, requestHash: string
 	if (earlier.request_hash !== requestHash)
 		throw new DomainError(
 			'idempotency_key_reused',
-			`Der idempotency_key „${key}“ gehört in diesem Run oder einem Run, den er fortsetzt, schon zu einem anderen Aufruf.`,
+			`Der idempotency_key „${key}“ gehört in diesem Durchlauf oder einem Durchlauf, den er fortsetzt, schon zu einem anderen Aufruf.`,
 			'Nimm für jeden neuen Schreibaufruf einen neuen Schlüssel; denselben nur, um genau diesen Aufruf zu wiederholen.'
 		);
 	if (!earlier.fresh)

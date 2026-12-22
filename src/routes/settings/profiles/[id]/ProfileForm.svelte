@@ -305,7 +305,7 @@
 	{/if}
 	<FormField
 		label="max_steps"
-		hint="Höchstzahl der Schritte je Run; danach endet der Run mit einem Hinweis."
+		hint="Höchstzahl der Schritte je Durchlauf; danach endet der Durchlauf mit einem Hinweis."
 		error={errorFor('max_steps')}
 	>
 		{#snippet children(attrs)}
@@ -324,7 +324,7 @@
 	</FormField>
 	<FormField
 		label="Pool"
-		hint="Der Runner lässt je Pool nur begrenzt viele Runs gleichzeitig laufen: lokal {data
+		hint="Der Runner lässt je Pool nur begrenzt viele Durchläufe gleichzeitig laufen: lokal {data
 			.poolLimits.local}, online {data.poolLimits.cloud}."
 	>
 		{#snippet children(attrs)}
@@ -338,7 +338,7 @@
 	<div class="group">
 		<FormField
 			label="Zusätzliche Anweisung (extra_prompt)"
-			hint="Steht in jedem Run dieses Profils zuletzt im Prompt und hat Vorrang."
+			hint="Steht in jedem Durchlauf dieses Profils zuletzt im Prompt und hat Vorrang."
 		>
 			{#snippet children(attrs)}
 				<textarea

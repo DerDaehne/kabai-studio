@@ -38,7 +38,7 @@ export function failRun(
 	const hint =
 		err instanceof DomainError
 			? err.hint
-			: 'Run-Log prüfen, Ursache beheben und einen neuen Run starten.';
+			: 'Verlauf prüfen, Ursache beheben und einen neuen Durchlauf starten.';
 	const error = `[${code}] ${err instanceof Error ? err.message : String(err)}`;
 	tx(db, () => {
 		finishRun(db, SYSTEM, runId, { state: 'failed', error, usage });
@@ -46,7 +46,7 @@ export function failRun(
 			db,
 			{ kind: 'system', runId },
 			ticketId,
-			mask(`Run ${runId} ist fehlgeschlagen: ${error}\nAusweg: ${hint}`)
+			mask(`Durchlauf ${runId} ist fehlgeschlagen: ${error}\nAusweg: ${hint}`)
 		);
 	});
 }
@@ -119,8 +119,8 @@ function stepLimit(db: DatabaseSync, runId: number) {
 		.get(runId) as { steps: number };
 	return new DomainError(
 		'step_limit',
-		`Der Run hat nach ${steps} Schritten aufgehört, ohne seinen Schritt mit finish_step abzuschließen.`,
-		'Prüfe im Run-Log, ob der Agent finish_step erreicht hat, und erhöhe max_steps im Agent-Profil oder schneide das Ticket kleiner, dann starte einen neuen Run.'
+		`Der Durchlauf hat nach ${steps} Schritten aufgehört, ohne seinen Schritt mit finish_step abzuschließen.`,
+		'Prüfe im Verlauf, ob der Agent finish_step erreicht hat, und erhöhe max_steps im Agent-Profil oder schneide das Ticket kleiner, dann starte einen neuen Durchlauf.'
 	);
 }
 
@@ -223,14 +223,14 @@ function askHumanAfterUsedUpChain(
 ) {
 	const hints = hintsGiven(db, run.id);
 	const lastHint = lastIntervention(db, run.id)?.hint;
-	const short = `Run ${run.id} kommt nicht weiter (${FRESH_RUN_REASON_TEXT[reason]}). Wie soll es weitergehen?`;
+	const short = `Durchlauf ${run.id} kommt nicht weiter (${FRESH_RUN_REASON_TEXT[reason]}). Wie soll es weitergehen?`;
 	const details =
-		`Seine Kette hat den frischen Run schon verbraucht (höchstens ${RECOVERY.freshRunsPerChain} je Kette). ${hints} ${hints === 1 ? 'Hinweis' : 'Hinweise'} in diesem Run` +
+		`Seine Kette hat den neuen Durchlauf schon verbraucht (höchstens ${RECOVERY.freshRunsPerChain} je Kette). ${hints} ${hints === 1 ? 'Hinweis' : 'Hinweise'} in diesem Durchlauf` +
 		(lastHint ? `, zuletzt: „${lastHint}“` : '') +
 		'.';
 	const link = `${ticketPath(db, run.ticketId)}?run=${run.id}`;
 	requestHuman(db, actor, run.ticketId, {
-		question: `${short}\n\n${details} Den Stand zeigt die Run-Akte: ${link}.`,
+		question: `${short}\n\n${details} Den Stand zeigt das Ticket: ${link}.`,
 		options: ESCALATION_OPTIONS
 	});
 }

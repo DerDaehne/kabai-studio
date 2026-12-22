@@ -96,8 +96,8 @@ function failOrphanedRuns(db: DatabaseSync) {
 			run.ticket_id,
 			new DomainError(
 				'server_restart',
-				'Server-Neustart — der Run lief noch, als Studio beendet wurde.',
-				'Starte einen neuen Run für das Ticket.'
+				'Server-Neustart — der Durchlauf lief noch, als Studio beendet wurde.',
+				'Starte einen neuen Durchlauf für das Ticket.'
 			)
 		);
 }
@@ -110,12 +110,12 @@ const machineLoss = (name: string, loss: MachineLoss) =>
 		? new DomainError(
 				'runner_disconnected',
 				`Die Verbindung zu Rechner „${name}“ war unterbrochen; seine Agents werden dort beendet.`,
-				'Den Run neu starten.'
+				'Den Durchlauf neu starten.'
 			)
 		: new DomainError(
 				'runner_disconnected',
 				`Rechner „${name}“ war länger als ${duration(DEAD_MAN_MS + DEAD_MAN_GRACE_MS)} nicht verbunden; seine Agents wurden dort beendet.`,
-				'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Run neu starten.'
+				'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Durchlauf neu starten.'
 			);
 
 /**
@@ -134,7 +134,7 @@ function failRunsOfLostMachine(db: DatabaseSync, name: string, loss: MachineLoss
 			failRun(db, run.id, run.ticket_id, machineLoss(name, loss));
 			return [run.id];
 		} catch (err) {
-			console.error(`Runner: Run ${run.id} des getrennten Rechners nicht beendet:`, err);
+			console.error(`Runner: Durchlauf ${run.id} des getrennten Rechners nicht beendet:`, err);
 			return [];
 		}
 	});
@@ -151,7 +151,7 @@ function executorFor(
 		throw new DomainError(
 			'executor_unavailable',
 			'Diese Version kann Coding-Agents noch nicht ausführen.',
-			'Starte den Run mit einem Modell-Profil.'
+			'Starte den Durchlauf mit einem Modell-Profil.'
 		);
 	const installed = Object.keys(executors);
 	throw new DomainError(
@@ -159,7 +159,7 @@ function executorFor(
 		`Für „${profile.executor}“-Profile ist kein Executor installiert.`,
 		installed.length
 			? `Wähle ein Profil mit einem installierten Executor: ${installed.join(', ')}.`
-			: 'In dieser Version ist noch kein Executor installiert — Runs lassen sich noch nicht ausführen.'
+			: 'In dieser Version ist noch kein Executor installiert — Durchläufe lassen sich noch nicht ausführen.'
 	);
 }
 
@@ -174,7 +174,7 @@ function watchColdStart(
 	coldStart: ColdStartLimits
 ) {
 	const reportLoading = setTimeout(() => {
-		const hint = `Das Modell hat nach ${duration(coldStart.hintAfterMs)} noch nicht geantwortet — es wird geladen oder heruntergeladen. Warten oder den Run abbrechen; nach ${duration(coldStart.failAfterMs)} schlägt der Run mit model_loading_timeout fehl.`;
+		const hint = `Das Modell hat nach ${duration(coldStart.hintAfterMs)} noch nicht geantwortet — es wird geladen oder heruntergeladen. Warten oder den Durchlauf abbrechen; nach ${duration(coldStart.failAfterMs)} schlägt der Durchlauf mit model_loading_timeout fehl.`;
 		const payload = { phase: 'model_loading', text: 'Modell wird geladen …', hint };
 		try {
 			appendEvent(db, { kind: 'system', runId: run.id }, run.id, {
@@ -183,7 +183,7 @@ function watchColdStart(
 				key: 'model_loading'
 			});
 		} catch (err) {
-			console.error(`Runner: Ladephase von Run ${run.id} nicht gemeldet:`, err);
+			console.error(`Runner: Ladephase von Durchlauf ${run.id} nicht gemeldet:`, err);
 		}
 	}, coldStart.hintAfterMs);
 	const failLoading = setTimeout(() => {
@@ -191,12 +191,12 @@ function watchColdStart(
 		const timeout = new DomainError(
 			'model_loading_timeout',
 			`Das Modell „${model}“ hat nach ${duration(coldStart.failAfterMs)} noch nicht geantwortet.`,
-			'Im Log des Modell-Servers prüfen, ob er das Modell laden bzw. herunterladen kann, dann einen neuen Run starten.'
+			'Im Log des Modell-Servers prüfen, ob er das Modell laden bzw. herunterladen kann, dann einen neuen Durchlauf starten.'
 		);
 		try {
 			failRun(db, run.id, run.ticketId, timeout);
 		} catch (err) {
-			console.error(`Runner: Run ${run.id} nach Lade-Timeout nicht beendet:`, err);
+			console.error(`Runner: Durchlauf ${run.id} nach Lade-Timeout nicht beendet:`, err);
 		}
 		controller.abort(); // after failRun, so the executor's late end is ignored like after a cancel
 	}, coldStart.failAfterMs);
@@ -509,7 +509,7 @@ class Runner {
 		try {
 			this.abortAfter(failRunsOfLostMachine(this.db, name, loss));
 		} catch (err) {
-			console.error(`Runner: Runs des Rechners ${name} nicht beendet:`, err);
+			console.error(`Runner: Durchläufe des Rechners ${name} nicht beendet:`, err);
 		}
 	}
 
@@ -542,7 +542,7 @@ class Runner {
 			for (let run = next(); run; run = next()) {
 				const runId = run.id;
 				this.execute(run).catch((err) =>
-					console.error(`Runner: Run ${runId} nicht sauber beendet:`, err)
+					console.error(`Runner: Durchlauf ${runId} nicht sauber beendet:`, err)
 				);
 			}
 			this.wakeAtNextNotBefore(now);

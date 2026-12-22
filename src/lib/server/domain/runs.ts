@@ -127,7 +127,12 @@ function run(db: DatabaseSync, id: number): Run {
 			'SELECT r.id, r.ticket_id, t.project_id, r.state FROM runs r JOIN tickets t ON t.id = r.ticket_id WHERE r.id = ?'
 		)
 		.get(id) as Run | undefined;
-	if (!r) throw new DomainError('not_found', `Run ${id} gibt es nicht.`, 'Prüfe die Run-ID.');
+	if (!r)
+		throw new DomainError(
+			'not_found',
+			`Durchlauf ${id} gibt es nicht.`,
+			'Prüfe die Nummer des Durchlaufs.'
+		);
 	return r;
 }
 
@@ -148,11 +153,11 @@ function transition(
 		throw new DomainError(
 			'invalid_run_transition',
 			next.length
-				? `Run ${r.id} ist „${r.state}“ und kann mit ${fn} nicht nach „${to}“ wechseln. Erlaubt: ${next.map((s) => `${s} (${via(r.state, s)})`).join(', ')}.`
-				: `Run ${r.id} ist bereits beendet („${r.state}“) und kann nicht nach „${to}“ wechseln.`,
+				? `Durchlauf ${r.id} ist „${r.state}“ und kann mit ${fn} nicht nach „${to}“ wechseln. Erlaubt: ${next.map((s) => `${s} (${via(r.state, s)})`).join(', ')}.`
+				: `Durchlauf ${r.id} ist bereits beendet („${r.state}“) und kann nicht nach „${to}“ wechseln.`,
 			next.length
 				? 'Rufe für den gewünschten Folgezustand die Funktion in Klammern auf.'
-				: 'Weitere Arbeit braucht einen neuen Run: createRun, nach „paused“ mit resumedFromRunId.'
+				: 'Weitere Arbeit braucht einen neuen Durchlauf: createRun, nach „paused“ mit resumedFromRunId.'
 		);
 	const totals = db
 		.prepare(
@@ -222,10 +227,10 @@ export function createRun(
 export function notInWork(actor: Actor, t: Ticket): DomainError {
 	return new DomainError(
 		'not_in_work',
-		`${t.ref} liegt in „${stepName(actor, t.column_step)}“; Runs gibt es nur in den Arbeitsschritten.`,
+		`${t.ref} liegt in „${stepName(actor, t.column_step)}“; Durchläufe gibt es nur in den Arbeitsschritten.`,
 		t.column_phase === 'open'
-			? 'Starte das Ticket mit „los“ (startTicket): es rückt in den ersten Arbeitsschritt, und sein Run startet.'
-			: 'Hier entscheidet der Mensch: abnehmen (acceptTicket) oder mit Kommentar zurückgeben (returnTicket).'
+			? 'Starte das Ticket mit „Starten“ (startTicket): es rückt in den ersten Arbeitsschritt, und sein Durchlauf startet.'
+			: 'Hier entscheidet der Mensch: freigeben (acceptTicket) oder mit Kommentar zurückgeben (returnTicket).'
 	);
 }
 
@@ -249,10 +254,10 @@ function assertNoPendingRun(db: DatabaseSync, t: Ticket, except?: number) {
 	if (!pending) return;
 	throw new DomainError(
 		'run_pending',
-		`${t.ref} hat schon Run ${pending.id} („${pending.state}“).`,
+		`${t.ref} hat schon Durchlauf ${pending.id} („${pending.state}“).`,
 		pending.state === 'paused'
 			? `Setz ihn fort (:fortsetzen ${pending.id}) statt einen zweiten zu starten.`
-			: 'Warte, bis er endet, oder brich ihn in der Run-Akte ab (x); danach erneut „los“.'
+			: 'Warte, bis er endet, oder brich ihn im Ticket ab (x); danach erneut „Starten“.'
 	);
 }
 
@@ -297,7 +302,7 @@ export function abandonHaltedRuns(
 			emit,
 			{ ...actor, runId: id },
 			t,
-			`Run ${id} (angehalten) wird nicht fortgesetzt: ${because}.\nAusweg: Braucht es die Arbeit noch, gib das Ticket zurück oder starte es mit „los“.`,
+			`Durchlauf ${id} (angehalten) wird nicht fortgesetzt: ${because}.\nAusweg: Braucht es die Arbeit noch, gib das Ticket zurück oder starte es mit „Starten“.`,
 			true
 		);
 	}
@@ -308,8 +313,8 @@ function assertResumable(db: DatabaseSync, t: Ticket, previousRunId: number) {
 	if (prev.ticket_id === t.id && prev.state === 'paused') return;
 	throw new DomainError(
 		'invalid_resume',
-		`Fortsetzen geht nur mit einem pausierten Run von ${t.ref}; Run ${prev.id} ist „${prev.state}“${prev.ticket_id === t.id ? '' : ' und gehört zu einem anderen Ticket'}.`,
-		'Lege den Run ohne resumedFromRunId an oder nenne den pausierten Run dieses Tickets.'
+		`Fortsetzen geht nur mit einem pausierten Durchlauf von ${t.ref}; Durchlauf ${prev.id} ist „${prev.state}“${prev.ticket_id === t.id ? '' : ' und gehört zu einem anderen Ticket'}.`,
+		'Lege den Durchlauf ohne resumedFromRunId an oder nenne den pausierten Durchlauf dieses Tickets.'
 	);
 }
 
@@ -368,15 +373,15 @@ export function prioritizeRun(db: DatabaseSync, actor: Actor, runId: number) {
 		if (actor.kind !== 'user')
 			throw new DomainError(
 				'requires_human',
-				'Runs priorisiert nur der Mensch.',
+				'Durchläufe priorisiert nur der Mensch.',
 				'Ist etwas dringend: frag den Menschen (requestHuman); das Ticket wartet dann auf ihn.'
 			);
 		const r = run(db, runId);
 		if (r.state !== 'queued')
 			throw new DomainError(
 				'run_not_queued',
-				`Run ${r.id} ist „${r.state}“ — priorisieren lässt sich nur ein wartender Run.`,
-				'Ein gestarteter Run wird nicht verdrängt; priorisiere einen Run in der Queue.'
+				`Durchlauf ${r.id} ist „${r.state}“ — priorisieren lässt sich nur ein wartender Durchlauf.`,
+				'Ein gestarteter Durchlauf wird nicht verdrängt; priorisiere einen wartenden Durchlauf.'
 			);
 		db.prepare("UPDATE runs SET priority = 'human' WHERE id = ?").run(r.id);
 		emit({
@@ -470,7 +475,7 @@ function machineCause({ name, paired, lastSeen }: Machine): WaitCause {
 
 const MACHINE_CAUSES = new Set(['machine_offline', 'machine_never_connected', 'machine_unpaired']);
 const MACHINE_WAY_OUT =
-	'Ausweg: Dort `kabai-studio runner start` ausführen (bzw. unter Einstellungen → Rechner koppeln) oder den Run abbrechen und mit einem anderen Profil starten.';
+	'Ausweg: Dort `kabai-studio runner start` ausführen (bzw. unter Einstellungen → Rechner koppeln) oder den Durchlauf abbrechen und mit einem anderen Profil starten.';
 
 function causeText(c: WaitCause): string {
 	switch (c.code) {
@@ -481,9 +486,9 @@ function causeText(c: WaitCause): string {
 		case 'machine_unpaired':
 			return `Rechner „${c.machine}“ ist nicht gekoppelt`;
 		case 'halt_stop':
-			return 'Not-Aus aktiv — Fortsetzen mit :fortsetzen all';
+			return 'alles gestoppt — Fortsetzen mit :fortsetzen all';
 		case 'halt_pause':
-			return 'alle Runs angehalten — Fortsetzen mit :fortsetzen all';
+			return 'alle Durchläufe angehalten — Fortsetzen mit :fortsetzen all';
 		case 'claim':
 			return 'auf den nächsten Claim des Runners';
 		case 'pool_full':
@@ -491,7 +496,7 @@ function causeText(c: WaitCause): string {
 		case 'global_full':
 			return `das globale Limit ist erreicht (${c.active} von ${c.limit} aktiv)`;
 		case 'ahead':
-			return `vor ihm in der Queue: ${c.count} ${c.count === 1 ? 'Run' : 'Runs'}`;
+			return `vor ihm in der Warteschlange: ${c.count}`;
 	}
 }
 
@@ -603,8 +608,8 @@ export function finishRun(db: DatabaseSync, actor: Actor, runId: number, end: Ru
 		if (end.state === 'failed' && !end.error?.trim())
 			throw new DomainError(
 				'error_required',
-				`Run ${runId} als „failed“ beenden geht nur mit Fehlertext.`,
-				'Gib `error` an: in einem Satz, was schiefging — der Mensch sieht ihn am Run.'
+				`Durchlauf ${runId} als „failed“ beenden geht nur mit Fehlertext.`,
+				'Gib `error` an: in einem Satz, was schiefging — der Mensch sieht ihn am Durchlauf.'
 			);
 		// The error text comes from the agent or provider and may contain a secret, so it is masked before writing.
 		return transition(
@@ -676,7 +681,7 @@ function repeatedEventSeq(
 	if (old.type === type && old.payload === payload) return old.seq as number;
 	throw new DomainError(
 		'idempotency_conflict',
-		`Run ${runId} hat unter dem Schlüssel „${key}“ schon ein anderes Event (seq ${old.seq}).`,
+		`Durchlauf ${runId} hat unter dem Schlüssel „${key}“ schon ein anderes Event (seq ${old.seq}).`,
 		'Eine Wiederholung sendet Typ und Payload unverändert; ein neues Event braucht einen neuen Schlüssel.'
 	);
 }
@@ -685,10 +690,10 @@ function assertAcceptsEvents(r: Run) {
 	if (r.state === 'running' || r.state === 'waiting_approval') return;
 	throw new DomainError(
 		'run_not_active',
-		`Run ${r.id} ist „${r.state}“ — Events nimmt nur ein laufender Run an.`,
+		`Durchlauf ${r.id} ist „${r.state}“ — Events nimmt nur ein laufender Durchlauf an.`,
 		r.state === 'queued'
-			? 'Starte den Run zuerst (startRun).'
-			: 'Events vor finishRun schreiben; weitere Arbeit braucht einen neuen Run.'
+			? 'Starte den Durchlauf zuerst (startRun).'
+			: 'Events vor finishRun schreiben; weitere Arbeit braucht einen neuen Durchlauf.'
 	);
 }
 
@@ -815,7 +820,7 @@ export function setWorkspace(
 		if (busy.length)
 			throw new DomainError(
 				'workspace_in_use',
-				`Der Workspace von ${key} wird noch gebraucht: Coding-Agent-Runs ${busy.join(', ')}.`,
+				`Der Workspace von ${key} wird noch gebraucht: Durchläufe von Coding-Agents ${busy.join(', ')}.`,
 				'Warte, bis sie enden, brich sie ab, setze sie fort oder beantworte ihre Frage, dann erneut speichern.'
 			);
 		db.prepare('UPDATE projects SET machine = ?, workspace = ? WHERE id = ?').run(
@@ -962,8 +967,8 @@ export function deleteProfile(db: DatabaseSync, actor: Actor, id: number) {
 		if (active.length)
 			throw new DomainError(
 				'profile_in_use',
-				`Profil „${name}“ wird von aktiven Runs genutzt: ${active.map((r) => r.id).join(', ')}.`,
-				'Warte, bis die Runs enden, oder brich sie ab, dann erneut löschen.'
+				`Profil „${name}“ wird von aktiven Durchläufen genutzt: ${active.map((r) => r.id).join(', ')}.`,
+				'Warte, bis die Durchläufe enden, oder brich sie ab, dann erneut löschen.'
 			);
 		const paused = db
 			.prepare(
@@ -973,7 +978,7 @@ export function deleteProfile(db: DatabaseSync, actor: Actor, id: number) {
 		if (paused.length)
 			throw new DomainError(
 				'profile_in_use',
-				`Profil „${name}“ wird von angehaltenen Runs genutzt, die noch auf Fortsetzen warten: ${paused.map((r) => r.id).join(', ')}.`,
+				`Profil „${name}“ wird von angehaltenen Durchläufen genutzt, die noch auf Fortsetzen warten: ${paused.map((r) => r.id).join(', ')}.`,
 				'Erst fortsetzen (:fortsetzen all oder :fortsetzen <N>), dann erneut löschen.'
 			);
 		db.prepare('DELETE FROM agent_profiles WHERE id = ?').run(id);

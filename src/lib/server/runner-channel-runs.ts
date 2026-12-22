@@ -45,14 +45,14 @@ export const disconnected = (machine: string) =>
 	new DomainError(
 		'runner_disconnected',
 		`Rechner „${machine}“ ist nicht verbunden.`,
-		'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Run neu starten.'
+		'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Durchlauf neu starten.'
 	);
 
 const unresponsive = (machine: string) =>
 	new DomainError(
 		'runner_unresponsive',
-		`Rechner „${machine}“ hat das Ende des Runs nicht gemeldet.`,
-		'Dort `kabai-studio runner start` neu starten und den Run neu starten.'
+		`Rechner „${machine}“ hat das Ende des Durchlaufs nicht gemeldet.`,
+		'Dort `kabai-studio runner start` neu starten und den Durchlauf neu starten.'
 	);
 
 type OpenRun = {
@@ -151,7 +151,7 @@ export class ConnectionRuns {
 			new DomainError(
 				'runner_message_failed',
 				`Eine Nachricht von Rechner „${this.machine}“ konnte nicht verarbeitet werden.`,
-				'Den Run neu starten.'
+				'Den Durchlauf neu starten.'
 			)
 		);
 	}

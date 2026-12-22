@@ -7,24 +7,13 @@ import {
 	type LiveRun,
 	type LiveState
 } from '#lib/live.ts';
-import type { MessageKey } from '#lib/i18n/index.ts';
 import { t, tCount } from '#lib/i18n/t.ts';
 import { connectLiveUpdates, type LiveUpdatesHandle } from '#lib/live-updates.ts';
 import type { TraceEvent } from '#lib/trace/trace.ts';
-import type { Tone } from '#lib/ui/Badge.svelte';
 import type { Tone as RektaTone } from '#lib/ui/rekta/tone.ts';
 import { onMount } from 'svelte';
 import { on } from 'svelte/events';
 import { announceSignal, shell, type AgentChip } from './shell.svelte';
-
-/** How a run's state reads wherever a list of runs names it: the badge tone and the word, shared so the
- *  same run never reads differently in two places (the app bar, the board, the Stellwerk). */
-export const RUN_STATE_LABELS: Record<LiveRun['state'], { tone: Tone; label: MessageKey }> = {
-	queued: { tone: 'neutral', label: 'shell.run.queued' },
-	running: { tone: 'running', label: 'shell.run.running' },
-	waiting: { tone: 'waiting', label: 'shell.run.waiting' },
-	paused: { tone: 'paused', label: 'shell.run.paused' }
-};
 
 let navigating = false;
 const pendingInvalidations = new Set<string>();
