@@ -101,7 +101,7 @@ test('the stop and pause dialogs, their toasts and the standing banner speak Eng
 	await expect(page.locator('.rk-banner')).not.toContainText('Stopped');
 
 	await page.getByRole('button', { name: 'pause', exact: true }).click();
-	await expect(dialog(page, 'Pause all agents?')).toContainText(
+	await expect(dialog(page, 'Pause all runs?')).toContainText(
 		'Runs that are waiting start only after you resume'
 	);
 	await expectNoGerman(page, 'the pause dialog');

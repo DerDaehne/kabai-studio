@@ -70,7 +70,7 @@ export const en = {
 	'shell.resume.none': 'No run is paused right now; :fortsetzen all lifts a stop or a pause.',
 	'shell.confirm.stop.title': 'Stop everything?',
 	'shell.confirm.stop.action': 'Stop everything (y)',
-	'shell.confirm.pause.title': 'Pause all agents?',
+	'shell.confirm.pause.title': 'Pause all runs?',
 	'shell.confirm.pause.action': 'Pause (y)',
 	'shell.runner.stopped': 'stopped',
 	'shell.runner.expired': 'signed out',
@@ -187,7 +187,7 @@ export const en = {
 	'keys.overview.singleKeys.help': 'Helps with voice input.',
 	'keys.overview.count': 'Digits typed first count, for example',
 	'keys.overview.decision': 'While a decision has focus,',
-	'keys.overview.countRests': 'answer it and counts are off.',
+	'keys.overview.countRests': 'answer it instead of counting.',
 	'keys.overview.escape': 'cancels a count or prefix first.',
 	'keys.overview.free': 'is free.',
 
@@ -471,7 +471,7 @@ export const en = {
 	'start.ops.runnerFree': 'free',
 	'start.ops.queued': 'waiting',
 	'start.ops.queuedEmpty': 'No run is waiting.',
-	'start.ops.earliest': 'starts {time} at the earliest',
+	'start.ops.earliest': 'starts at {time} at the earliest',
 	'start.ops.finished': 'recently finished',
 	'start.ops.finishedEmpty': 'No finished run yet.',
 	'start.ops.wayOut': 'Way out: {text}',
@@ -836,5 +836,5 @@ export const en = {
 	'lage.wait.machine_unpaired':
 		'Machine "{machine}" is not paired. Pair it under Settings → Machines, or cancel the run and start it with another profile',
 	'lage.wait.global_full': 'Global limit reached ({active} of {limit} active)',
-	'lage.wait.ahead': '{count} ahead of it'
+	'lage.wait.ahead': '{count} waiting ahead of it'
 };

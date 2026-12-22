@@ -837,7 +837,7 @@ test('at 1920 px all four sections fit, at 2560 px the tiles take six columns an
 	fakeModel
 }) => {
 	fakeModel.reply('hang');
-	const ticket = seedTicket('Durchlauf on a wide screen');
+	const ticket = seedTicket('Run on a wide screen');
 	await page.setViewportSize({ width: 1920, height: 1080 });
 	await open(page, '/');
 	await queueRun(db, page, ticket.id, fakeModel);

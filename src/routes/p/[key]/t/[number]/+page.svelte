@@ -244,7 +244,7 @@
 			{#if question.rest}<AgentText text={question.rest} />{/if}
 			<a class="rk-btn" href="/activity">
 				{t('ticket.question.toTakt')}
-				<Kbd key="g" /><Kbd key="t" />
+				<Kbd key="g" /><Kbd key="a" />
 			</a>
 		</div>
 	{/if}

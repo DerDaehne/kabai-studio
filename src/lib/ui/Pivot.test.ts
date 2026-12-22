@@ -17,7 +17,7 @@ const panel = createRawSnippet((facet: () => Facet) => ({
 const withoutHydrationMarkers = (html: string) => html.replace(/<!--.*?-->/g, '');
 const renderPivot = (active?: string) =>
 	withoutHydrationMarkers(
-		render(Pivot, { props: { facets, active, label: 'Aktivität-Facetten', panel } }).body
+		render(Pivot, { props: { facets, active, label: 'Bereiche der Aktivität', panel } }).body
 	);
 const tags = (body: string, pattern: RegExp) => body.match(pattern) ?? [];
 const tabs = (body: string) => tags(body, /<button[^>]*role="tab"[^>]*>/g);
@@ -27,7 +27,7 @@ const idOf = (tag = '') => tag.match(/ id="([^"]+)"/)?.[1];
 describe('Pivot', () => {
 	it('renders a named tab list whose tabs control the panels of their facets', () => {
 		const body = renderPivot();
-		expect(body).toMatch(/role="tablist" aria-label="Aktivität-Facetten"/);
+		expect(body).toMatch(/role="tablist" aria-label="Bereiche der Aktivität"/);
 		const [tab] = tabs(body);
 		const [section] = panels(body);
 		expect(tab).toContain(`aria-controls="${idOf(section)}"`);

@@ -501,7 +501,7 @@ test('a run link in the runs facet brings its trace in front, and back returns t
 	seedTicket,
 	fakeModel
 }) => {
-	const ticket = seedTicket('Durchlauf link inside the file');
+	const ticket = seedTicket('Run link inside the file');
 	await endedTicket(page, db, fakeModel, ticket);
 	await open(page, `${ticket.path}?facet=runs`);
 	await page

@@ -93,7 +93,7 @@ test.describe('WCAG 2.1 A/AA, light/dark × phone/desktop', () => {
 		fakeModel.reply({
 			call: { name: 'request_human', args: { question, options: [{ label: 'Ja' }] } }
 		});
-		const ticket = seedTicket('Axe gate: a question waiting in Aktivität');
+		const ticket = seedTicket('Axe gate: a question waiting in Activity');
 		await open(page, '/activity');
 		await queueRun(db, page, ticket.id, fakeModel);
 		await expect(page.getByRole('heading', { name: question })).toBeVisible();

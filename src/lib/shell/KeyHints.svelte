@@ -17,6 +17,7 @@
 				{#each focusKeys(live.projects) as { letter } (letter)}<Kbd key={letter} />{/each}
 			{:else}
 				{#each hint.keys as sequence, index (index)}
+					{#if index > 0}<span class="or">/</span>{/if}
 					{#each sequence as key, position (position)}<Kbd {key} />{/each}
 				{/each}
 			{/if}

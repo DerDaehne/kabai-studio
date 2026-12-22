@@ -300,7 +300,7 @@ test('on a phone one decision stands alone: tap to answer, undo from the notice,
 });
 
 for (const viewport of WIDTHS) {
-	test(`the Aktivität fits ${viewport.width} px and scrolls sideways only inside its panorama`, async ({
+	test(`the Activity fits ${viewport.width} px and scrolls sideways only inside its panorama`, async ({
 		page,
 		db,
 		seedTicket

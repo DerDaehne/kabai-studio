@@ -1305,7 +1305,7 @@ describe('parking and resuming a run', () => {
 		).toEqual({ step: 'implement' }); // the question leaves the ticket where it is
 		const question =
 			`Durchlauf ${exhausted} kommt nicht weiter (Kontext-Budget erreicht). Wie soll es weitergehen?\n\n` +
-			`Seine Kette hat den frischen Durchlauf schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Durchlauf. Den Stand zeigt das Ticket: /p/STU/t/1?run=${exhausted}.`;
+			`Seine Kette hat den neuen Durchlauf schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Durchlauf. Den Stand zeigt das Ticket: /p/STU/t/1?run=${exhausted}.`;
 		expect(question).not.toContain('Event');
 		const stored = s.db.prepare('SELECT run_id, question, options FROM questions').all() as {
 			run_id: number;
@@ -1372,7 +1372,7 @@ describe('parking and resuming a run', () => {
 
 		const question =
 			`Durchlauf ${exhausted} kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\n` +
-			`Seine Kette hat den frischen Durchlauf schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Durchlauf, zuletzt: „${recoveryHint('length_stop')}“. Den Stand zeigt das Ticket: /p/STU/t/1?run=${exhausted}.`;
+			`Seine Kette hat den neuen Durchlauf schon verbraucht (höchstens 1 je Kette). 0 Hinweise in diesem Durchlauf, zuletzt: „${recoveryHint('length_stop')}“. Den Stand zeigt das Ticket: /p/STU/t/1?run=${exhausted}.`;
 		const askComment = [
 			question,
 			'1. Neuer Versuch mit frischem Kontext und meinem Hinweis',

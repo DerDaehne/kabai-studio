@@ -41,7 +41,7 @@
 		</label>
 		<p class="muted" role="status">Gemeldete Wechsel: {reported.join(', ') || 'keine'}</p>
 	</div>
-	<Pivot {facets} bind:active onchange={(id) => reported.push(id)} label="Aktivität-Facetten">
+	<Pivot {facets} bind:active onchange={(id) => reported.push(id)} label="Bereiche der Aktivität">
 		{#snippet panel(facet)}
 			{@const group = runs[facet.id]}
 			<HairlineList items={group.runs} label="Runs: {facet.label}">

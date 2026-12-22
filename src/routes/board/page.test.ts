@@ -371,7 +371,9 @@ describe('the board view', () => {
 		pageData.locale = 'en';
 		try {
 			const english = html({ tickets: [queued], live: live() });
-			expect(text(english)).toContain('Pool "local" is full (1 of 1 active), 2 ahead of it');
+			expect(text(english)).toContain(
+				'Pool "local" is full (1 of 1 active), 2 waiting ahead of it'
+			);
 			expect(headings(english)).toEqual([
 				'Waiting for you',
 				'In progress',

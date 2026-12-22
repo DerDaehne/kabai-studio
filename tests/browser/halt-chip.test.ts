@@ -92,7 +92,7 @@ test('the pause chip counts the runs :anhalten paused, and its Fortsetzen resume
 	await queueRun(db, page, ticket.id, fakeModel);
 	await expect(runnerOf(page)).toHaveText('arbeitet');
 
-	await confirmCommand(page, 'anhalten', 'Alle Agents anhalten?');
+	await confirmCommand(page, 'anhalten', 'Alle Durchläufe anhalten?');
 
 	await expect(chipOf(page)).toHaveText('Angehalten 1 Durchlauf');
 	await expect(runnerOf(page)).toHaveText('angehalten');

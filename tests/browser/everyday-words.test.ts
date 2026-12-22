@@ -217,7 +217,7 @@ test('g a and g t open the activity, and the key overview shows both', async ({ 
 	}
 	await page.keyboard.press('?');
 	const hint = page.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Aktivität' });
-	await expect(hint).toContainText([/g\s*a[\s\S]*g\s*t/]);
+	await expect(hint).toContainText([/g\s*a[\s\S]*\/[\s\S]*g\s*t/]);
 });
 
 const STARTS = [
@@ -266,6 +266,16 @@ test.describe('in an English browser', () => {
 		const chosen = page.getByRole('listbox').getByRole('option', { selected: true });
 		await expect(chosen).toContainText(':start');
 	});
+});
+
+test('the button to answer on a ticket names the key g a', async ({ page, db, seedTicket }) => {
+	const ticket = seedTicket('Ask me here');
+	askingRun(db, ticket);
+	await open(page, ticket.path);
+
+	const answer = page.getByRole('link', { name: 'Unter Aktivität beantworten' });
+
+	await expect(answer).toContainText(/g\s*a/);
 });
 
 const DOUBLED_WORD = /(?<!\p{L})(\p{L}{4,})[ \t·]+\1(?!\p{L})/iu;

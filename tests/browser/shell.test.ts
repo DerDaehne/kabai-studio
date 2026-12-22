@@ -283,7 +283,7 @@ function actRightAfterAddressChange(page: Page, act: 'keys' | 'command' | 'halt'
 for (const [act, name] of [
 	['keys', 'Alle Tasten'],
 	['command', 'Befehlszeile'],
-	['halt', 'Alle Agents anhalten?']
+	['halt', 'Alle Durchläufe anhalten?']
 ] as const) {
 	test(`the ${act} sheet opened right after a link changed the address stays open on the new page`, async ({
 		page
@@ -305,7 +305,7 @@ test('the halt confirmation sheet closes when the browser goes back to another p
 	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
 	await appBarOf(page).getByRole('button', { name: 'anhalten' }).click();
-	const sheet = page.getByRole('dialog', { name: 'Alle Agents anhalten?' });
+	const sheet = page.getByRole('dialog', { name: 'Alle Durchläufe anhalten?' });
 	await expect(sheet).toBeVisible();
 	await page.goBack();
 	await expect(page).toHaveURL('/');

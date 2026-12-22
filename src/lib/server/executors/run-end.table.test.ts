@@ -323,7 +323,7 @@ const SCENARIOS: Scenario[] = [
 			followUp: null,
 			nextStep: null,
 			question:
-				'Durchlauf <run> kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\nSeine Kette hat den frischen Durchlauf schon verbraucht (höchstens 1 je Kette). 2 Hinweise in diesem Durchlauf, zuletzt: „Your answer hit the output limit. Your plan was good, do not re-plan: think briefly, then take the smallest next action. Decide, change, verify.“. Den Stand zeigt das Ticket: /p/STU/t/1?run=<run>.',
+				'Durchlauf <run> kommt nicht weiter (Stillstand oder Längenlimit). Wie soll es weitergehen?\n\nSeine Kette hat den neuen Durchlauf schon verbraucht (höchstens 1 je Kette). 2 Hinweise in diesem Durchlauf, zuletzt: „Your answer hit the output limit. Your plan was good, do not re-plan: think briefly, then take the smallest next action. Decide, change, verify.“. Den Stand zeigt das Ticket: /p/STU/t/1?run=<run>.',
 			failureComment: null,
 			answerComments: 0
 		}

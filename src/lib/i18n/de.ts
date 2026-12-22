@@ -68,10 +68,11 @@ export const de: Catalogue = {
 	'shell.commandline.keys': 'Tasten der Befehlszeile',
 	'shell.resume.which':
 		'Welchen Durchlauf? :fortsetzen N setzt einen angehaltenen fort, :fortsetzen all alle.',
-	'shell.resume.none': 'Gerade ist kein Durchlauf angehalten; :fortsetzen all löst einen Halt.',
+	'shell.resume.none':
+		'Gerade ist kein Durchlauf angehalten; Nach „Alles stoppen“ geht es mit :fortsetzen all weiter.',
 	'shell.confirm.stop.title': 'Alles stoppen?',
 	'shell.confirm.stop.action': 'Alles stoppen (y)',
-	'shell.confirm.pause.title': 'Alle Agents anhalten?',
+	'shell.confirm.pause.title': 'Alle Durchläufe anhalten?',
 	'shell.confirm.pause.action': 'Anhalten (y)',
 	'shell.runner.stopped': 'gestoppt',
 	'shell.runner.expired': 'abgemeldet',
@@ -676,13 +677,13 @@ export const de: Catalogue = {
 
 	'variant.software.name': 'Software',
 	'variant.software.description':
-		'Für Arbeit an Code: erst wird der Umfang geklärt und geplant, dann umgesetzt, dann geprüft, bevor du es freigibst.',
+		'Für Arbeit an Code: erst wird der Umfang geklärt und geplant, dann umgesetzt, dann geprüft, bevor du das Ergebnis freigibst.',
 	'variant.knowledge.name': 'Wissen',
 	'variant.knowledge.description':
-		'Für Notizen und Ausarbeitungen: erst wird recherchiert, dann ein Entwurf geschrieben, dann geprüft, bevor du es freigibst.',
+		'Für Notizen und Ausarbeitungen: erst wird recherchiert, dann ein Entwurf geschrieben, dann geprüft, bevor du das Ergebnis freigibst.',
 	'variant.direct.name': 'Direkt',
 	'variant.direct.description':
-		'Für kleine, klare Aufgaben: gleich umsetzen, dann prüfen, bevor du es freigibst.',
+		'Für kleine, klare Aufgaben: wird gleich umgesetzt, dann geprüft, bevor du das Ergebnis freigibst.',
 
 	'step.backlog': 'Backlog',
 	'step.refine': 'Präzisieren',

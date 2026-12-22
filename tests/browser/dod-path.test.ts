@@ -250,7 +250,7 @@ async function exerciseKillSwitch(page: Page, model: FakeModel) {
 	// A fresh load, not a client-side g s: the Run-Akte's own view command for :anhalten must not still be the one
 	// the command line resolves to.
 	await open(page, '/');
-	await confirmCommand(page, 'anhalten', 'Alle Agents anhalten?');
+	await confirmCommand(page, 'anhalten', 'Alle Durchläufe anhalten?');
 	await expect(
 		page.locator('.rk-banner-live', { hasText: /Angehalten\s+1 Durchlauf/ })
 	).toBeVisible();
