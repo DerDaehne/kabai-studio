@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { translate } from '../../i18n/index.ts';
+import type { Step } from '../../variant';
 import { publish, type StudioEvent } from '../events';
 
 export { DomainError } from './error';
@@ -9,6 +11,10 @@ export type Actor = { kind: 'user' | 'agent' | 'system'; runId?: number };
 /** How an actor appears as comment author or assignee, e.g. "agent (Run 3)". */
 export const actorLabel = (actor: Actor) =>
 	actor.runId === undefined ? actor.kind : `${actor.kind} (Run ${actor.runId})`;
+
+/** How an error names a step: the human reads its German name, agents and system get the stable key. */
+export const stepName = (actor: Actor, step: Step): string =>
+	actor.kind === 'user' ? translate('de', `step.${step}`) : step;
 
 /** Events collected by the innermost open `tx` of a connection. */
 const openTransactions = new WeakMap<DatabaseSync, StudioEvent[]>();

@@ -8,6 +8,7 @@ import {
 	type StandardSchemaWithJSON
 } from '@modelcontextprotocol/server';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Step } from '../variant';
 import * as board from './domain/board';
 import { DomainError, tx, type Actor } from './domain/core';
 import { once } from './domain/idempotency';
@@ -581,7 +582,7 @@ function ticketIdOf(db: DatabaseSync, ctx: ToolContext, ref: string): number {
 export type RelatedTicket = {
 	ref: string;
 	title?: string;
-	column?: string;
+	step?: Step;
 	other_project?: boolean;
 	blocking?: boolean;
 };
@@ -602,7 +603,7 @@ export function relationsOf(db: DatabaseSync, ctx: ToolContext, ticketId: number
 	const blocking = new Set(board.blockingPredecessors(db, ticketId).map((p) => p.id));
 	const rows = db
 		.prepare(
-			`SELECT r.type, r.from_ticket_id = ?1 AS outgoing, o.id, o.project_id, op.key || '-' || o.number AS ref, o.title, oc.name AS "column"
+			`SELECT r.type, r.from_ticket_id = ?1 AS outgoing, o.id, o.project_id, op.key || '-' || o.number AS ref, o.title, oc.step
 			FROM ticket_relations r JOIN tickets o ON o.id = iif(r.from_ticket_id = ?1, r.to_ticket_id, r.from_ticket_id)
 			JOIN projects op ON op.id = o.project_id JOIN columns oc ON oc.id = o.column_id
 			WHERE ?1 IN (r.from_ticket_id, r.to_ticket_id) ORDER BY o.project_id, o.number`
@@ -614,14 +615,14 @@ export function relationsOf(db: DatabaseSync, ctx: ToolContext, ticketId: number
 		project_id: number;
 		ref: string;
 		title: string;
-		column: string;
+		step: Step;
 	}[];
 	const relations: Record<string, RelatedTicket[]> = {};
 	for (const r of rows) {
 		const key = RELATION_KEYS[`${r.type}:${r.outgoing ? 'out' : 'in'}`];
 		const other =
 			r.project_id === ctx.projectId
-				? { ref: r.ref, title: r.title, column: r.column }
+				? { ref: r.ref, title: r.title, step: r.step }
 				: { ref: r.ref, other_project: true };
 		(relations[key] ??= []).push(
 			key === 'waits_for' ? { ...other, blocking: blocking.has(r.id) } : other
@@ -798,14 +799,14 @@ function ticketView(db: DatabaseSync, ctx: ToolContext, ref?: string) {
 	const id = ref === undefined ? ctx.ticketId : ticketIdOf(db, ctx, ref);
 	const t = db
 		.prepare(
-			`SELECT p.key || '-' || t.number AS ref, t.title, t.type, c.name AS "column", t.description, t.docs_required
+			`SELECT p.key || '-' || t.number AS ref, t.title, t.type, c.step, t.description, t.docs_required
 			FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
 		)
 		.get(id) as {
 		ref: string;
 		title: string;
 		type: string;
-		column: string;
+		step: Step;
 		description: string;
 		docs_required: 0 | 1;
 	};
@@ -819,7 +820,7 @@ function ticketView(db: DatabaseSync, ctx: ToolContext, ref?: string) {
 		ref: t.ref,
 		title: t.title,
 		type: t.type,
-		column: t.column,
+		step: t.step,
 		description: t.description,
 		docs_required: t.docs_required === 1,
 		tasks: board.tasksOf(db, id),

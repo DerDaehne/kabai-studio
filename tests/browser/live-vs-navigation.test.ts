@@ -3,11 +3,14 @@ import type { Page } from '@playwright/test';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { expect, isLiveConnection, open, test } from './fixtures.ts';
+import { translate } from '../../src/lib/i18n/index.ts';
 
 const HUMAN: Actor = { kind: 'user' };
 
 function reachableColumn(db: DatabaseSync, ticketId: number, name: string): number {
-	const move = board.allowedMoves(db, ticketId, HUMAN).find((target) => target.name === name);
+	const move = board
+		.allowedMoves(db, ticketId, HUMAN)
+		.find((target) => translate('de', `step.${target.step}`) === name);
 	if (!move) throw new Error(`The seeded ticket cannot move to "${name}".`);
 	return move.columnId;
 }

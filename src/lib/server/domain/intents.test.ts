@@ -113,9 +113,7 @@ describe('startTicket („los“)', () => {
 
 		const { predecessors } = startTicket(s.db, user, id, profileId);
 
-		expect(predecessors).toEqual([
-			{ id: predecessor, ref: 'INT-1', title: 'T', column: 'Backlog' }
-		]);
+		expect(predecessors).toEqual([{ id: predecessor, ref: 'INT-1', title: 'T', step: 'backlog' }]);
 		expect(s.stepOf(id)).toBe('refine');
 	});
 

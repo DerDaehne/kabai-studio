@@ -9,7 +9,7 @@ import { acceptTicket, returnTicket, startTicket } from '#lib/server/domain/inte
 import { attempt } from '#lib/server/domain-failure.ts';
 import { projectRef } from '#lib/server/live.ts';
 import { ticketLagen, type TicketLage } from '#lib/server/lagen.ts';
-import { STEP_LABELS, VARIANTS, type Step, type Variant } from '#lib/server/domain/variants.ts';
+import { VARIANTS, type Step, type Variant } from '#lib/server/domain/variants.ts';
 import { type BoardColumn, type BoardTicket, type ColumnPhase } from './list';
 import type { RunTraceState } from '#lib/trace/trace.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -32,7 +32,6 @@ type TicketRow = {
 	key: string;
 	name: string;
 	columnId: number;
-	columnName: string;
 	columnPhase: ColumnPhase;
 	columnPosition: number;
 	tasksDone: number;
@@ -45,7 +44,7 @@ type TicketRow = {
 
 const TICKETS = `
 	SELECT t.id, t.number, t.title, p.id AS projectId, p.key, p.name,
-		c.id AS columnId, c.name AS columnName, c.phase AS columnPhase, c.position AS columnPosition,
+		c.id AS columnId, c.phase AS columnPhase, c.position AS columnPosition,
 		(SELECT count(*) FROM tasks k WHERE k.ticket_id = t.id AND k.done_at IS NOT NULL) AS tasksDone,
 		(SELECT count(*) FROM tasks k WHERE k.ticket_id = t.id) AS tasksTotal,
 		(SELECT ep.key || '-' || e.number FROM ticket_relations r
@@ -60,12 +59,13 @@ const TICKETS = `
 	ORDER BY t.id`;
 
 const COLUMNS = `
-	SELECT c.id, c.project_id AS projectId, p.variant, c.step, c.name, c.phase, c.position
+	SELECT c.id, c.project_id AS projectId, p.variant, c.step, c.phase, c.position
 	FROM columns c JOIN projects p ON p.id = c.project_id WHERE p.archived = 0`;
 
-const STEP_ORDER = Object.keys(STEP_LABELS) as Step[];
+// The variants list their steps in one common order; this merges them into it.
+const STEP_ORDER = [...new Set(Object.values(VARIANTS).flat())];
 const VARIANT_ORDER = Object.keys(VARIANTS) as Variant[];
-const stepIndex = (column: BoardColumn) => STEP_ORDER.indexOf(column.step as Step);
+const stepIndex = (column: BoardColumn) => STEP_ORDER.indexOf(column.step);
 const variantIndex = (column: BoardColumn) => VARIANT_ORDER.indexOf(column.variant);
 
 function boardTicket(row: TicketRow, lage: TicketLage): BoardTicket {
@@ -77,7 +77,6 @@ function boardTicket(row: TicketRow, lage: TicketLage): BoardTicket {
 		project: projectRef({ id: row.projectId, key: row.key, name: row.name }),
 		column: {
 			id: row.columnId,
-			name: row.columnName,
 			phase: row.columnPhase,
 			position: row.columnPosition
 		},

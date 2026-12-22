@@ -1,5 +1,6 @@
 import { ticket as ticketOf } from '../../src/lib/server/domain/board.ts';
 import { expect, holdReloads, open, queueRun, test } from './fixtures.ts';
+import { translate } from '../../src/lib/i18n/index.ts';
 
 test('o adds a task, and > and < step the ticket to the next and back to the previous column', async ({
 	page,
@@ -7,7 +8,7 @@ test('o adds a task, and > and < step the ticket to the next and back to the pre
 	seedTicket
 }) => {
 	const ticket = seedTicket('Write the changelog', 'Präzisieren');
-	const columnName = () => ticketOf(db, ticket.id).column_name;
+	const columnName = () => translate('de', `step.${ticketOf(db, ticket.id).column_step}`);
 	await open(page, ticket.path);
 
 	await page.keyboard.press('o');

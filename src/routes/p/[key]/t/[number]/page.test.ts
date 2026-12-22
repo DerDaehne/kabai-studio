@@ -20,7 +20,7 @@ const base: TicketDetail = {
 	title: 'Beispiel-Ticket',
 	description: '**fett** <script>alert(1)</script> [klick](javascript:alert(1))',
 	type: 'ticket',
-	column: { id: 10, name: 'In Arbeit', phase: 'work', position: 3 },
+	column: { id: 10, step: 'implement', phase: 'work', position: 3 },
 	lage: {
 		ticketId: 1,
 		projectId: 1,
@@ -61,14 +61,14 @@ const base: TicketDetail = {
 		}
 	],
 	relations: {
-		waits_for: [{ ref: 'STU-2', title: 'Vorgänger', column: 'Backlog', blocking: true }],
-		children: [{ ref: 'STU-3', title: 'Kind', column: 'Ready' }]
+		waits_for: [{ ref: 'STU-2', title: 'Vorgänger', step: 'backlog', blocking: true }],
+		children: [{ ref: 'STU-3', title: 'Kind', step: 'refine' }]
 	},
 	moves: [
-		{ columnId: 11, name: 'Review', phase: 'work', position: 4, blockers: [] },
+		{ columnId: 11, step: 'critique', phase: 'work', position: 4, blockers: [] },
 		{
 			columnId: 12,
-			name: 'Abnahme',
+			step: 'acceptance',
 			phase: 'acceptance',
 			position: 5,
 			blockers: [
@@ -96,8 +96,8 @@ it('puts the Lage with its reason and the step under the title, and the column o
 	expect(facts(page(base))).toMatch(/Waiting for you · Run failed/);
 	expect(facts(page(base))).toContain('Step 2 of 4');
 	expect(facts(page(base))).toContain('implementation');
-	expect(facts(page(base))).not.toContain('In Arbeit');
-	expect(facts(page(base, null, true))).toContain('Column In Arbeit');
+	expect(facts(page(base))).not.toContain('Implement');
+	expect(facts(page(base, null, true))).toContain('Column Implement');
 });
 
 it('offers the facets trace, file and runs, and question only while one is open', () => {
@@ -155,7 +155,7 @@ it('groups relations under a label and marks a still-blocking predecessor', () =
 
 it('offers every allowedMoves target, a button for the open one, the reason for the blocked one', () => {
 	const body = page(base);
-	expect(body).toMatch(/action="\?\/move"[\s\S]*?value="11"[\s\S]*?>Review</);
+	expect(body).toMatch(/action="\?\/move"[\s\S]*?value="11"[\s\S]*?>Critique</);
 	expect(body).toContain('STU-1 hat 1 offene Tasks.');
 	expect(body).toContain('Erledige sie zuerst.');
 	expect(body).not.toMatch(/action="\?\/move"[\s\S]*?value="12"/); // Abnahme is blocked: no submit form for it

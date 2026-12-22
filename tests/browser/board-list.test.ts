@@ -4,9 +4,10 @@ import type { Page } from '@playwright/test';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
-import { STEP_LABELS, VARIANTS, type Variant } from '../../src/lib/server/domain/variants.ts';
+import { VARIANTS, type Variant } from '../../src/lib/server/domain/variants.ts';
 import { expect, open, sidewaysScrollers, test } from './fixtures.ts';
 import { PROJECT } from './global-setup.ts';
+import { translate } from '../../src/lib/i18n/index.ts';
 
 const HUMAN: Actor = { kind: 'user' };
 
@@ -67,9 +68,9 @@ function slidingCopies(id: number): number {
 /** A ticket the test itself may delete, so the seedTicket clean-up must not delete it a second time. */
 function ticketInColumn(db: DatabaseSync, title: string, column = 'Backlog') {
 	const projectId = Number(process.env.STUDIO_BROWSER_PROJECT_ID);
-	const columnId = db
-		.prepare('SELECT id FROM columns WHERE project_id = ? AND name = ?')
-		.get(projectId, column)!.id as number;
+	const columnId = board
+		.columns(db, projectId)
+		.find((c) => translate('de', `step.${c.step}`) === column)!.id;
 	const ticket = board.createTicket(db, HUMAN, projectId, { title, column_id: columnId });
 	return { ...ticket, ref: `${PROJECT.key}-${ticket.number}` };
 }
@@ -606,7 +607,8 @@ test.describe('on a phone', () => {
 	});
 });
 
-const stepNames = (variant: Variant) => VARIANTS[variant].map((step) => STEP_LABELS[step]);
+const stepNames = (variant: Variant) =>
+	VARIANTS[variant].map((step) => translate('de', `step.${step}`));
 
 /** The variant name above each column and the column's name, in the order shown. */
 const columns = (page: Page) =>

@@ -18,6 +18,7 @@ import { eventStream } from '../sse';
 import { builtinExecutor, type BuiltinOptions } from './builtin';
 import { call, fakeProvider, type Chunk, type ProviderRequest, type Reply } from './fake-model';
 import { requestSettings } from './provider';
+import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
 
@@ -35,10 +36,7 @@ function setup(profile: Partial<runs.Profile> = {}) {
 	migrate(db);
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	const columns = Object.fromEntries(
-		db
-			.prepare('SELECT name, id FROM columns WHERE project_id = ?')
-			.all(projectId)
-			.map((c) => [c.name, c.id])
+		board.columns(db, projectId).map((c) => [translate('de', `step.${c.step}`), c.id])
 	) as Record<string, number>;
 	const ticketId = board.createTicket(db, user, projectId, {
 		title: 'Refine the export',
@@ -375,7 +373,7 @@ describe('builtin executor', () => {
 
 		expect(run(runId).state).toBe('paused');
 		expect(provider.requests).toHaveLength(1);
-		expect(board.ticket(db, ticketId).column_name).toBe('Planen');
+		expect(translate('de', `step.${board.ticket(db, ticketId).column_step}`)).toBe('Planen');
 		expect(db.prepare('SELECT count(*) AS n FROM runs').get()!.n).toBe(1);
 	});
 
@@ -1085,7 +1083,7 @@ describe('loop guard of the builtin executor', () => {
 		expect(run(fresh.id).state).toBe('paused');
 		expect(interventions(events, fresh.id).at(-1)).toMatchObject({ attempt: 2, max: 1 });
 		expect(db.prepare('SELECT count(*) AS n FROM runs').get()!.n).toBe(2);
-		expect(board.ticket(db, ticketId).column_name).toBe('Planen');
+		expect(translate('de', `step.${board.ticket(db, ticketId).column_step}`)).toBe('Planen');
 	});
 
 	it('hands off at once when the step limit leaves no step for a hint', async () => {

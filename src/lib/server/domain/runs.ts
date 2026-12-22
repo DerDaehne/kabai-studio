@@ -4,7 +4,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { StudioEvent } from '../events';
 import { mask } from '../secrets';
 import { appendComment, ticket, type Ticket } from './board';
-import { actorLabel, DomainError, OPEN_QUESTION, tx, type Actor } from './core';
+import { actorLabel, DomainError, OPEN_QUESTION, stepName, tx, type Actor } from './core';
 
 export type RunState =
 	'queued' | 'running' | 'waiting_approval' | 'paused' | 'succeeded' | 'failed' | 'cancelled';
@@ -191,7 +191,7 @@ export function createRun(
 ): { id: number } {
 	return tx(db, (emit) => {
 		const t = ticket(db, r.ticketId);
-		if (t.column_phase !== 'work') throw notInWork(t);
+		if (t.column_phase !== 'work') throw notInWork(actor, t);
 		const profile = getProfile(db, r.profileId);
 		if (r.resumedFromRunId !== undefined) assertResumable(db, t, r.resumedFromRunId);
 		assertAdmitted(db, t, profile, r.resumedFromRunId);
@@ -219,10 +219,10 @@ export function createRun(
 }
 
 /** Backlog waits for the human's start; acceptance and done are the human's to decide. */
-export function notInWork(t: Ticket): DomainError {
+export function notInWork(actor: Actor, t: Ticket): DomainError {
 	return new DomainError(
 		'not_in_work',
-		`${t.ref} liegt in „${t.column_name}“; Runs gibt es nur in den Arbeitsschritten.`,
+		`${t.ref} liegt in „${stepName(actor, t.column_step)}“; Runs gibt es nur in den Arbeitsschritten.`,
 		t.column_phase === 'open'
 			? 'Starte das Ticket mit „los“ (startTicket): es rückt in den ersten Arbeitsschritt, und sein Run startet.'
 			: 'Hier entscheidet der Mensch: abnehmen (acceptTicket) oder mit Kommentar zurückgeben (returnTicket).'

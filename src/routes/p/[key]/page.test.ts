@@ -8,6 +8,7 @@ import * as board from '#lib/server/domain/board.ts';
 import { ROLES, VARIANTS } from '#lib/server/domain/variants.ts';
 import { actions, load, type ProjectPage } from './+page.server';
 import Page from './+page.svelte';
+import { translate } from '#lib/i18n/index.ts';
 
 const state = vi.hoisted(() => ({ page: { data: { locale: 'de' } } }));
 vi.mock('$app/state', () => state);
@@ -96,7 +97,7 @@ describe('creating a ticket from the project page', () => {
 		});
 		const id = db().prepare("SELECT id FROM tickets WHERE title = 'Erstes Ticket'").get()!
 			.id as number;
-		expect(board.ticket(db(), id).column_name).toBe('Backlog');
+		expect(translate('de', `step.${board.ticket(db(), id).column_step}`)).toBe('Backlog');
 	});
 
 	it('refuses a blank title with the message and way out of the domain', async () => {

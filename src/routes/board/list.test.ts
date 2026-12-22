@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lage } from '#lib/lage.ts';
 import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
-import type { Variant } from '#lib/variant.ts';
+import type { Step, Variant } from '#lib/variant.ts';
 import {
 	DONE_SHOWN,
 	edgeIndex,
@@ -13,23 +13,23 @@ import {
 	type BoardColumn,
 	type BoardTicket
 } from './list';
+import { translate } from '#lib/i18n/index.ts';
 
 const studio: ProjectRef = { id: 1, code: 'STU', name: 'Studio', palette: 1 };
 const shop: ProjectRef = { id: 2, code: 'SHO', name: 'Shop', palette: 2 };
 const column = (
 	id: number,
 	projectId: number,
-	step: string,
-	name: string,
+	step: Step,
 	position: number,
 	variant: Variant = 'software'
-) => ({ id, projectId, variant, step, name, phase: 'work', position }) as BoardColumn;
-const backlog = column(1, 1, 'backlog', 'Backlog', 0);
-const refine = column(2, 1, 'refine', 'Präzisieren', 1);
-const plan = column(3, 1, 'plan', 'Planen', 2);
-const shopPlan = column(12, 2, 'plan', 'Planen', 2);
-const shopBacklog = column(20, 2, 'backlog', 'Backlog', 0, 'knowledge');
-const shopResearch = column(21, 2, 'research', 'Recherchieren', 1, 'knowledge');
+) => ({ id, projectId, variant, step, phase: 'work', position }) as BoardColumn;
+const backlog = column(1, 1, 'backlog', 0);
+const refine = column(2, 1, 'refine', 1);
+const plan = column(3, 1, 'plan', 2);
+const shopPlan = column(12, 2, 'plan', 2);
+const shopBacklog = column(20, 2, 'backlog', 0, 'knowledge');
+const shopResearch = column(21, 2, 'research', 1, 'knowledge');
 
 const ticket = (
 	project: ProjectRef,
@@ -43,7 +43,7 @@ const ticket = (
 	number,
 	title: `Ticket ${number}`,
 	project,
-	column: { id: at.id, name: at.name, phase: at.phase, position: at.position },
+	column: { id: at.id, phase: at.phase, position: at.position },
 	tasks: { done: 0, total: 0 },
 	epic: null,
 	lage,
@@ -54,6 +54,7 @@ const ticket = (
 	updatedAt
 });
 
+const stepTitle = (step: Step) => translate('de', `step.${step}`);
 const refs = (tickets: BoardTicket[]) => tickets.map((t) => t.ref);
 const name = (lage: Lage) => `name of ${lage}`;
 
@@ -90,7 +91,8 @@ describe('the expert view', () => {
 	it('groups every project by step, in the order of the columns, empty steps included', () => {
 		const groups = groupByColumn(
 			[ticket(studio, 4, plan), ticket(shop, 2, shopPlan), ticket(studio, 7, refine)],
-			[backlog, refine, plan, shopPlan]
+			[backlog, refine, plan, shopPlan],
+			stepTitle
 		);
 		expect(groups.map((group) => group.title)).toEqual(['Backlog', 'Präzisieren', 'Planen']);
 		expect(groups[0]).toMatchObject({ rows: [], total: 0 });
@@ -100,7 +102,8 @@ describe('the expert view', () => {
 	it('keeps the steps of each variant apart, so a shared step is a column of each', () => {
 		const groups = groupByColumn(
 			[ticket(studio, 4, plan), ticket(shop, 2, shopResearch)],
-			[backlog, plan, shopBacklog, shopResearch]
+			[backlog, plan, shopBacklog, shopResearch],
+			stepTitle
 		);
 		expect(groups.map((group) => [group.variant, group.title])).toEqual([
 			['software', 'Backlog'],

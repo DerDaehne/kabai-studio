@@ -12,6 +12,7 @@ import * as runs from './domain/runs';
 import { queueNextStep } from './domain/steps';
 import { mcpEndpoint } from './mcp';
 import { setSecret } from './secrets';
+import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
 const system: Actor = { kind: 'system' };
@@ -22,10 +23,7 @@ function setup() {
 	migrate(db);
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	const col = Object.fromEntries(
-		db
-			.prepare('SELECT name, id FROM columns WHERE project_id = ?')
-			.all(projectId)
-			.map((r) => [r.name, r.id])
+		board.columns(db, projectId).map((c) => [translate('de', `step.${c.step}`), c.id])
 	) as Record<string, number>;
 	const profileId = runs.createProfile(db, user, {
 		name: 'Test',
@@ -38,10 +36,7 @@ function setup() {
 	/** Sets up a state directly, without going through the rules. */
 	const place = (id: number, column: string) =>
 		db.prepare('UPDATE tickets SET column_id = ? WHERE id = ?').run(col[column], id);
-	const columnOf = (id: number) =>
-		db
-			.prepare('SELECT c.name FROM tickets t JOIN columns c ON c.id = t.column_id WHERE t.id = ?')
-			.get(id)?.name;
+	const columnOf = (id: number) => translate('de', `step.${board.ticket(db, id).column_step}`);
 	/** Starts the run that continues `resumedFromRunId`: the one an answer already queued, else a new one. */
 	const startRun = (ticketId: number, resumedFromRunId?: number) => {
 		const queuedByAnswer = db
@@ -239,13 +234,13 @@ describe('get_ticket', () => {
 		expect(body).toMatchObject({
 			ref: 'STU-3',
 			title: 'Eigenes',
-			column: 'Backlog'
+			step: 'backlog'
 		});
 		expect(Object.keys(body)).toEqual([
 			'ref',
 			'title',
 			'type',
-			'column',
+			'step',
 			'description',
 			'docs_required',
 			'tasks',
@@ -263,11 +258,11 @@ describe('get_ticket', () => {
 		);
 		expect(body.comments[0]).toMatchObject({ by: 'user', at: expect.any(String) });
 		expect(body.waits_for).toEqual([
-			{ ref: 'STU-1', title: 'Offen', column: 'Umsetzen', blocking: true },
-			{ ref: 'STU-2', title: 'Fertig', column: 'Fertig', blocking: false }
+			{ ref: 'STU-1', title: 'Offen', step: 'implement', blocking: true },
+			{ ref: 'STU-2', title: 'Fertig', step: 'done', blocking: false }
 		]);
-		expect(body.blocks).toEqual([{ ref: 'STU-4', title: 'Danach', column: 'Umsetzen' }]);
-		expect(body.parent).toEqual([{ ref: 'STU-5', title: 'Epic', column: 'Umsetzen' }]);
+		expect(body.blocks).toEqual([{ ref: 'STU-4', title: 'Danach', step: 'implement' }]);
+		expect(body.parent).toEqual([{ ref: 'STU-5', title: 'Epic', step: 'implement' }]);
 		expect(body).not.toHaveProperty('allowed_moves');
 	});
 
@@ -363,13 +358,13 @@ describe('create_child_tickets', () => {
 			['Migration', false],
 			['Test', false]
 		]);
-		expect(schema.blocks).toEqual([{ ref: 'STU-4', title: 'Domain', column: 'Backlog' }]);
+		expect(schema.blocks).toEqual([{ ref: 'STU-4', title: 'Domain', step: 'backlog' }]);
 		const domain = (await call(token, 'get_ticket', { ticket: 'STU-4' })).body;
 		expect(domain.waits_for).toEqual([
-			{ ref: 'STU-2', title: 'Vorhanden', column: 'Umsetzen', blocking: true },
-			{ ref: 'STU-3', title: 'Schema', column: 'Backlog', blocking: true }
+			{ ref: 'STU-2', title: 'Vorhanden', step: 'implement', blocking: true },
+			{ ref: 'STU-3', title: 'Schema', step: 'backlog', blocking: true }
 		]);
-		expect(domain.parent).toEqual([{ ref: 'STU-1', title: 'Epic', column: 'Umsetzen' }]);
+		expect(domain.parent).toEqual([{ ref: 'STU-1', title: 'Epic', step: 'implement' }]);
 		const ui = (await call(token, 'get_ticket', { ticket: 'STU-5' })).body;
 		expect(ui).toMatchObject({
 			description: 'Board',
@@ -451,13 +446,29 @@ describe('link_tickets', () => {
 		});
 		const { body } = await call(token, 'get_ticket');
 		expect(body.waits_for).toEqual([
-			{ ref: 'STU-2', title: 'Vorher', column: 'Umsetzen', blocking: true }
+			{ ref: 'STU-2', title: 'Vorher', step: 'implement', blocking: true }
 		]);
-		expect(body.blocks).toEqual([{ ref: 'STU-3', title: 'Nachher', column: 'Umsetzen' }]);
+		expect(body.blocks).toEqual([{ ref: 'STU-3', title: 'Nachher', step: 'implement' }]);
 		expect((await call(token, 'get_ticket', { ticket: 'STU-3' })).body.waits_for).toEqual([
-			{ ref: 'STU-1', title: 'Eigenes', column: 'Umsetzen', blocking: true }
+			{ ref: 'STU-1', title: 'Eigenes', step: 'implement', blocking: true }
 		]);
 		expect((await call(token, 'link_tickets', { waits_for: ['STU-2'] })).isError).toBe(false);
+	});
+
+	it('shows step keys although the columns are stored under other names', async () => {
+		const { db, call, startRun, ticket } = setup();
+		const own = ticket('Eigenes');
+		board.linkRelation(db, user, ticket('Vorher'), own, 'blocks');
+		db.exec("UPDATE columns SET name = 'stale-name-' || id");
+		const { token } = startRun(own);
+
+		const { body } = await call(token, 'get_ticket');
+
+		expect(body.step).toBe('implement');
+		expect(body.waits_for).toEqual([
+			{ ref: 'STU-2', title: 'Vorher', step: 'implement', blocking: true }
+		]);
+		expect(JSON.stringify(body)).not.toMatch(/stale-name|"column"/);
 	});
 
 	it('refuses a call that names nothing to link, with a way out', async () => {
@@ -1590,7 +1601,7 @@ describe('step_incomplete names the tools and ids that fix it', () => {
 		const refused = await w.finish('done');
 		expect(refused.isError).toBe(true);
 		expect(refused.body.error).toBe('step_not_current');
-		expect(refused.body.hint).toContain('Umsetzen');
+		expect(refused.body.hint).toContain('implement');
 		expect(refused.body.message).toContain('summary wurde nicht gespeichert');
 		expect(writableRows(w.db)).toBe(before);
 		expect(w.stepOf()).toBe('implement');

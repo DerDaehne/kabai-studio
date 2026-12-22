@@ -11,6 +11,7 @@ import { startRunner } from '../runner';
 import { builtinExecutor } from './builtin';
 import type { Executor, ExecutorFacts, ExecutorIo, RunContext } from './contract';
 import { call, fakeProvider, type Reply } from './fake-model';
+import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
 
@@ -397,10 +398,7 @@ function setup(profile: Partial<runs.Profile>) {
 	migrate(db);
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	const columns = Object.fromEntries(
-		db
-			.prepare('SELECT name, id FROM columns WHERE project_id = ?')
-			.all(projectId)
-			.map((c) => [c.name, c.id])
+		board.columns(db, projectId).map((c) => [translate('de', `step.${c.step}`), c.id])
 	) as Record<string, number>;
 	const ticketId = board.createTicket(db, user, projectId, {
 		title: 'Refine the export',

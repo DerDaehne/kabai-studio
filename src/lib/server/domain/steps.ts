@@ -10,7 +10,8 @@ import {
 	type Column,
 	type Ticket
 } from './board';
-import { DomainError, tx, type Actor } from './core';
+import { DomainError, stepName, tx, type Actor } from './core';
+import { translate } from '../../i18n/index.ts';
 import { requestHuman, type QuestionOption } from './questions';
 import { createRun, isWorkspaceRefusal } from './runs';
 import type { Step } from './variants';
@@ -133,14 +134,15 @@ export function finishStep(
 	return tx(db, (emit) => {
 		const t = ticket(db, ticketId);
 		const runColumn = runColumnOf(db, actor);
-		if (runColumn === null) throw stepNotCurrent(t);
+		if (runColumn === null) throw stepNotCurrent(actor, t);
 		if (t.column_id !== runColumn) return outcomeOf(t.column_step, t.column_phase);
-		assertFinishable(t, input.summary);
+		assertFinishable(actor, t, input.summary);
 		if (input.result === 'blocked') return block(db, actor, t, { question: input.summary });
 		if (input.result === 'back' && roundsUsedUp(db, t))
 			return block(db, actor, t, disputeQuestion(db, t, input.summary));
 		const cols = columns(db, t.project_id);
-		const to = input.result === 'done' ? nextColumn(db, t, cols) : backColumn(t, cols);
+		const to =
+			input.result === 'done' ? nextColumn(db, actor, t, cols) : backColumn(actor, t, cols);
 		if (input.result === 'done' && t.column_step === 'critique') assertNotOwnWork(db, actor, t);
 		appendComment(db, emit, actor, t, input.summary);
 		writeMove(db, emit, actor, t, to);
@@ -233,18 +235,18 @@ function runColumnOf(db: DatabaseSync, actor: Actor): number | null {
 }
 
 /** A run whose column is gone has no step to finish; the summary is not saved, so the error says so. */
-const stepNotCurrent = (t: Ticket) =>
+const stepNotCurrent = (actor: Actor, t: Ticket) =>
 	new DomainError(
 		'step_not_current',
-		`Der Schritt dieses Runs existiert nicht mehr; ${t.ref} liegt jetzt in „${t.column_name}“. Deine summary wurde nicht gespeichert.`,
-		`Beende deinen Zug; das Ticket liegt im Schritt „${t.column_name}“.`
+		`Der Schritt dieses Runs existiert nicht mehr; ${t.ref} liegt jetzt in „${stepName(actor, t.column_step)}“. Deine summary wurde nicht gespeichert.`,
+		`Beende deinen Zug; das Ticket liegt im Schritt „${stepName(actor, t.column_step)}“.`
 	);
 
-function assertFinishable(t: Ticket, summary: string) {
+function assertFinishable(actor: Actor, t: Ticket, summary: string) {
 	if (t.column_phase !== 'work')
 		throw new DomainError(
 			'not_in_work',
-			`${t.ref} liegt in „${t.column_name}“; dort gibt es keinen Schritt für Agents.`,
+			`${t.ref} liegt in „${stepName(actor, t.column_step)}“; dort gibt es keinen Schritt für Agents.`,
 			'Do not call finish_step again; answer without a tool call. The human continues from here.'
 		);
 	if (!summary.trim())
@@ -310,13 +312,13 @@ function disputeQuestion(db: DatabaseSync, t: Ticket, findings: string) {
 	const who = t.column_step === 'critique' ? 'Autor und Prüfung sind' : 'Die Schritte sind';
 	const question =
 		`${who} sich nach ${BACK_ROUNDS} Runden nicht einig. Wie soll es weitergehen?\n\n` +
-		`„${t.column_name}“ schickt ${t.ref} zum ${BACK_ROUNDS + 1}. Mal zurück.\n\n` +
+		`„${translate('de', `step.${t.column_step}`)}“ schickt ${t.ref} zum ${BACK_ROUNDS + 1}. Mal zurück.\n\n` +
 		`Befunde der Runde davor:\n${previous}\n\nBefunde jetzt:\n${findings}`;
 	return { question, options: DISPUTE_OPTIONS };
 }
 
-function nextColumn(db: DatabaseSync, t: Ticket, cols: Column[]): Column {
-	assertExitConditions(db, t);
+function nextColumn(db: DatabaseSync, actor: Actor, t: Ticket, cols: Column[]): Column {
+	assertExitConditions(db, actor, t);
 	const next = cols[cols.findIndex((c) => c.id === t.column_id) + 1];
 	if (next.phase === 'work') assertNoBlockingPredecessor(db, t);
 	return next;
@@ -333,19 +335,19 @@ function assertNoBlockingPredecessor(db: DatabaseSync, t: Ticket) {
 	);
 }
 
-function assertExitConditions(db: DatabaseSync, t: Ticket) {
+function assertExitConditions(db: DatabaseSync, actor: Actor, t: Ticket) {
 	const unmet = (EXIT_CHECKS[t.column_step] ?? [])
 		.map((check) => check.unmet(db, t))
 		.filter((u) => u !== undefined);
 	if (!unmet.length) return;
 	throw new DomainError(
 		'step_incomplete',
-		`${t.ref} ist im Schritt „${t.column_name}“ noch nicht fertig: ${unmet.map((u) => u.missing).join('; ')}.`,
+		`${t.ref} ist im Schritt „${stepName(actor, t.column_step)}“ noch nicht fertig: ${unmet.map((u) => u.missing).join('; ')}.`,
 		`${unmet.map((u) => u.hint).join('; ')}. Danach finish_step mit done.`
 	);
 }
 
-function backColumn(t: Ticket, cols: Column[]): Column {
+function backColumn(actor: Actor, t: Ticket, cols: Column[]): Column {
 	const step = backStep(
 		t.column_step,
 		cols.map((c) => c.step)
@@ -354,7 +356,7 @@ function backColumn(t: Ticket, cols: Column[]): Column {
 	if (target) return target;
 	throw new DomainError(
 		'back_not_possible',
-		`Aus „${t.column_name}“ führt kein Schritt zurück.`,
+		`Aus „${stepName(actor, t.column_step)}“ führt kein Schritt zurück.`,
 		'Brauchst du etwas, das dieser Schritt nicht liefern kann, dann finish_step mit result blocked und deiner Frage in summary.'
 	);
 }

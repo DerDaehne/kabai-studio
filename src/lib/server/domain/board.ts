@@ -5,27 +5,20 @@ import {
 	chainRootOf,
 	DomainError,
 	OPEN_QUESTION,
+	stepName,
 	tx,
 	type Actor
 } from './core';
 import { DEFAULT_VARIANT } from '../../variant';
-import {
-	STEP_LABELS,
-	VARIANTS,
-	VARIANT_LABELS,
-	type Phase,
-	type Step,
-	type Variant
-} from './variants';
+import { VARIANTS, VARIANT_LABELS, type Phase, type Step, type Variant } from './variants';
 
-export type Column = { id: number; name: string; step: Step; phase: Phase };
+export type Column = { id: number; step: Step; phase: Phase };
 export type Ticket = {
 	id: number;
 	project_id: number;
 	column_id: number;
 	moved_by: string | null;
 	ref: string;
-	column_name: string;
 	column_step: Step;
 	column_phase: Phase;
 	type: 'ticket' | 'epic';
@@ -40,7 +33,7 @@ export type Blocker = { code: string; message: string; hint: string };
 /** A reachable target; empty `blockers` = this actor may make the move now. */
 export type Move = {
 	columnId: number;
-	name: string;
+	step: Step;
 	phase: Phase;
 	blockers: Blocker[];
 };
@@ -72,7 +65,7 @@ export function ticket(db: DatabaseSync, id: number): Ticket {
 	const t = db
 		.prepare(
 			`SELECT t.id, t.project_id, t.column_id, t.moved_by, t.type, t.docs_required, p.key || '-' || t.number AS ref,
-				c.name AS column_name, c.step AS column_step, c.phase AS column_phase
+				c.step AS column_step, c.phase AS column_phase
 			FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
 		)
 		.get(id) as Ticket | undefined;
@@ -94,7 +87,7 @@ function task(db: DatabaseSync, id: number) {
 
 export const columns = (db: DatabaseSync, projectId: number) =>
 	db
-		.prepare('SELECT id, name, step, phase FROM columns WHERE project_id = ? ORDER BY position, id')
+		.prepare('SELECT id, step, phase FROM columns WHERE project_id = ? ORDER BY position, id')
 		.all(projectId) as Column[];
 
 /** The human reaches every column of the variant. An agent moves a ticket only by finishing its step (`finishStep`). */
@@ -108,10 +101,10 @@ function blockers(db: DatabaseSync, t: Ticket, to: Column): Blocker[] {
 	return to.phase === 'done' ? completionBlockers(db, t) : [];
 }
 
-function notReachable(t: Ticket, to: Column): DomainError {
+function notReachable(actor: Actor, t: Ticket, to: Column): DomainError {
 	return new DomainError(
 		'requires_human',
-		`Nur ein Mensch darf ${t.ref} von „${t.column_name}“ nach „${to.name}“ verschieben.`,
+		`Nur ein Mensch darf ${t.ref} von „${stepName(actor, t.column_step)}“ nach „${stepName(actor, to.step)}“ verschieben.`,
 		'Einen Schritt beendest du mit finish_step. Lass das Ticket, wo es ist; für Nacharbeit an einem fertigen Ticket ein Folgeticket anlegen und per relates_to verknüpfen.'
 	);
 }
@@ -281,9 +274,7 @@ export function createProject(
 		const column = db.prepare(
 			'INSERT INTO columns (project_id, step, name, position) VALUES (?, ?, ?, ?)'
 		);
-		VARIANTS[variant].forEach((step, position) =>
-			column.run(id, step, STEP_LABELS[step], position)
-		);
+		VARIANTS[variant].forEach((step, position) => column.run(id, step, step, position));
 		emit({ type: 'project.created', projectId: id, actor });
 		return { id };
 	});
@@ -338,7 +329,7 @@ export function createTicket(
 ): { id: number; number: number } {
 	return tx(db, (emit) => {
 		const { column_id, ...rest } = fields;
-		const col = startColumn(db, projectId, column_id);
+		const col = startColumn(db, actor, projectId, column_id);
 		const f = fieldsOf(withEpicDocsRequired(rest.type ?? 'ticket', rest, 0));
 		const { n } = db
 			.prepare(
@@ -355,7 +346,12 @@ export function createTicket(
 	});
 }
 
-function startColumn(db: DatabaseSync, projectId: number, columnId: number | undefined): Column {
+function startColumn(
+	db: DatabaseSync,
+	actor: Actor,
+	projectId: number,
+	columnId: number | undefined
+): Column {
 	const col = columns(db, projectId).find((c) =>
 		columnId === undefined ? c.step === 'backlog' : c.id === columnId
 	);
@@ -368,8 +364,8 @@ function startColumn(db: DatabaseSync, projectId: number, columnId: number | und
 	if (col.phase === 'done')
 		throw new DomainError(
 			'invalid_column',
-			`Tickets starten nicht in „${col.name}“.`,
-			'Lege das Ticket in einem anderen Schritt an; nach „Fertig“ führt nur moveTicket.'
+			`Tickets starten nicht in „${stepName(actor, col.step)}“.`,
+			`Lege das Ticket in einem anderen Schritt an; nach „${stepName(actor, 'done')}“ führt nur moveTicket.`
 		);
 	return col;
 }
@@ -409,7 +405,7 @@ export function allowedMoves(db: DatabaseSync, ticketId: number, actor: Actor): 
 	const t = ticket(db, ticketId);
 	return targets(db, t, actor).map((c) => ({
 		columnId: c.id,
-		name: c.name,
+		step: c.step,
 		phase: c.phase,
 		blockers: blockers(db, t, c)
 	}));
@@ -488,7 +484,7 @@ function retractOpenQuestions(db: DatabaseSync, emit: Emit, t: Ticket) {
 
 function assertMoveAllowed(db: DatabaseSync, actor: Actor, t: Ticket, to: Column) {
 	const reachable = targets(db, t, actor);
-	if (!reachable.some((c) => c.id === to.id)) throw notReachable(t, to);
+	if (!reachable.some((c) => c.id === to.id)) throw notReachable(actor, t, to);
 	const bs = blockers(db, t, to);
 	if (bs.length)
 		throw new DomainError(
@@ -520,14 +516,14 @@ const sameRunChain = (db: DatabaseSync, a: Actor, b: Actor) =>
 /** SQL condition for an unfinished `blocks` predecessor in column `bc`: one that has not reached acceptance. */
 export const PREDECESSOR_OPEN = "bc.phase NOT IN ('acceptance', 'done')";
 
-export type Predecessor = { id: number; ref: string; title: string; column: string };
+export type Predecessor = { id: number; ref: string; title: string; step: Step };
 
 /** The `blocks` predecessors that keep a ticket from moving on. */
 export function blockingPredecessors(db: DatabaseSync, ticketId: number): Predecessor[] {
 	const t = ticket(db, ticketId);
 	return db
 		.prepare(
-			`SELECT b.id, bp.key || '-' || b.number AS ref, b.title, bc.name AS "column"
+			`SELECT b.id, bp.key || '-' || b.number AS ref, b.title, bc.step
 			FROM ticket_relations r JOIN tickets b ON b.id = r.from_ticket_id JOIN projects bp ON bp.id = b.project_id
 			JOIN columns bc ON bc.id = b.column_id
 			WHERE r.to_ticket_id = ?1 AND r.type = 'blocks' AND ${PREDECESSOR_OPEN}

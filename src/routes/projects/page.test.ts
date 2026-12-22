@@ -12,6 +12,7 @@ import { LIVE_DEPENDENCY } from '#lib/live.ts';
 import { VARIANTS, type Step, type Variant } from '#lib/server/domain/variants.ts';
 import { actions, load, type ProjectRow } from './+page.server';
 import Page from './+page.svelte';
+import { translate } from '#lib/i18n/index.ts';
 
 vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 
@@ -47,10 +48,10 @@ async function create(fields: { name: string; key: string; variant?: string }) {
 const columnsOf = (key: string) =>
 	db()
 		.prepare(
-			'SELECT c.name FROM columns c JOIN projects p ON p.id = c.project_id WHERE p.key = ? ORDER BY c.position'
+			'SELECT c.step FROM columns c JOIN projects p ON p.id = c.project_id WHERE p.key = ? ORDER BY c.position'
 		)
 		.all(key)
-		.map((row) => row.name);
+		.map((row) => translate('de', `step.${row.step as Step}`));
 
 type PageData = {
 	projects: ProjectRow[];

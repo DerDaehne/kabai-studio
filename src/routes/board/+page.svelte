@@ -71,7 +71,7 @@
 	);
 	const groups = $derived(
 		flow
-			? groupByColumn(view.visible, flowColumns)
+			? groupByColumn(view.visible, flowColumns, (step) => t(`step.${step}`))
 			: groupByLage(view.visible, (lage) => t(`lage.${lage}`))
 	);
 	const variantsShown = $derived(new Set(groups.map((group) => group.variant)).size > 1);
@@ -178,7 +178,7 @@
 			);
 		const failure = await moveTo(row, target.id);
 		if (failure) return void (editor.refusal = { id: row.id, text: failure });
-		const label = t('board.flow.moved', { ref: row.ref, column: target.name });
+		const label = t('board.flow.moved', { ref: row.ref, column: t(`step.${target.step}`) });
 		toast(label);
 		const from = row.column.id;
 		undoStack.record({

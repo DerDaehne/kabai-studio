@@ -10,6 +10,7 @@ import { findTicketId, type TicketDetail } from '#lib/server/ticket-view.ts';
 import { LIVE_DEPENDENCY } from '#lib/live.ts';
 import type { RunTrace } from '#lib/trace/trace.ts';
 import { actions, load } from './+page.server';
+import { translate } from '#lib/i18n/index.ts';
 
 // A real (file-backed) STUDIO_DATA_DIR, like the secrets route test: db() is a process-wide singleton.
 const dir = mkdtempSync(join(tmpdir(), 'studio-ticket-route-'));
@@ -66,7 +67,7 @@ describe('load', () => {
 		const data = await loadTicket(number);
 		expect(data.ticket.ref).toBe(`STU-${number}`);
 		expect(data.ticket.title).toBe('Erstes Ticket');
-		expect(data.ticket.column.name).toBe('Backlog');
+		expect(translate('de', `step.${data.ticket.column.step}`)).toBe('Backlog');
 	});
 
 	it('loads the newest run of the ticket as its trace, and none before the first run', async () => {
@@ -198,7 +199,9 @@ describe('actions', () => {
 		const { number, id } = board.createTicket(db(), user, projectId, { title: 'T' });
 		const abnahme = findColumn(id, 'Abnahme'); // three steps on from Backlog: the human may skip steps
 		await post('move', number, { columnId: String(abnahme) });
-		expect((await loadTicket(number)).ticket.column.name).toBe('Abnahme');
+		expect(translate('de', `step.${(await loadTicket(number)).ticket.column.step}`)).toBe(
+			'Abnahme'
+		);
 
 		board.addTask(db(), user, id, 'offen');
 		const fertig = findColumn(id, 'Fertig');
@@ -218,9 +221,8 @@ describe('actions', () => {
 
 function findColumn(ticketId: number, name: string): number {
 	const t = board.ticket(db(), ticketId);
-	return db()
-		.prepare('SELECT id FROM columns WHERE project_id = ? AND name = ?')
-		.get(t.project_id, name)!.id as number;
+	return board.columns(db(), t.project_id).find((c) => translate('de', `step.${c.step}`) === name)!
+		.id;
 }
 
 describe('load for the file frame', () => {

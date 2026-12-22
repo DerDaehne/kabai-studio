@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ProjectRef } from '#lib/live.ts';
 import type { RunStart, RunTab, StartProfile } from '#lib/runs/run-control.ts';
 import type { RunTrace, TraceEvent } from '#lib/trace/trace.ts';
+import type { Step } from '../variant';
 import * as board from './domain/board';
 import { defaultProfileId } from './domain/intents';
 import type { Actor } from './domain/core';
@@ -30,7 +31,7 @@ export type TicketComment = {
 
 export type TicketMove = {
 	columnId: number;
-	name: string;
+	step: Step;
 	phase: Phase;
 	/** Board position of the target column, so the ticket page can tell `>`/`<` apart without a second lookup. */
 	position: number;
@@ -44,7 +45,7 @@ export type TicketDetail = {
 	title: string;
 	description: string;
 	type: 'ticket' | 'epic';
-	column: { id: number; name: string; phase: Phase; position: number };
+	column: { id: number; step: Step; phase: Phase; position: number };
 	/** Where the ticket stands for the human; absent only when its project is archived. */
 	lage?: TicketLage;
 	tasks: ReturnType<typeof board.tasksOf>;
@@ -94,7 +95,7 @@ export function ticketMoves(
 	const positions = columnPositions(db, projectId);
 	return board.allowedMoves(db, ticketId, actor).map((m) => ({
 		columnId: m.columnId,
-		name: m.name,
+		step: m.step,
 		phase: m.phase,
 		position: positions.get(m.columnId)!,
 		blockers: m.blockers
@@ -128,7 +129,7 @@ export function ticketDetail(db: DatabaseSync, actor: Actor, ticketId: number): 
 		type: t.type,
 		column: {
 			id: t.column_id,
-			name: t.column_name,
+			step: t.column_step,
 			phase: extra.columnPhase,
 			position: extra.columnPosition
 		},

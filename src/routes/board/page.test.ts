@@ -13,6 +13,7 @@ import { actions, load, type BoardPage } from './+page.server';
 import { FLOW_COOKIE } from '#lib/board-view.ts';
 import { BOARD_DEPENDENCY } from './list';
 import Page from './+page.svelte';
+import { translate } from '#lib/i18n/index.ts';
 
 const pageData = vi.hoisted(() => ({ locale: 'de' }));
 vi.mock('$app/state', () => ({ page: { data: pageData } }));
@@ -27,8 +28,7 @@ const shop = board.createProject(db(), user, { key: 'SHO', name: 'Shop' }).id;
 const archive = board.createProject(db(), user, { key: 'OLD', name: 'Altlast' }).id;
 
 const columnId = (projectId: number, name: string) =>
-	db().prepare('SELECT id FROM columns WHERE project_id = ? AND name = ?').get(projectId, name)!
-		.id as number;
+	board.columns(db(), projectId).find((c) => translate('de', `step.${c.step}`) === name)!.id;
 const create = (projectId: number, title: string, column?: string) =>
 	board.createTicket(db(), user, projectId, {
 		title,
@@ -109,7 +109,7 @@ describe('the board load', () => {
 			number: 2,
 			title: 'Tasks halb erledigt',
 			project: { id: studio, code: 'STU', name: 'Studio' },
-			column: { id: columnId(studio, 'Planen'), name: 'Planen', phase: 'work' },
+			column: { id: columnId(studio, 'Planen'), phase: 'work' },
 			tasks: { done: 1, total: 2 },
 			epic: 'STU-1'
 		});
@@ -134,7 +134,7 @@ describe('the board load', () => {
 			'acceptance',
 			'done'
 		]);
-		expect(studioColumns[3]).toMatchObject({ name: 'Umsetzen', phase: 'work', position: 3 });
+		expect(studioColumns[3]).toMatchObject({ step: 'implement', phase: 'work', position: 3 });
 		expect(data.columns.some((column) => column.projectId === archive)).toBe(false);
 	});
 
@@ -232,7 +232,7 @@ describe('the board actions', () => {
 			await post('move', { ticketId: ticket.id, columnId: columnId(studio, 'Präzisieren') })
 		).toEqual({});
 		expect(board.ticket(db(), ticket.id)).toMatchObject({
-			column_name: 'Präzisieren',
+			column_step: 'refine',
 			moved_by: '{"kind":"user"}'
 		});
 	});
@@ -249,7 +249,7 @@ describe('the board actions', () => {
 		expect(message).toMatch(/offen.*\. .+/i);
 		expect(message).toContain('Hake die offenen Tasks ab oder lösche sie.');
 		expect(message).not.toContain('completeTask');
-		expect(board.ticket(db(), ticket.id).column_name).toBe('Abnahme');
+		expect(translate('de', `step.${board.ticket(db(), ticket.id).column_step}`)).toBe('Abnahme');
 	});
 
 	it('creates a ticket in the current project and column and names it', async () => {
@@ -344,7 +344,7 @@ describe('the board view', () => {
 			id: base.id + 1000,
 			lage: 'working' as const,
 			reason: { kind: 'working' as const },
-			step: 'critique',
+			step: 'critique' as const,
 			column: { ...base.column, phase: 'work' as const }
 		};
 		const markup = text(html({ tickets: [asking, checked], live: live() }));

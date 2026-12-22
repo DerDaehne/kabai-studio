@@ -17,19 +17,6 @@ export const VARIANTS: Record<Variant, readonly Step[]> = {
 	direct: ['backlog', 'implement', 'critique', 'acceptance', 'done']
 };
 
-/** The column name of each step. */
-export const STEP_LABELS: Record<Step, string> = {
-	backlog: 'Backlog',
-	refine: 'Präzisieren',
-	plan: 'Planen',
-	implement: 'Umsetzen',
-	research: 'Recherchieren',
-	draft: 'Entwerfen',
-	critique: 'Kritik',
-	acceptance: 'Abnahme',
-	done: 'Fertig'
-};
-
 // Generic role prompts: short, English, no product, project, tool or path names. The prompt shows a role under its step
 // (assemblePrompt), never under a column name. Each says what to do, what to deliver and when to stop; the exit
 // conditions and what follows come from the phase contract, not from these texts.

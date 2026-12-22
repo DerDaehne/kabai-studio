@@ -1,5 +1,5 @@
 import type { Lage, LageReason, Progress } from '#lib/lage.ts';
-import type { Variant } from '#lib/variant.ts';
+import type { Step, Variant } from '#lib/variant.ts';
 import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
 import type { RunTraceState } from '#lib/trace/trace.ts';
 
@@ -12,8 +12,7 @@ export type BoardColumn = {
 	id: number;
 	projectId: number;
 	variant: Variant;
-	step: string;
-	name: string;
+	step: Step;
 	phase: ColumnPhase;
 	position: number;
 };
@@ -25,14 +24,14 @@ export type BoardTicket = {
 	number: number;
 	title: string;
 	project: ProjectRef;
-	column: { id: number; name: string; phase: ColumnPhase; position: number };
+	column: { id: number; phase: ColumnPhase; position: number };
 	tasks: { done: number; total: number };
 	/** The ref of the epic the ticket belongs to. */
 	epic: string | null;
 	lage: Lage;
 	reason: LageReason;
 	/** The step of the column, e.g. `implement`. */
-	step: string;
+	step: Step;
 	progress: Progress;
 	/** The ticket's newest run. */
 	run: { state: RunTraceState; profile: string | null } | null;
@@ -76,13 +75,17 @@ export function groupByLage(tickets: BoardTicket[], title: (lage: Lage) => strin
 }
 
 /** The expert view: one group per step and variant, in the order of `columns`, empty steps included. */
-export function groupByColumn(tickets: BoardTicket[], columns: BoardColumn[]): BoardGroup[] {
+export function groupByColumn(
+	tickets: BoardTicket[],
+	columns: BoardColumn[],
+	title: (step: Step) => string
+): BoardGroup[] {
 	const variantOf = new Map(columns.map((column) => [column.projectId, column.variant]));
 	const groupId = (variant: Variant, step: string) => `${variant}-${step}`;
 	const groups = new Map<string, BoardGroup>();
-	for (const { variant, step, name } of columns) {
+	for (const { variant, step } of columns) {
 		const id = groupId(variant, step);
-		if (!groups.has(id)) groups.set(id, { id, title: name, variant, rows: [], total: 0 });
+		if (!groups.has(id)) groups.set(id, { id, title: title(step), variant, rows: [], total: 0 });
 	}
 	for (const ticket of tickets) {
 		const variant = variantOf.get(ticket.project.id);

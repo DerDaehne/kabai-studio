@@ -3,8 +3,9 @@ import * as board from '../domain/board';
 import type { Column } from '../domain/board';
 import { migrate, openDb } from '../db';
 import { EXIT_CHECKS, backStep } from '../domain/steps';
-import { ROLES, STEP_LABELS, VARIANTS, type Step, type Variant } from '../domain/variants';
+import { ROLES, VARIANTS, type Step, type Variant } from '../domain/variants';
 import { stepContract } from './step-contract';
+import { translate } from '#lib/i18n/index.ts';
 
 const user = { kind: 'user' } as const;
 
@@ -77,7 +78,8 @@ describe('the phase contract of a step', () => {
 			const cols = columnsOf(variant);
 			for (const step of workSteps(variant)) {
 				const contract = stepContract(step, cols);
-				for (const label of Object.values(STEP_LABELS)) expect(contract).not.toContain(label);
+				for (const step of Object.values(VARIANTS).flat())
+					expect(contract).not.toContain(translate('de', `step.${step}`));
 				expect(contract).not.toMatch(/column|move_ticket|allowed move/i);
 			}
 		}

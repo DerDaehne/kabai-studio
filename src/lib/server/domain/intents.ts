@@ -10,7 +10,7 @@ import {
 	type Predecessor,
 	type Ticket
 } from './board';
-import { DomainError, tx, type Actor } from './core';
+import { DomainError, stepName, tx, type Actor } from './core';
 import { abandonHaltedRuns, createRun, notInWork, prioritizeRun } from './runs';
 
 type Emit = (event: StudioEvent) => void;
@@ -40,7 +40,7 @@ export function startTicket(
 	return tx(db, (emit) => {
 		requireHuman(actor, '„los“');
 		const t = ticket(db, ticketId);
-		if (t.column_phase !== 'open' && t.column_phase !== 'work') throw notInWork(t);
+		if (t.column_phase !== 'open' && t.column_phase !== 'work') throw notInWork(actor, t);
 		if (t.column_phase === 'open') {
 			const cols = columns(db, t.project_id);
 			writeMove(
@@ -64,7 +64,7 @@ export function acceptTicket(db: DatabaseSync, actor: Actor, ticketId: number) {
 		if (t.column_phase !== 'acceptance')
 			throw new DomainError(
 				'not_in_acceptance',
-				`${t.ref} liegt in „${t.column_name}“, nicht in der Abnahme.`,
+				`${t.ref} liegt in „${stepName(actor, t.column_step)}“, nicht in der Abnahme.`,
 				'Abnehmen geht, sobald die Kritik das Ticket freigegeben hat und es in der Abnahme liegt.'
 			);
 		abandonHaltedRuns(db, emit, actor, t, `du hast ${t.ref} abgenommen`);
@@ -86,7 +86,7 @@ export function returnTicket(
 	return tx(db, (emit) => {
 		requireHuman(actor, 'Zurückgeben');
 		const t = ticket(db, ticketId);
-		assertReturnable(t, comment);
+		assertReturnable(actor, t, comment);
 		const cols = columns(db, t.project_id);
 		const beforeCritique = cols[cols.findIndex((c) => c.step === 'critique') - 1];
 		appendComment(db, emit, actor, t, comment);
@@ -95,11 +95,11 @@ export function returnTicket(
 	});
 }
 
-function assertReturnable(t: Ticket, comment: string) {
+function assertReturnable(actor: Actor, t: Ticket, comment: string) {
 	if (t.column_phase !== 'acceptance' && t.column_phase !== 'done')
 		throw new DomainError(
 			'not_returnable',
-			`${t.ref} liegt in „${t.column_name}“; zurückgeben lässt sich nur ein Ticket aus der Abnahme oder aus „Fertig“.`,
+			`${t.ref} liegt in „${stepName(actor, t.column_step)}“; zurückgeben lässt sich nur ein Ticket aus der Abnahme oder aus „${stepName(actor, 'done')}“.`,
 			'Ein Ticket in Arbeit braucht kein Zurückgeben: Schreib deinen Hinweis als Kommentar, der nächste Run liest ihn.'
 		);
 	if (!comment.trim())

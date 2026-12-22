@@ -326,7 +326,7 @@
 						<b>{rel.ref}</b>{#if rel.title}<span>{rel.title}</span>{/if}
 					</span>
 					<span class="rk-actions">
-						{#if rel.column}<Tag>{rel.column}</Tag>{/if}
+						{#if rel.step}<Tag>{t(`step.${rel.step}`)}</Tag>{/if}
 						{#if rel.blocking}<Tag tone="warning">{t('ticket.relation.blocking')}</Tag>{/if}
 						{#if rel.other_project}<Tag>{t('ticket.relation.otherProject')}</Tag>{/if}
 					</span>
@@ -345,11 +345,11 @@
 				{#if move.blockers.length === 0}
 					<form method="POST" action="?/move" use:enhance bind:this={moveForms[move.columnId]}>
 						<input type="hidden" name="columnId" value={move.columnId} />
-						<Button type="submit" size="sm">{move.name}</Button>
+						<Button type="submit" size="sm">{t(`step.${move.step}`)}</Button>
 					</form>
 				{:else}
 					<p class="blocked">
-						<strong>{move.name}:</strong>
+						<strong>{t(`step.${move.step}`)}:</strong>
 						{#each move.blockers as blocker (blocker.code)}{blocker.message} {blocker.hint}{/each}
 					</p>
 				{/if}
@@ -408,7 +408,7 @@
 		{#if data.runs[0]?.profile}<span>
 				{t('ticket.profile', { profile: data.runs[0].profile })}
 			</span>{/if}
-		{#if data.flow}<span>{t('ticket.column', { name: ticket.column.name })}</span>{/if}
+		{#if data.flow}<span>{t('ticket.column', { name: t(`step.${ticket.column.step}`) })}</span>{/if}
 	</p>
 	<div class="rk-actions">
 		<Button size="sm" onclick={() => (editOpen = true)}>{t('ticket.edit')} <Kbd key="i" /></Button>

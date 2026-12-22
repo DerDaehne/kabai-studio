@@ -14,6 +14,7 @@ import {
 import { migrate, openDb } from './db';
 import { startRunner } from './runner';
 import { findTicketId, runStart, runTabs, runTrace, ticketDetail } from './ticket-view';
+import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
 
@@ -22,7 +23,7 @@ function setup() {
 	migrate(db);
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	const columnId = (name: string) =>
-		db.prepare('SELECT id FROM columns WHERE project_id = ? AND name = ?').get(projectId, name)!
+		board.columns(db, projectId).find((c) => translate('de', `step.${c.step}`) === name)!
 			.id as number;
 	return { db, projectId, columnId };
 }
@@ -40,7 +41,7 @@ describe('ticketDetail', () => {
 		expect(t.title).toBe('Titel');
 		expect(t.description).toBe('Text');
 		expect(t.type).toBe('ticket');
-		expect(t.column.name).toBe('Backlog');
+		expect(translate('de', `step.${t.column.step}`)).toBe('Backlog');
 	});
 
 	it('lists tasks in position order with their done flag, exactly as tasksOf does', () => {
@@ -77,7 +78,7 @@ describe('ticketDetail', () => {
 		board.linkRelation(db, user, blocker, id, 'blocks');
 		const relations = ticketDetail(db, user, id).relations;
 		expect(relations.waits_for).toEqual([
-			{ ref: 'STU-1', title: 'Vorgänger', column: 'Backlog', blocking: true }
+			{ ref: 'STU-1', title: 'Vorgänger', step: 'backlog', blocking: true }
 		]);
 	});
 
@@ -89,7 +90,7 @@ describe('ticketDetail', () => {
 		});
 		board.addTask(db, user, id, 'offen');
 		const moves = ticketDetail(db, user, id).moves;
-		expect(moves.map((m) => [m.name, m.position, m.phase])).toEqual([
+		expect(moves.map((m) => [translate('de', `step.${m.step}`), m.position, m.phase])).toEqual([
 			['Backlog', 0, 'open'],
 			['Präzisieren', 1, 'work'],
 			['Planen', 2, 'work'],
@@ -97,7 +98,7 @@ describe('ticketDetail', () => {
 			['Kritik', 4, 'work'],
 			['Fertig', 6, 'done']
 		]);
-		const toDone = moves.find((m) => m.name === 'Fertig');
+		const toDone = moves.find((m) => m.step === 'done');
 		expect(toDone?.blockers).toEqual([
 			{
 				code: 'open_tasks',
@@ -105,7 +106,7 @@ describe('ticketDetail', () => {
 				hint: 'Erledige die Tasks (completeTask) oder lösche überholte mit Begründung (deleteTask).'
 			}
 		]);
-		expect(moves.find((m) => m.name === 'Kritik')?.blockers).toEqual([]);
+		expect(moves.find((m) => m.step === 'critique')?.blockers).toEqual([]);
 	});
 
 	it('shows the open question while unanswered, and none once the human has answered it', () => {

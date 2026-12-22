@@ -4,10 +4,12 @@ import { migrate, openDb } from '../db';
 import { subscribe, type StudioEvent } from '../events';
 import * as board from './board';
 import { DomainError, tx, type Actor } from './core';
+import { acceptTicket } from './intents';
 import * as notes from './notes';
 import * as questions from './questions';
 import * as runs from './runs';
 import { ROLES, type Step } from './variants';
+import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
 const dev: Actor = { kind: 'agent', runId: 1 };
@@ -65,16 +67,16 @@ describe('createProject / createTicket', () => {
 			.all(projectId)
 			.map((c) => `${c.step}:${c.phase}:${c.name}`);
 
-	it('creates the software variant by default: one column per step with its phase and label', () => {
+	it('creates the software variant by default: one column per step with its phase and key', () => {
 		const { db, projectId } = setup();
 		expect(stepsOf(db, projectId)).toEqual([
-			'backlog:open:Backlog',
-			'refine:work:Präzisieren',
-			'plan:work:Planen',
-			'implement:work:Umsetzen',
-			'critique:work:Kritik',
-			'acceptance:acceptance:Abnahme',
-			'done:done:Fertig'
+			'backlog:open:backlog',
+			'refine:work:refine',
+			'plan:work:plan',
+			'implement:work:implement',
+			'critique:work:critique',
+			'acceptance:acceptance:acceptance',
+			'done:done:done'
 		]);
 		expect(db.prepare('SELECT variant FROM projects WHERE id = ?').get(projectId)).toEqual({
 			variant: 'software'
@@ -85,12 +87,12 @@ describe('createProject / createTicket', () => {
 		const { db } = setup();
 		const id = board.createProject(db, user, { key: 'WIS', name: 'Wissen' }, 'knowledge').id;
 		expect(stepsOf(db, id)).toEqual([
-			'backlog:open:Backlog',
-			'research:work:Recherchieren',
-			'draft:work:Entwerfen',
-			'critique:work:Kritik',
-			'acceptance:acceptance:Abnahme',
-			'done:done:Fertig'
+			'backlog:open:backlog',
+			'research:work:research',
+			'draft:work:draft',
+			'critique:work:critique',
+			'acceptance:acceptance:acceptance',
+			'done:done:done'
 		]);
 		expect(db.prepare('SELECT variant FROM projects WHERE id = ?').get(id)).toEqual({
 			variant: 'knowledge'
@@ -101,11 +103,11 @@ describe('createProject / createTicket', () => {
 		const { db } = setup();
 		const id = board.createProject(db, user, { key: 'DIR', name: 'Direkt' }, 'direct').id;
 		expect(stepsOf(db, id)).toEqual([
-			'backlog:open:Backlog',
-			'implement:work:Umsetzen',
-			'critique:work:Kritik',
-			'acceptance:acceptance:Abnahme',
-			'done:done:Fertig'
+			'backlog:open:backlog',
+			'implement:work:implement',
+			'critique:work:critique',
+			'acceptance:acceptance:acceptance',
+			'done:done:done'
 		]);
 		expect(db.prepare('SELECT variant FROM projects WHERE id = ?').get(id)).toEqual({
 			variant: 'direct'
@@ -363,8 +365,23 @@ describe('moveTicket', () => {
 		place(id, 'acceptance');
 		const err = caught(() => board.moveTicket(db, dev, id, col.done));
 		expect(err.code).toBe('requires_human');
-		expect(err.message).toBe('Nur ein Mensch darf STU-1 von „Abnahme“ nach „Fertig“ verschieben.');
+		expect(err.message).toBe('Nur ein Mensch darf STU-1 von „acceptance“ nach „done“ verschieben.');
 		expect(columnOf(id)).toBe('acceptance');
+	});
+
+	it('names the steps by key to agents and system and in German to the human, never by the stored name', () => {
+		const { db, ticket, place, col } = setup();
+		const id = ticket();
+		place(id, 'acceptance');
+		db.exec("UPDATE columns SET name = 'stale-name-' || id");
+		for (const actor of [dev, { kind: 'system' } satisfies Actor]) {
+			const err = caught(() => board.moveTicket(db, actor, id, col.done));
+			expect(err.message).toContain('von „acceptance“ nach „done“');
+		}
+		place(id, 'refine');
+		expect(caught(() => acceptTicket(db, user, id)).message).toBe(
+			'STU-1 liegt in „Präzisieren“, nicht in der Abnahme.'
+		);
 	});
 
 	it('lets only the human move a ticket out of done (reopen)', () => {
@@ -465,7 +482,7 @@ describe('allowedMoves', () => {
 		const view = (actor: Actor) =>
 			board
 				.allowedMoves(db, id, actor)
-				.map((m) => [m.name, m.phase, m.blockers.map((b) => b.code)]);
+				.map((m) => [translate('de', `step.${m.step}`), m.phase, m.blockers.map((b) => b.code)]);
 		expect(view(dev)).toEqual([]);
 		expect(view(user)).toEqual([
 			['Backlog', 'open', []],
@@ -642,7 +659,7 @@ describe('blockingPredecessors', () => {
 		for (const from of [open, inAcceptance, finished])
 			board.linkRelation(db, user, from, successor, 'blocks');
 		expect(board.blockingPredecessors(db, successor)).toEqual([
-			{ id: open, ref: 'STU-1', title: 'T', column: 'Backlog' }
+			{ id: open, ref: 'STU-1', title: 'T', step: 'backlog' }
 		]);
 
 		place(open, 'acceptance');

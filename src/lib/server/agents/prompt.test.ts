@@ -15,6 +15,7 @@ import { mcpEndpoint } from '../mcp';
 import { setSecret } from '../secrets';
 import { BASE_PROMPT, HANDOFF_TEMPLATE } from './base-prompt';
 import { assemblePrompt, resumeHistoryOf, type AssembledPrompt, type PromptRun } from './prompt';
+import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
 const system: Actor = { kind: 'system' };
@@ -34,10 +35,7 @@ function world() {
 	migrate(db);
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	const col = Object.fromEntries(
-		db
-			.prepare('SELECT name, id FROM columns WHERE project_id = ?')
-			.all(projectId)
-			.map((r) => [r.name, r.id])
+		board.columns(db, projectId).map((c) => [translate('de', `step.${c.step}`), c.id])
 	) as Record<string, number>;
 	const ticket = (title: string, column: string, description = '') =>
 		board.createTicket(db, user, projectId, { title, description, column_id: col[column] }).id;
