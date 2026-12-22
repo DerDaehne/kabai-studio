@@ -1,9 +1,19 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { resolveVersion } from './src/lib/version.ts';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	// SvelteKit marks this package external to share it with instrumentation.server.ts, which studio does not have,
+	// and the image ships no node_modules. An alias to the file is not matched by that rule, so it gets bundled.
+	resolve: {
+		alias: {
+			'@opentelemetry/api': fileURLToPath(
+				new URL('./node_modules/@opentelemetry/api/build/esm/index.js', import.meta.url)
+			)
+		}
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
