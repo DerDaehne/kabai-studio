@@ -45,7 +45,7 @@ const MAX_SLUG = 100;
 const MAX_SUMMARY = 4000;
 const UNAUTHORIZED = {
 	error: 'unauthorized',
-	hint: 'Sende den Run-Token als „Authorization: Bearer <token>“. Ein Token gilt nur, solange sein Run läuft.'
+	hint: 'Sende den Run-Token als „Authorization: Bearer <token>“. Ein Token gilt nur, solange sein Durchlauf läuft.'
 };
 
 /** A refusal that is already phrased for the agent: tool names and concrete ids instead of domain function names. */
