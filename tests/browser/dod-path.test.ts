@@ -238,7 +238,7 @@ async function askAndAnswerQuestion(
 	model.reply('hang'); // the run the answer resumes
 	await page.keyboard.press('1');
 	await expect(card).toBeHidden();
-	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt fort`)).toBeVisible();
+	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} arbeitet weiter`)).toBeVisible();
 	return askingRunId;
 }
 
@@ -365,7 +365,7 @@ async function askAndAnswerQuestionByTap(
 		page.getByRole('group', { name: 'Antworten' }).getByRole('button', { name: /Jetzt/ })
 	);
 	await expect(card).toBeHidden();
-	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt fort`)).toBeVisible();
+	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} arbeitet weiter`)).toBeVisible();
 	return askingRunId;
 }
 

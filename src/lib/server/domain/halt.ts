@@ -165,7 +165,7 @@ function haltedRun(db: DatabaseSync, runId: number): HaltedRun {
 	if (run.continuedBy !== null)
 		throw new DomainError(
 			'already_resumed',
-			`Durchlauf ${runId} setzt schon in Durchlauf ${run.continuedBy} fort.`,
+			`Durchlauf ${runId} wird schon in Durchlauf ${run.continuedBy} fortgesetzt.`,
 			RESUME_WAY_OUT
 		);
 	return run;

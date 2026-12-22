@@ -108,9 +108,12 @@ export function haltCommands(
 	return [pause, { ...resume, run: () => act.resume(resumable) }];
 }
 
+// server texts name `:starten` in every language, so the English interface finds it too
+const START_ALIASES = [':run', ':starten'];
+
 /**
  * The ticket's start commands: `:starten` (`:start`) starts with the chosen profile, `:starten <name>` with another
- * one; the older `:run` still finds them. Without any profile it leads to where one is created instead.
+ * one; the older `:run` and the German `:starten` find them too. Without any profile it leads to where one is created instead.
  */
 export function runCommands(
 	profiles: StartProfile[],
@@ -124,7 +127,7 @@ export function runCommands(
 			{
 				id: 'run',
 				label: command,
-				aliases: [':run'],
+				aliases: START_ALIASES,
 				detail: t('runs.command.createProfile'),
 				href: '/settings/profiles'
 			}
@@ -134,14 +137,14 @@ export function runCommands(
 		{
 			id: 'run',
 			label: command,
-			aliases: [':run'],
+			aliases: START_ALIASES,
 			detail: t('runs.command.startWith', { name: profile.name }),
 			run: () => startWith(profile.id)
 		},
 		...others.map((other) => ({
 			id: `run-${other.id}`,
 			label: `${command} ${other.name}`,
-			aliases: [`:run ${other.name}`],
+			aliases: START_ALIASES.map((alias) => `${alias} ${other.name}`),
 			detail: t('runs.command.startOther'),
 			run: () => startWith(other.id)
 		}))

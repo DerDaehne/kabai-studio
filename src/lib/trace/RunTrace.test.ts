@@ -160,7 +160,7 @@ describe('end of a run', () => {
 		const waiting = html({ state: 'paused', waitsForAnswer: true });
 		expect(waiting).toMatch(/<a href="\/activity"[^>]*>wartet auf deine Antwort → Aktivität<\/a>/);
 		const continued = html({ state: 'paused', continuedBy: 9 });
-		expect(continued).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Durchlauf 9<\/a>/);
+		expect(continued).toMatch(/<a href="\?run=9"[^>]*>wird in Durchlauf 9 fortgesetzt<\/a>/);
 		expect(continued).not.toContain('/activity');
 		expect(text(continued)).toContain('Übergabe');
 	});
@@ -179,7 +179,7 @@ describe('end of a run', () => {
 		expect(text(halted)).toContain('angehalten — :fortsetzen setzt ihn fort');
 		const resumed = html({ state: 'paused', halted: true, continuedBy: 9 });
 		expect(text(resumed)).not.toContain(':fortsetzen setzt');
-		expect(resumed).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Durchlauf 9<\/a>/);
+		expect(resumed).toMatch(/<a href="\?run=9"[^>]*>wird in Durchlauf 9 fortgesetzt<\/a>/);
 		expect(html({ state: 'paused' })).toMatch(
 			/data-tone="paused">(<!--[^>]*-->|\s)*(<span[^>]*><\/span>(<!--[^>]*-->|\s)*)?angehalten/
 		);

@@ -73,7 +73,7 @@ test('the stop chip appears after :stop at every width and disappears with a toa
 	}
 	await expectToast(
 		page,
-		'0 Durchläufe setzen fort. Es geht weiter: wartende Durchläufe starten wieder.'
+		'0 Durchläufe werden fortgesetzt. Es geht weiter: wartende Durchläufe starten wieder.'
 	);
 
 	await wideContext.close();
@@ -101,7 +101,7 @@ test('the pause chip counts the runs :anhalten paused, and its Fortsetzen resume
 	await page.getByRole('button', { name: 'Fortsetzen' }).click();
 
 	await expect(chipOf(page)).toBeHidden();
-	await expectToast(page, '1 Durchlauf setzt fort. Wartende Durchläufe starten wieder.');
+	await expectToast(page, '1 Durchlauf wird fortgesetzt. Wartende Durchläufe starten wieder.');
 	await expect(runnerOf(page)).toHaveText('arbeitet');
 });
 
@@ -125,7 +125,7 @@ test(':fortsetzen all reports a halted run whose profile is gone instead of leav
 
 	await expectToast(
 		page,
-		`0 Durchläufe setzen fort. Durchlauf ${halted} übersprungen: Das Agent-Profil von Durchlauf ${halted} gibt es nicht mehr. Ausweg: Starte im Ticket einen neuen Durchlauf mit einem anderen Profil (:starten).`,
+		`0 Durchläufe werden fortgesetzt. Durchlauf ${halted} übersprungen: Das Agent-Profil von Durchlauf ${halted} gibt es nicht mehr. Ausweg: Starte im Ticket einen neuen Durchlauf mit einem anderen Profil (:starten).`,
 		'error'
 	);
 });
@@ -166,6 +166,6 @@ test(':fortsetzen alone names the way out and offers the halted runs; an unknown
 	);
 
 	await command(page, `fortsetzen ${halted}`);
-	await expectToast(page, '1 Durchlauf setzt fort.');
+	await expectToast(page, '1 Durchlauf wird fortgesetzt.');
 	await expect(runnerOf(page)).toHaveText('arbeitet');
 });

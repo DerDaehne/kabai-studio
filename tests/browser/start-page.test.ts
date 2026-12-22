@@ -141,7 +141,7 @@ test.describe('at 1440 px', () => {
 
 		await page.keyboard.press('1');
 		const notice = page.locator('.rk-toast', { hasText: 'Antwort gesendet' });
-		await expect(notice).toContainText(`Antwort gesendet · ${ticket.ref} setzt fort`);
+		await expect(notice).toContainText(`Antwort gesendet · ${ticket.ref} arbeitet weiter`);
 		await expect(notice.locator('.rk-toast-count')).toHaveCount(0);
 		await expect(notice.getByRole('button', { name: 'Antwort ändern' })).toBeVisible();
 		await expect(tile).toBeHidden();

@@ -248,6 +248,26 @@ for (const { typed, listed } of STARTS) {
 	});
 }
 
+test.describe('in an English browser', () => {
+	test.use({ locale: 'en-US' });
+
+	test('the German start command the server’s hints name is found too', async ({
+		page,
+		db,
+		seedTicket
+	}) => {
+		newProfile(db, `Only ${randomUUID().slice(0, 8)}`);
+		const ticket = seedTicket('Start by the German word');
+		intoWorkStep(db, ticket.id);
+		await open(page, ticket.path);
+
+		await command(page, 'starten');
+
+		const chosen = page.getByRole('listbox').getByRole('option', { selected: true });
+		await expect(chosen).toContainText(':start');
+	});
+});
+
 const DOUBLED_WORD = /(?<!\p{L})(\p{L}{4,})[ \t·]+\1(?!\p{L})/iu;
 
 test('a queued run waits with its reason, a question waits for you, and no word stands twice', async ({

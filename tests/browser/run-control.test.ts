@@ -195,7 +195,7 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 	await phoneContext.close();
 
 	await tabs.first().getByRole('button', { name: 'Fortsetzen' }).click();
-	await expectToast(page, '1 Durchlauf setzt fort.');
+	await expectToast(page, '1 Durchlauf wird fortgesetzt.');
 	await expect(tabs.first()).toContainText(/läuft/);
 	await expect(tabs.first()).toContainText(`Fortsetzung nach Anhalten · aus ${halted}`);
 	await expect(tabs.nth(1).getByRole('button', { name: 'Fortsetzen' })).toHaveCount(0);
@@ -209,7 +209,7 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 		/:fortsetzen\s*Durchlauf \d+ fortsetzen/
 	);
 	await page.keyboard.press('Enter');
-	await expectToast(page, '1 Durchlauf setzt fort.');
+	await expectToast(page, '1 Durchlauf wird fortgesetzt.');
 	await expect(tabs).toHaveCount(3);
 	await expect(tabs.first()).toContainText(/läuft/);
 	// the resumed run of this ticket now also says "arbeitet", so only the database still shows the other

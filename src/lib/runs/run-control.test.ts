@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { suggest } from '#lib/shell/commands.ts';
 import {
 	durationText,
 	haltCommands,
@@ -9,7 +10,8 @@ import {
 	type RunTab
 } from './run-control';
 
-vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
+const page = vi.hoisted(() => ({ data: { locale: 'de' } }));
+vi.mock('$app/state', () => ({ page }));
 
 const tab = (overrides: Partial<RunTab> = {}): RunTab => ({
 	id: 1,
@@ -155,12 +157,23 @@ describe('runCommands', () => {
 		expect(startWith.mock.calls).toEqual([[2], [1]]);
 	});
 
+	it.each(['starten', 'starten Cloud', 'run', 'run Cloud'])(
+		'finds the start command in the English interface by %j',
+		(typed) => {
+			page.data.locale = 'en';
+			const commands = runCommands(profiles, 2, vi.fn());
+			const found = suggest(':', typed, { commands, view: [], tickets: [] });
+			page.data.locale = 'de';
+			expect(found[0]?.label).toBe(typed.endsWith('Cloud') ? ':start Cloud' : ':start');
+		}
+	);
+
 	it('leads to the profile settings while there is no profile', () => {
 		expect(runCommands([], undefined, vi.fn())).toEqual([
 			{
 				id: 'run',
 				label: ':starten',
-				aliases: [':run'],
+				aliases: [':run', ':starten'],
 				detail: 'Erst ein Agent-Profil anlegen',
 				href: '/settings/profiles'
 			}

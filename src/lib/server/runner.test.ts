@@ -2173,7 +2173,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect(() => resumeRun(s.db, user, halted)).toThrow(
 			expect.objectContaining({
 				code: 'already_resumed',
-				message: `Durchlauf ${halted} setzt schon in Durchlauf ${continuation} fort.`,
+				message: `Durchlauf ${halted} wird schon in Durchlauf ${continuation} fortgesetzt.`,
 				hint: resumeWayOut
 			})
 		);

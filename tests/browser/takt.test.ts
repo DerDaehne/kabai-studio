@@ -33,7 +33,7 @@ test('an agent question arrives live in Takt, 1 answers it and u takes the answe
 	await expect(card).toBeVisible();
 
 	await page.keyboard.press('1');
-	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} setzt fort`)).toBeVisible();
+	await expect(page.getByText(`Antwort gesendet · ${ticket.ref} arbeitet weiter`)).toBeVisible();
 	await expect(card).toBeHidden();
 	await expect.poll(() => fakeModel.requests.length).toBe(2); // the resumed run waits on the model
 
@@ -66,7 +66,7 @@ test('the answer notice is a plain status notice: no countdown, a button that ch
 	await expect(page.getByRole('heading', { name: question })).toBeVisible();
 	await page.keyboard.press('1');
 	const notice = page.locator('.rk-toast', { hasText: 'Antwort gesendet' });
-	await expect(notice).toContainText(`Antwort gesendet · ${ticket.ref} setzt fort`);
+	await expect(notice).toContainText(`Antwort gesendet · ${ticket.ref} arbeitet weiter`);
 	await expect(notice.locator('.rk-toast-count')).toHaveCount(0);
 	await expect(notice.locator('.rk-toast-sr')).toHaveCount(0);
 
