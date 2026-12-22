@@ -394,6 +394,8 @@ export const de: Catalogue = {
 		'Setze für den Workspace in runner.json „unattended“: true und starte den Runner neu.',
 	'cli.runner.start.wayOut.run_already_open':
 		'Warte, bis dieser Durchlauf beendet ist, und starte ihn dann erneut.',
+	'cli.runner.start.wayOut.ticket_already_running':
+		'Warte, bis der Durchlauf an diesem Ticket beendet ist, und starte ihn dann erneut.',
 	'cli.runner.start.wayOut.no_free_slot':
 		'Warte, bis ein Durchlauf endet, oder erhöhe „slots“ in runner.json und starte den Runner neu.',
 	'cli.runner.start.wayOut.studio_mcp_unreachable':

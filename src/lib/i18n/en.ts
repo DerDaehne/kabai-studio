@@ -386,6 +386,8 @@ export const en = {
 	'cli.runner.start.wayOut.unattended_not_allowed':
 		'Set "unattended": true for the workspace in runner.json and restart the runner.',
 	'cli.runner.start.wayOut.run_already_open': 'Wait until this run has ended, then start it again.',
+	'cli.runner.start.wayOut.ticket_already_running':
+		'Wait until the run that works on this ticket has ended, then start it again.',
 	'cli.runner.start.wayOut.no_free_slot':
 		'Wait for a run to end, or raise "slots" in runner.json and restart the runner.',
 	'cli.runner.start.wayOut.studio_mcp_unreachable':

@@ -310,6 +310,19 @@ describe('what keeps an agent from starting', () => {
 		await openRun().spawned();
 	});
 
+	it('takes no second run of a ticket whose worktree an agent is in, whatever slots are free', async () => {
+		await startMachine({ slots: 2 });
+		const first = openRun({ ticket: 'KS-5' });
+		await first.spawned();
+
+		expect(await refused(openRun({ ticket: 'KS-5' }))).toBe('ticket_already_running');
+
+		await openRun({ ticket: 'KS-6' }).spawned();
+		first.end();
+		await first.ended;
+		await openRun({ ticket: 'KS-5' }).spawned();
+	});
+
 	it.each<[string, typeof mcp]>([
 		['refuses the token', (response) => void response.writeHead(401).end()],
 		['sends it elsewhere', (response) => void response.writeHead(307, { location: '/x' }).end()],

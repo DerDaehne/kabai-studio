@@ -76,6 +76,8 @@ type LiveAgent = {
 
 type Run = {
 	id: number;
+	/** Workspace and ticket: what has a worktree of its own. */
+	folder: string;
 	reply: Reply;
 	cancelled: AbortController;
 	live?: LiveAgent;
@@ -94,6 +96,7 @@ type RefusalCode =
 	| 'agent_not_allowed'
 	| 'unattended_not_allowed'
 	| 'run_already_open'
+	| 'ticket_already_running'
 	| 'no_free_slot'
 	| 'studio_mcp_unreachable'
 	| 'agent_start_failed'
@@ -115,6 +118,8 @@ const refusalCode = (err: unknown) =>
 		? (err.code as RefusalCode)
 		: 'spawn_failed';
 
+const folderOf = ({ workspace, ticket }: SpawnFrame) => `${workspace}/${ticket}`;
+
 class MachineRuns implements AgentRuns {
 	private readonly context: AgentRunsContext;
 	private readonly runs = new Map<number, Run>();
@@ -126,7 +131,12 @@ class MachineRuns implements AgentRuns {
 	spawn = async (frame: SpawnFrame, reply: Reply): Promise<void> => {
 		const order = this.check(frame);
 		if (typeof order === 'string') return this.refuse(frame.run, reply, order);
-		const run: Run = { id: frame.run, reply, cancelled: new AbortController() };
+		const run: Run = {
+			id: frame.run,
+			folder: folderOf(frame),
+			reply,
+			cancelled: new AbortController()
+		};
 		this.runs.set(run.id, run);
 		try {
 			await this.start(run, frame, order);
@@ -156,13 +166,17 @@ class MachineRuns implements AgentRuns {
 	};
 
 	/** The checks that need no waiting, in the order studio is told about them. */
-	private check({ run, workspace, agent }: SpawnFrame): Order | RefusalCode {
+	private check(frame: SpawnFrame): Order | RefusalCode {
+		const { run, workspace, agent } = frame;
 		const { floor } = this.context;
 		if (!Object.hasOwn(floor.workspaces, workspace)) return 'workspace_unknown';
 		if (!Object.hasOwn(floor.agents, agent)) return 'agent_not_allowed';
 		// nobody can answer a question of the agent yet, so every run is unattended
 		if (floor.workspaces[workspace].unattended !== true) return 'unattended_not_allowed';
 		if (this.runs.has(run)) return 'run_already_open';
+		// two agents in one worktree would work over each other
+		if ([...this.runs.values()].some(({ folder }) => folder === folderOf(frame)))
+			return 'ticket_already_running';
 		if (this.runs.size >= floor.slots) return 'no_free_slot';
 		return { workspace: floor.workspaces[workspace], agent: floor.agents[agent] };
 	}
