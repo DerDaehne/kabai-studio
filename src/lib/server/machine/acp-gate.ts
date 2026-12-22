@@ -297,15 +297,17 @@ const namesGit = (path: string) => path.toLowerCase().split(sep).includes('.git'
 /** Where a path leads, a file that does not exist yet by its nearest existing folder. Null if that is unclear. */
 function realTarget(path: string): string | null {
 	const missing: string[] = [];
-	for (let existing = path; ; existing = dirname(existing)) {
-		try {
-			return join(realpathSync(existing), ...missing);
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return null;
-			// a link to nowhere exists but has no real path; writing to it would create its target
-			if (lstatSync(existing, { throwIfNoEntry: false })) return null;
+	let existing = path;
+	try {
+		// throws for every other reason than absence: too long, below a file, a NUL byte, no permission
+		while (!lstatSync(existing, { throwIfNoEntry: false })) {
 			missing.unshift(basename(existing));
+			existing = dirname(existing);
 		}
+		// throws for a link to nowhere, too: writing to it would create its target
+		return join(realpathSync(existing), ...missing);
+	} catch {
+		return null;
 	}
 }
 
@@ -335,6 +337,15 @@ function namedPaths(toolCall: unknown): unknown[] | null {
 	];
 }
 
+/** The error names no path: it may end up in a message to studio. */
+function realFolder(path: string): string {
+	try {
+		return realpathSync(path);
+	} catch {
+		throw new Error('the gate needs an existing worktree');
+	}
+}
+
 // ---- the gate
 
 type Stream = { key: string; sessionId: unknown; update: Fields; held: string };
@@ -358,7 +369,7 @@ class Gate {
 		if (!token) throw new Error('the gate needs the run token');
 		this.run = run;
 		this.worktree = resolve(worktree);
-		this.realWorktree = realpathSync(this.worktree);
+		this.realWorktree = realFolder(this.worktree);
 		this.maxFrameBytes = maxFrameBytes ?? MAX_FRAME_BYTES;
 		this.mcpServer = {
 			type: 'http',

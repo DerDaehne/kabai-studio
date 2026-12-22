@@ -1,5 +1,5 @@
 // The gate is fed parsed messages only; every worktree is a temporary folder.
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -507,6 +507,13 @@ describe('the worktree path', () => {
 		expect(rewritten(value(worktree))).toBe(expected);
 	});
 
+	it('is not named by the error for a worktree that is missing', () => {
+		const missing = join(sandbox, 'gone');
+		expect(() => newGate({ worktree: missing })).toThrow(
+			expect.objectContaining({ message: 'the gate needs an existing worktree' })
+		);
+	});
+
 	it('is replaced in every field and key', () => {
 		const file = `${worktree}/src/a.ts`;
 		const verdict = gate.fromAgent(
@@ -714,6 +721,26 @@ describe('inWorktree', () => {
 		['a command without kind', () => ({ ...at('src/a.ts'), rawInput: { command: 'rm -rf /' } })]
 	])('is false for %s', (_name, fields) => {
 		expect(judged(fields(worktree))).toBe(false);
+	});
+
+	it.each([
+		['is too long after a missing folder', 'a/'.repeat(3000)],
+		['has a name that is too long', 'a'.repeat(300)],
+		['runs in a circle of links', 'loop/x'],
+		['goes on below a file', 'src/a.ts/b'],
+		['holds a NUL byte', 'new/a\0b'],
+		['lies in a folder nobody may read', 'locked/x']
+	])('judges a path that %s as outside, without throwing', (_name, path) => {
+		const locked = join(worktree, 'locked');
+		mkdirSync(locked);
+		chmodSync(locked, 0);
+		try {
+			const verdict = gate.fromAgent(permission(1, { rawInput: { path } }));
+			expect(verdict.toStudio[0].inWorktree).toBe(false);
+			expect(wire(verdict)).not.toContain(sandbox);
+		} finally {
+			chmodSync(locked, 0o700);
+		}
 	});
 
 	it('comes with permission requests only', () => {
