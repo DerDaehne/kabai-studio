@@ -64,7 +64,7 @@ export type StartContext = {
 	createSocket?: (url: string, headers: Record<string, string>) => WebSocket;
 	/**
 	 * The agents this runner started, PID to start time as `processTable` lists it; it ends their trees when it loses studio
-	 * for good or for too long. An agent leaves the map in its exit handler.
+	 * for good or for too long. An agent leaves the map once its whole tree has ended.
 	 */
 	agents?: Map<number, string>;
 	runs?: AgentRuns;
