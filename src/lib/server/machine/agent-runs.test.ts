@@ -586,6 +586,22 @@ describe('the start and the end of a run crossing each other', () => {
 		await expectGone(agentPids());
 	});
 
+	/** A floor whose agent is this Node script, which gets the marker file as \`marker\`. */
+	const floorRunning = (script: string): AgentRunsContext['floor'] => ({
+		studioOrigin: origin,
+		slots: 1,
+		envAllow: [],
+		stdioMcp: {},
+		workspaces: { app: { path: repo, unattended: true } },
+		agents: {
+			fake: {
+				command: process.execPath,
+				args: ['-e', `const marker = ${JSON.stringify(marker)}; ${script}`],
+				env: {}
+			}
+		}
+	});
+
 	it("never signals a tree for an agent whose PID is another process's when it is looked up", async () => {
 		const strangersTable = async () => {
 			await agentStarted();
@@ -596,29 +612,34 @@ describe('the start and the end of a run crossing each other', () => {
 		const kill = vi.fn(killTree);
 		const { runs, order, collect, types } = directRuns({
 			processes: { processTable: strangersTable, killTree: kill },
-			floor: {
-				studioOrigin: origin,
-				slots: 1,
-				envAllow: [],
-				stdioMcp: {},
-				workspaces: { app: { path: repo, unattended: true } },
-				agents: {
-					fake: {
-						command: process.execPath,
-						args: [
-							'-e',
-							`require('fs').writeFileSync(${JSON.stringify(marker)}, '' + process.pid)`
-						],
-						env: {}
-					}
-				}
-			}
+			floor: floorRunning("require('fs').writeFileSync(marker, '' + process.pid)")
 		});
 
 		await runs.spawn(order(1), collect);
 		await vi.waitFor(() => expect(types()).toContain('ended'), { timeout: 8_000 });
 
 		expect(kill).not.toHaveBeenCalled();
+	});
+
+	it('ends what an agent that is gone before it is looked up has left in its group', async () => {
+		const lateTable = async () => {
+			await vi.waitFor(() => expect(agentPids()).toHaveLength(2), { timeout: 8_000 });
+			await expectGone(agentPids().slice(0, 1));
+			return processTable();
+		};
+		const script = `const child = require('child_process').spawn(process.execPath,
+			['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+			require('fs').writeFileSync(marker, process.pid + '\\n' + child.pid);
+			child.unref();`;
+		const { runs, order, collect, types } = directRuns({
+			processes: { processTable: lateTable, killTree },
+			floor: floorRunning(script)
+		});
+
+		await runs.spawn(order(1), collect);
+		await vi.waitFor(() => expect(types()).toContain('ended'), { timeout: 8_000 });
+
+		await expectGone(agentPids());
 	});
 
 	it('starts no second process for a run that is open already', async () => {
@@ -648,10 +669,14 @@ describe('the start and the end of a run crossing each other', () => {
 	});
 
 	it(
-		'passes on the output still in the pipe before the end of an agent that has exited',
+		'passes on the output still in the pipe before the end of an agent',
 		{ timeout: 15_000 },
 		async () => {
-			const { runs, order, prompt, sent } = directRuns();
+			// signals nothing and reads nothing, so the output is still unread when the run ends
+			const nothingKilled = async () => ({ tree: [], sigkilled: [], left: [], degraded: false });
+			const { runs, order, prompt, sent } = directRuns({
+				processes: { processTable, killTree: nothingKilled }
+			});
 			// studio takes nothing, so the output is held back from the first megabyte on
 			const stuck = (frame: RunnerFrame) => {
 				sent.push(frame);
@@ -659,11 +684,24 @@ describe('the start and the end of a run crossing each other', () => {
 			};
 			await runs.spawn(order(1), stuck);
 			const long = `say ${'y'.repeat(100_000)}`;
+			await prompt(
+				1,
+				...Array<string>(11).fill(long),
+				'wait 500',
+				'say TAIL',
+				'write done x',
+				'hang'
+			);
+			const agent = (await processTable())!.get(agentPids()[0])!;
+			await vi.waitFor(() => expect(existsSync(join(worktreeOf('KS-1'), 'done'))).toBe(true), {
+				timeout: 8_000
+			});
 
-			await prompt(1, ...Array<string>(11).fill(long), 'wait 500', 'say TAIL', 'exit 0');
-			await vi.waitFor(() => expect(sent.at(-1)!.type).toBe('ended'), { timeout: 8_000 });
+			await runs.end({ type: 'end', run: 1 });
 
+			expect(sent.at(-1)!.type).toBe('ended');
 			expect(JSON.stringify(sent.at(-2))).toContain('TAIL');
+			await killTree(agent, { graceMs: 100 });
 		}
 	);
 
