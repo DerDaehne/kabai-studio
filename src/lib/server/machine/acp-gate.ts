@@ -224,16 +224,9 @@ function spellings(path: string): string[] {
 	return [...new Set(all)].sort((a, b) => b.length - a.length);
 }
 
-function replaceAll(value: string, rules: Rule[]): string {
-	let result = value;
-	let before;
-	// again until nothing matches: removing a prefix can join its neighbours into a new one
-	do {
-		before = result;
-		for (const { find, put } of rules) result = result.replace(find, () => put);
-	} while (result !== before);
-	return result;
-}
+// One pass is enough because nothing is replaced by nothing: what stands around a removed path cannot join up.
+const replaceAll = (value: string, rules: Rule[]) =>
+	rules.reduce((result, { find, put }) => result.replace(find, () => put), value);
 
 class Secrets {
 	private readonly token: string;
@@ -251,7 +244,7 @@ class Secrets {
 		// not followed by more of a file name: `KS-1` is not the start of `KS-12` or `KS-1.bak`
 		const notAName = '(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}_-])';
 		this.token = token;
-		this.certain = [rule(token, TOKEN_MARKER), ...inside.map((needle) => rule(needle, ''))];
+		this.certain = [rule(token, TOKEN_MARKER), ...inside.map((needle) => rule(needle, './'))];
 		this.all = [
 			...this.certain,
 			...worktrees.flatMap(spellings).map((needle) => rule(needle, '.', notAName)),
@@ -357,7 +350,8 @@ class Gate {
 	private readonly asked = new Map<string, string>();
 	/** The agent's permission requests studio has not answered: id key to the options it may select. */
 	private readonly permissions = new Map<string, Set<string>>();
-	private needsDefaultMode = false;
+	/** A run has one session; `id` is null until the agent has named it. */
+	private session: { id: string | null; needsDefaultMode: boolean } | null = null;
 	private stream: Stream | null = null;
 
 	constructor({ run, worktree, studioOrigin, token, maxFrameBytes }: GateOptions) {
@@ -401,12 +395,24 @@ class Gate {
 		const refuse = (code: number, why: string) => this.send(verdict, refusal(id, code, why));
 		if (!Object.hasOwn(RESULTS, method)) return refuse(METHOD_NOT_FOUND, 'Method not allowed.');
 		if (this.asked.has(idKey(id))) return refuse(INVALID_REQUEST, 'Request id is still open.');
-		if (method === 'session/prompt' && this.needsDefaultMode)
-			return refuse(INVALID_REQUEST, 'Set the session mode "default" before the prompt.');
+		const unfit = this.outOfOrder(method, params);
+		if (unfit) return refuse(INVALID_REQUEST, unfit);
 		const rebuilt = this.paramsFor(method, params);
 		if (!rebuilt) return refuse(INVALID_PARAMS, 'Parameters not allowed.');
 		this.asked.set(idKey(id), method);
+		if (method === 'session/new') this.session = { id: null, needsDefaultMode: false };
 		verdict.toAgent.push({ jsonrpc: '2.0', id, method, params: rebuilt });
+	}
+
+	/** Why a request cannot come now, or null. */
+	private outOfOrder(method: string, params: unknown): string | null {
+		if (method === 'session/new') return this.session ? 'A run has one session.' : null;
+		if (method !== 'session/prompt' && method !== 'session/set_mode') return null;
+		if (!this.session?.id || own(params, 'sessionId') !== this.session.id)
+			return 'Unknown session.';
+		if (method === 'session/prompt' && this.session.needsDefaultMode)
+			return 'Set the session mode "default" before the prompt.';
+		return null;
 	}
 
 	/** Null when studio's parameters are not acceptable. */
@@ -475,19 +481,25 @@ class Gate {
 		if (method === undefined) return;
 		this.asked.delete(idKey(id));
 		this.flush(verdict);
-		if ('error' in answer)
+		if ('error' in answer) {
+			if (method === 'session/new') this.session = null;
 			return this.send(verdict, reply(id, { error: agentError(answer.error) ?? {} }));
+		}
 		const result = RESULTS[method](answer.result) ?? {};
-		this.followMode(method, result as Fields);
+		this.followSession(method, result);
 		this.send(verdict, reply(id, { result }));
 	}
 
 	/** An agent may start in the mode the user's own settings name; no prompt runs before it is `default`. */
-	private followMode(method: string, result: Fields) {
-		if (method === 'session/set_mode') this.needsDefaultMode = false;
+	private followSession(method: string, result: unknown) {
+		if (method === 'session/set_mode') this.session!.needsDefaultMode = false;
 		if (method !== 'session/new') return;
+		const id = own(result, 'sessionId');
 		const mode = own(own(result, 'modes'), 'currentModeId');
-		this.needsDefaultMode = mode !== undefined && mode !== 'default';
+		this.session = {
+			id: typeof id === 'string' ? id : null,
+			needsDefaultMode: mode !== undefined && mode !== 'default'
+		};
 	}
 
 	private askStudio(verdict: Verdict, { id, method, params }: Envelope & { kind: 'request' }) {
