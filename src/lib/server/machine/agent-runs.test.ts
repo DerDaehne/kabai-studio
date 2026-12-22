@@ -668,14 +668,19 @@ describe('the start and the end of a run crossing each other', () => {
 	);
 
 	it('ends a run that has more waiting for studio than it may hold', async () => {
-		const { runs, order, prompt, sent } = directRuns();
+		const { runs, order, sent } = directRuns();
 		const hoarding = (frame: RunnerFrame) => {
 			sent.push(frame);
 			return 20 * 1024 * 1024;
 		};
 		await runs.spawn(order(1), hoarding);
 
-		prompt(1, 'say hello', 'hang');
+		// the first answer of the agent is already more than that
+		runs.acp({
+			type: 'acp',
+			run: 1,
+			message: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }
+		});
 
 		await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ code: 'studio_not_reading' }), {
 			timeout: 8_000
