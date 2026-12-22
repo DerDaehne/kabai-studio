@@ -3,7 +3,7 @@
 **What this is:** an agent orchestration studio. Tickets are executable jobs, board
 columns carry a role prompt and rules, and AI agents (local models first,
 Claude/OpenAI optional) work tickets manually or automatically. The human only
-orchestrates: answering questions, granting approvals, accepting results.
+orchestrates: answering questions, granting permissions, approving results.
 Successor in spirit to kabai (MCP server) + kabai-ui (SvelteKit), but
 **standalone with its own database — no compatibility with kabai required**.
 
@@ -21,7 +21,7 @@ differs.
 
 - **UX (human):** no manual needed (defaults, onboarding assistant) · keyboard
   first, frequent actions in ≤ 2 steps, high density, live updates · questions,
-  approvals and acceptances collected in one inbox · every agent action traceable
+  permissions and approvals collected in one inbox · every agent action traceable
   and overridable · errors always offer a way out · accessible (keyboard, focus,
   WCAG AA contrast, labels, reduced motion) · usable on the go.
 - **AX (agent):** context in the prompt instead of discovery calls · few, concise
@@ -114,6 +114,35 @@ agents (role prompts, MCP tool descriptions, agent error codes) stay English and
   of not-yet-migrated components only shrinks: remove a file once it is migrated, never add one.
 - Tests that assert German texts pin German (Playwright `locale: 'de-DE'`).
 
+### Everyday words
+
+Every visible word must be understood without explanation. These things have one word each, and no other word
+is introduced for them. Identifiers, keys, step and status names in the code keep their old spelling.
+
+| Thing                                     | German              | English           |
+| ----------------------------------------- | ------------------- | ----------------- |
+| first page                                | Übersicht           | Overview          |
+| questions, running and finished runs      | Aktivität           | Activity          |
+| one execution of an agent                 | Durchlauf           | Run               |
+| page of a ticket                          | Ticket              | Ticket            |
+| description, tasks and comments on it     | Details             | Details           |
+| steps of a run                            | Verlauf             | History           |
+| the machine-side section of the overview  | Status              | Status            |
+| give a ticket to an agent                 | Starten             | Start             |
+| step in which an agent checks the result  | Prüfen              | Review            |
+| the human's consent to a result           | Freigabe, freigeben | Approval, approve |
+| cancel every run                          | Alles stoppen       | Stop everything   |
+| not yet working (the reason stands by it) | wartet              | waiting           |
+
+- **Approval and permission:** "Freigabe"/"approval" means only the result of a ticket. Letting an agent run one
+  command is "Erlaubnis"/"permission".
+- **Two ways of waiting:** queued is "wartet"/"waiting" plus the reason; needing the human is "wartet auf dich"/
+  "waiting for you".
+- **Start** is only the button; the place is the overview. **kabai studio** is the product's name, not a place.
+- **German grammar:** der Durchlauf, des Durchlaufs, die Durchläufe, den Durchläufen; "unter Aktivität".
+- `src/lib/i18n/everyday-words.test.ts` keeps the replaced words out of both catalogues and the server's German
+  texts; an exception is listed there with its reason.
+
 ## Architecture guardrails
 
 Deviations only with a new ADR:
@@ -138,7 +167,7 @@ Deviations only with a new ADR:
   floor (`runner.json`) that the server cannot override; the server learns only its keys
   and slots. The server never installs anything on a runner; installing an agent happens only in the
   terminal on that machine, confirmed by the owner.
-- **Isolation:** one git worktree per ticket + approvals for shell/network, on the server
+- **Isolation:** one git worktree per ticket + permissions for shell/network, on the server
   and on runners.
 - **Tools = MCP servers.**
 - **Secrets:** entered in the UI, stored AES-256-GCM encrypted in the database (key

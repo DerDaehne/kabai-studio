@@ -7,7 +7,7 @@ Agent orchestration studio: tickets are executable jobs. Board columns carry a
 role prompt and rules; AI agents — local models first (llama.cpp, Ollama or any
 OpenAI-compatible server), Claude/OpenAI optional — work tickets manually or
 automatically, and the human only
-orchestrates: answering questions, granting approvals, accepting results.
+orchestrates: answering questions, granting permissions, approving results.
 
 Successor in spirit to [kabai](https://github.com/DerDaehne/kabai) +
 [kabai-ui](https://github.com/DerDaehne/kabai-ui), but a standalone product with
@@ -39,7 +39,7 @@ its own database — no compatibility with kabai required.
   and enforces a local floor (`runner.json`) the server cannot override. The server never installs anything on a runner; installing an
   agent happens only in the terminal on that machine, confirmed by the owner. Agents reach
   studio data through a built-in MCP endpoint with a per-run token.
-- Code projects: one git worktree per ticket, risky actions need approval.
+- Code projects: one git worktree per ticket, risky actions need permission.
 
 ## Development
 
