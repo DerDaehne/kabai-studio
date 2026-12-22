@@ -20,8 +20,8 @@ export type TreeKill = {
 	/** The agent and its descendants: captured before SIGTERM, plus what the survivors started meanwhile. */
 	tree: number[];
 	sigkilled: number[];
-	/** Processes of the tree still alive after SIGKILL. */
-	left: number[];
+	/** Processes of the tree that may still live; the start time tells each from a later owner of its PID. */
+	left: ProcessEntry[];
 	/** ps failed after the SIGTERM: nothing more was signalled, because nobody can tell whose the PIDs are by now. */
 	degraded: boolean;
 };
@@ -145,10 +145,12 @@ const signaller =
 const refusal = (code: string, pid: number) =>
 	Object.assign(new Error(`refusing to end process ${pid}: ${code}`), { code });
 
-const unchecked = (captured: ProcessEntry[]): TreeKill => {
-	const pids = captured.map((entry) => entry.pid);
-	return { tree: pids, sigkilled: [], left: pids, degraded: true };
-};
+const unchecked = (captured: ProcessEntry[]): TreeKill => ({
+	tree: captured.map((entry) => entry.pid),
+	sigkilled: [],
+	left: captured,
+	degraded: true
+});
 
 async function endTree(
 	agent: AgentProcess,
@@ -184,12 +186,15 @@ async function endTree(
 }
 
 /** SIGKILL is not instant: give the processes a moment to go before calling them left over. */
-async function stillAlive(ps: () => Promise<string>, doomed: ProcessEntry[]): Promise<number[]> {
+async function stillAlive(
+	ps: () => Promise<string>,
+	doomed: ProcessEntry[]
+): Promise<ProcessEntry[]> {
 	let alive = doomed;
 	for (let check = 0; alive.length && check < SETTLE_CHECKS; check++) {
 		await sleep(SETTLE_INTERVAL_MS);
 		const table = await processTable(ps);
 		if (table) alive = alive.filter((entry) => isStill(table, entry));
 	}
-	return alive.map((entry) => entry.pid);
+	return alive;
 }

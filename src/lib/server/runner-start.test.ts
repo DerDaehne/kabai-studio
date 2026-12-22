@@ -1093,6 +1093,14 @@ describe('foreign code behind the runs seam', () => {
 			processTable: vi.fn<Processes['processTable']>(async () => tableWith(process.pid))
 		});
 
+		const leftover = { pid: process.pid, ppid: 1, started: 'then' };
+
+		async function reconnect(network: ReturnType<typeof fakeNetwork>) {
+			await vi.waitFor(() => expect(network.sockets).toHaveLength(2), { timeout: 3_000 });
+			network.sockets[1].emit('open');
+			return network.sockets[1];
+		}
+
 		async function expectNoHello(agents: Map<number, string>, processes: Processes, code: string) {
 			const m = start({}, { agents, processes });
 			await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
@@ -1121,7 +1129,7 @@ describe('foreign code behind the runs seam', () => {
 		});
 
 		it('sends no hello while a process outlives SIGKILL, and connects once it is gone', async () => {
-			const processes = fakeProcesses(async () => survivor({ left: [process.pid] }));
+			const processes = fakeProcesses(async () => survivor({ left: [leftover] }));
 			const m = await expectNoHello(
 				new Map([[424242, 'then']]),
 				processes,
@@ -1137,6 +1145,33 @@ describe('foreign code behind the runs seam', () => {
 			m.network.sockets[2].emit('open');
 
 			await vi.waitFor(() => expect(m.network.sockets[2].sent).toHaveLength(1));
+			stop.abort();
+			await m.running;
+		});
+
+		it('connects when the PID of a survivor belongs to another process by now', async () => {
+			const processes = fakeProcesses(async () => survivor({ left: [leftover] }));
+			const m = await expectNoHello(new Map([[424242, 'then']]), processes, 'agents_alive');
+			processes.processTable.mockResolvedValue(
+				new Map([[process.pid, { ...leftover, started: 'later' }]])
+			);
+
+			const again = await reconnect(m.network);
+
+			await vi.waitFor(() => expect(again.sent).toHaveLength(1));
+			stop.abort();
+			await m.running;
+		});
+
+		it('sends no hello for a survivor while the process list cannot be read', async () => {
+			const processes = fakeProcesses(async () => survivor({ left: [leftover] }));
+			const m = await expectNoHello(new Map([[424242, 'then']]), processes, 'agents_alive');
+			processes.processTable.mockResolvedValue(undefined);
+
+			const again = await reconnect(m.network);
+
+			await vi.waitFor(() => expect(again.terminated).toBe(true));
+			expect(again.sent).toEqual([]);
 			stop.abort();
 			await m.running;
 		});

@@ -174,8 +174,8 @@ class Connection {
 	private readonly agents: Map<number, string>;
 	private readonly runs: AgentRuns;
 	private readonly processes: Processes;
-	/** Processes that outlived SIGKILL; they are only watched, their PIDs may get another owner. */
-	private readonly leftovers = new Set<number>();
+	/** Processes that may have outlived their tree, PID to start time; they are only watched, never signalled. */
+	private readonly leftovers = new Map<number, string>();
 	/** A tree was ended without ps: what the agent started cannot be found any more, only a restart clears this. */
 	private childrenUnknown = false;
 	private finished = false;
@@ -441,7 +441,7 @@ class Connection {
 					})
 				);
 			this.agents.delete(pid);
-			end.value.left.forEach((pid) => this.leftovers.add(pid));
+			end.value.left.forEach(({ pid, started }) => this.leftovers.set(pid, started));
 			if (!end.value.degraded) return;
 			this.childrenUnknown = true;
 			this.ctx.log(this.say('cli.runner.start.treeKillDegraded', { pid }));
@@ -450,8 +450,9 @@ class Connection {
 
 	private async stillAlive() {
 		const table = this.leftovers.size > 0 ? await this.processes.processTable() : undefined;
-		for (const pid of this.leftovers) if (table && !table.has(pid)) this.leftovers.delete(pid);
-		return [...this.agents.keys(), ...this.leftovers];
+		for (const [pid, started] of this.leftovers)
+			if (table && table.get(pid)?.started !== started) this.leftovers.delete(pid);
+		return [...this.agents.keys(), ...this.leftovers.keys()];
 	}
 
 	private rearmDeadline() {

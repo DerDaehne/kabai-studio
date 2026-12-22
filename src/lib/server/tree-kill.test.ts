@@ -237,7 +237,11 @@ describe('killTree against a given process table', () => {
 		const result = await killTree(agent, { ps, kill, graceMs: 0 });
 
 		expect(signals).toEqual([[500, 'SIGTERM']]);
-		expect(result).toEqual({ tree: [500, 501], sigkilled: [], left: [500, 501], degraded: true });
+		expect(result).toMatchObject({ tree: [500, 501], sigkilled: [], degraded: true });
+		expect(result.left.map(({ pid, started }) => [pid, started])).toEqual([
+			[500, STARTED],
+			[501, BOOT]
+		]);
 	});
 
 	it('does nothing for an agent that is gone already', async () => {
