@@ -574,6 +574,33 @@ describe('the worktree path', () => {
 		expect(sentUpdate(next).content).toEqual({ type: 'text', text: expect.any(String) });
 	});
 
+	it('does not carry the rest of one message into the next', () => {
+		const said = (messageId: string, text: string) =>
+			sent(
+				gate.fromAgent(
+					update({
+						sessionUpdate: 'agent_message_chunk',
+						messageId,
+						content: { type: 'text', text }
+					})
+				)
+			).map((message) => (message as any).params.update);
+		const updates = [...said('a', 'half'), ...said('b', 'next')];
+		expect(updates.map(({ messageId, content }) => [messageId, content.text])).toEqual([
+			['a', 'hal'],
+			['a', 'f'],
+			['b', 'next']
+		]);
+	});
+
+	it('sends held text before a permission request', () => {
+		gate.fromAgent(chunk('half'));
+		expect(sent(gate.fromAgent(permission(1)))).toMatchObject([
+			{ method: 'session/update' },
+			{ method: 'session/request_permission' }
+		]);
+	});
+
 	it('sends held text before the answer that ends the prompt', () => {
 		openSession();
 		gate.fromStudio(request(9, 'session/prompt', hello));
