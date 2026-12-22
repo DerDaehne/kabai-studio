@@ -674,14 +674,17 @@ test.describe('at 1440 px', () => {
 		seedTicket,
 		fakeModel
 	}) => {
-		fakeModel.reply({ call }, { call }, 'hang');
+		const steps = Promise.withResolvers<void>();
+		fakeModel.reply({ call, after: steps.promise }, { call }, 'hang');
 		const ticket = seedTicket('A resting run');
 		await open(page, '/');
 		await queueRun(db, page, ticket.id, fakeModel);
-		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
-		await page.waitForTimeout(500);
+		await runAsksTheModel(page, fakeModel);
 
+		// the steps arrive over the stream alone, so the loaded data stays behind them until the next state change
 		const reloads = countReloads(page);
+		steps.resolve();
+		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
 		await page.waitForTimeout(1000);
 		expect(reloads.count).toBe(0);
 		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
@@ -690,7 +693,28 @@ test.describe('at 1440 px', () => {
 		await cancelRun(page, db, ticket.id);
 	});
 
-	test('events the database lost for good are asked for once, not over and over', async ({
+	test('events the database no longer has are asked for once more, not over and over', async ({
+		page,
+		db,
+		seedTicket,
+		fakeModel
+	}) => {
+		fakeModel.reply({ call }, { call }, 'hang');
+		const ticket = seedTicket('Lost events');
+		await open(page, '/');
+		await queueRun(db, page, ticket.id, fakeModel);
+		await expect(tokensOf(page, ticket.ref)).toHaveText('220');
+		await page.waitForTimeout(500);
+		db.prepare('DELETE FROM run_events WHERE run_id = ?').run(runIdOf(db, ticket.id));
+
+		const reloads = countReloads(page);
+		expect((await page.request.delete('/api/halt')).ok()).toBe(true);
+		await page.waitForTimeout(1500);
+		expect(reloads.count).toBe(2); // the state change, then one more try
+		await cancelRun(page, db, ticket.id);
+	});
+
+	test('a run that reuses the id of a restored one is not loaded over and over', async ({
 		page,
 		db,
 		seedTicket,
