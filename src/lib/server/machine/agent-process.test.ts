@@ -7,6 +7,7 @@ import {
 	cleanOutput,
 	FALLBACK_IDENTITY,
 	MCP_TIMEOUT_MS,
+	OutputTail,
 	readLines,
 	secretValues,
 	studioMcpAnswers
@@ -45,6 +46,31 @@ describe('an MCP endpoint that answers with a failure', () => {
 		const send = async () => new Response('{"protocolVersion":"x"}', { status: 500 });
 
 		expect(await studioMcpAnswers('https://studio.example.com', 't', never, { send })).toBe(false);
+	});
+});
+
+describe('the check of a run that is ended meanwhile', () => {
+	it('is given up at once', async () => {
+		const stop = new AbortController();
+		const send: typeof fetch = (_url, init) =>
+			new Promise((_resolve, reject) =>
+				init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))
+			);
+		const answer = studioMcpAnswers('https://studio.example.com', 't', stop.signal, { send });
+
+		stop.abort();
+
+		expect(await answer).toBe(false);
+	}, 2_000);
+});
+
+describe('the error output that is kept', () => {
+	it('is the last 64 KB, however much the agent writes', () => {
+		const tail = new OutputTail();
+
+		for (let i = 0; i < 100; i++) tail.add(Buffer.alloc(10_000, 'x'));
+
+		expect(tail.text()).toHaveLength(64 * 1024);
 	});
 });
 

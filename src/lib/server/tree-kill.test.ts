@@ -291,6 +291,24 @@ describe.runIf(process.platform === 'linux')('processTable on Linux', () => {
 	});
 });
 
+describe.runIf(process.platform === 'linux')('a /proc that does not list this process', () => {
+	it('is no process list, so that nothing counts as gone because of it', async () => {
+		vi.resetModules();
+		vi.doMock('node:fs/promises', async (original) => ({
+			...(await original<typeof import('node:fs/promises')>()),
+			readdir: async () => []
+		}));
+		try {
+			const blind = await import('./tree-kill');
+
+			expect(await blind.processTable()).toBeUndefined();
+		} finally {
+			vi.doUnmock('node:fs/promises');
+			vi.resetModules();
+		}
+	});
+});
+
 describe('killTree after the agent is gone', () => {
 	it('ends what an agent left behind that was ended by hand, the child in a session of its own too', async () => {
 		const tree = await startAgentTree();
@@ -436,6 +454,33 @@ describe('killTree and what it remembers, against a given process table', () => 
 		expect(signals).toEqual([
 			[641, 'SIGTERM'],
 			[642, 'SIGTERM']
+		]);
+	});
+
+	it('ends what a remembered process has started since, though the agent is gone', async () => {
+		const agent = { pid: 660, started: STARTED };
+		const { signals, kill } = recorder();
+		const seen = vi.fn(
+			psSequence([
+				[660, 1, STARTED],
+				[661, 660, CHILD]
+			])
+		);
+		watchTree(agent, { intervalMs: 5, ps: seen });
+		await vi.waitFor(() => expect(seen.mock.calls.length).toBeGreaterThan(1));
+		const ps = psSequence(
+			[
+				[661, 1, CHILD],
+				[662, 661, LATER]
+			],
+			[[1, 0, STARTED]]
+		);
+
+		await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals).toEqual([
+			[661, 'SIGTERM'],
+			[662, 'SIGTERM']
 		]);
 	});
 

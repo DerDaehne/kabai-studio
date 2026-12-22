@@ -2,7 +2,7 @@
 // command per line. Plain Node, no SDK; it is not part of the image.
 //
 // write <file> <text> · commit <message> · env <file> · mcp · say <text> · partial <text> (no line end) · garbage
-// stderr <text> · flood <bytes> · pump <count> (messages of 100 KB, counted in the file "pumped") · deaf (stop reading)
+// stderr <text> · flood <bytes> · deep (a message nested too deeply) · pump <count> (messages of 100 KB, counted in the file "pumped") · deaf (stop reading)
 // child · detached (start a process that stays) · ignore-sigterm · wait <ms> · exit <code> · hang (never answer)
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -72,6 +72,12 @@ const commands: Record<string, (argument: string) => unknown> = {
 		}
 	},
 	deaf: () => process.stdin.pause(),
+	deep: () => {
+		let rawInput: object = {};
+		for (let depth = 0; depth < 100; depth++) rawInput = { rawInput };
+		const update = { sessionUpdate: 'tool_call', toolCallId: 't', title: 't', rawInput };
+		send({ method: 'session/update', params: { sessionId: 'fake', update } });
+	},
 	child: () => startChild(false),
 	detached: () => startChild(true),
 	'ignore-sigterm': () => process.on('SIGTERM', () => {}),

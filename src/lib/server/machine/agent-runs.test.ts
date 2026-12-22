@@ -12,12 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { migrate, openDb } from '../db';
 import { issuePairingCode, pairRunner } from '../domain/runners';
-import type { SpawnedFrame } from '../runner-protocol';
+import type { RunnerFrame, SpawnFrame, SpawnedFrame } from '../runner-protocol';
 import { createRunnerChannel, type RunnerChannel } from '../runner-channel';
 import type { RunEnd } from '../runner-channel-runs';
 import { CREDENTIAL_FILE, FLOOR_FILE } from '../runner-pair';
 import { runnerStartCommand, type StartContext } from '../runner-start';
 import { killTree, processTable, type TreeKill } from '../tree-kill';
+import { createAgentRuns, type AgentRunsContext } from './agent-runs';
 
 // no input makes the real gate throw, so this one does when the agent says so
 vi.mock('./acp-gate', async (importOriginal) => {
@@ -494,6 +495,192 @@ describe('a run whose agent cannot be ended at once', () => {
 	});
 });
 
+/** The runs of a machine without a channel: what they send to studio is collected here. */
+function directRuns(context: Partial<AgentRunsContext> = {}) {
+	const env = environment();
+	const agents = {
+		fake: { command: process.execPath, args: [FAKE_AGENT], env: { FAKE_AGENT_MARKER: marker } }
+	};
+	const runs = createAgentRuns({
+		floor: {
+			studioOrigin: origin,
+			slots: 2,
+			envAllow: ['PATH', 'HOME'],
+			workspaces: { app: { path: repo, unattended: true } },
+			agents
+		},
+		studioOrigin: origin,
+		env,
+		platform: 'linux',
+		say: (key) => key,
+		log: (line) => lines.push(line),
+		agents: new Map(),
+		processes: { processTable, killTree },
+		...context
+	});
+	const sent: RunnerFrame[] = [];
+	const collect = (frame: RunnerFrame) => {
+		sent.push(frame);
+		return 0;
+	};
+	const order = (run: number, ticket = `KS-${run}`): SpawnFrame => ({
+		type: 'spawn',
+		run,
+		workspace: 'app',
+		ticket,
+		agent: 'fake',
+		token: TOKEN
+	});
+	const types = () => sent.map(({ type }) => type);
+	/** Sends the prompt once the session is there. */
+	const prompt = async (run: number, ...commands: string[]) => {
+		const ask = (id: number, method: string, params: object) =>
+			runs.acp({ type: 'acp', run, message: { jsonrpc: '2.0', id, method, params } });
+		ask(1, 'initialize', {});
+		ask(2, 'session/new', {});
+		await vi.waitFor(() => expect(JSON.stringify(sent)).toContain('"sessionId":"fake"'), {
+			timeout: 8_000
+		});
+		const text = commands.join('\n');
+		ask(3, 'session/prompt', { sessionId: 'fake', prompt: [{ type: 'text', text }] });
+	};
+	return { runs, sent, types, collect, order, prompt };
+}
+
+const agentStarted = () =>
+	vi.waitFor(() => expect(agentPids()).toHaveLength(1), { timeout: 8_000 });
+
+describe('the start and the end of a run crossing each other', () => {
+	it('says nothing after the end of a run that was still being prepared', async () => {
+		let held: ServerResponse | undefined;
+		mcp = (response) => void (held = response);
+		const { runs, order, collect, types } = directRuns();
+		const spawning = runs.spawn(order(1), collect);
+		await vi.waitFor(() => expect(held).toBeDefined(), { timeout: 8_000 });
+
+		await runs.end({ run: 1 });
+		await spawning;
+
+		expect(types()).toEqual(['ended']);
+	});
+
+	it('answers one end, after spawned, for an end that arrives before the agent has been looked up', async () => {
+		const looked = Promise.withResolvers<void>();
+		const slowTable = async () => {
+			await looked.promise;
+			return processTable();
+		};
+		const { runs, order, collect, types } = directRuns({
+			processes: { processTable: slowTable, killTree }
+		});
+		const spawning = runs.spawn(order(1), collect);
+		await agentStarted();
+
+		const ending = runs.end({ run: 1 });
+		await sleep(200);
+		looked.resolve();
+		await Promise.all([spawning, ending]);
+
+		expect(types()).toEqual(['spawned', 'ended']);
+		await expectGone(agentPids());
+	});
+
+	it("never signals a tree for an agent whose PID is another process's when it is looked up", async () => {
+		const strangersTable = async () => {
+			await agentStarted();
+			await expectGone(agentPids());
+			const [pid] = agentPids();
+			return new Map([[pid, { pid, ppid: 1, pgrp: pid, started: 'later' }]]);
+		};
+		const kill = vi.fn(killTree);
+		const { runs, order, collect, types } = directRuns({
+			processes: { processTable: strangersTable, killTree: kill },
+			floor: {
+				studioOrigin: origin,
+				slots: 1,
+				envAllow: [],
+				workspaces: { app: { path: repo, unattended: true } },
+				agents: {
+					fake: {
+						command: process.execPath,
+						args: [
+							'-e',
+							`require('fs').writeFileSync(${JSON.stringify(marker)}, '' + process.pid)`
+						],
+						env: {}
+					}
+				}
+			}
+		});
+
+		await runs.spawn(order(1), collect);
+		await vi.waitFor(() => expect(types()).toContain('ended'), { timeout: 8_000 });
+
+		expect(kill).not.toHaveBeenCalled();
+	});
+
+	it('starts no second process for a run that is open already', async () => {
+		const { runs, order, collect, types } = directRuns();
+		await runs.spawn(order(1), collect);
+		await agentStarted();
+
+		await runs.spawn(order(1, 'KS-2'), collect);
+		await sleep(300);
+
+		expect(types()).toEqual(['spawned', 'refused']);
+		expect(agentPids()).toHaveLength(1);
+		await runs.endAll();
+	});
+
+	it('does not call all runs ended while one of their agents may still run', async () => {
+		const tree = stubbornTreeKill((result) => ({ ...result, degraded: true }));
+		const { runs, order, collect, types } = directRuns({ processes: tree.processes });
+		await runs.spawn(order(1), collect);
+
+		await expect(runs.endAll()).rejects.toMatchObject({ code: 'agent_may_still_run' });
+
+		expect(types()).toEqual(['spawned']);
+		tree.release();
+		await runs.endAll();
+		expect(types()).toEqual(['spawned', 'ended']);
+	});
+
+	it(
+		'passes on the output still in the pipe before the end of an agent that has exited',
+		{ timeout: 15_000 },
+		async () => {
+			const { runs, order, prompt, sent } = directRuns();
+			// studio takes nothing, so the output is held back from the first megabyte on
+			const stuck = (frame: RunnerFrame) => {
+				sent.push(frame);
+				return JSON.stringify(frame).length;
+			};
+			await runs.spawn(order(1), stuck);
+			const long = `say ${'y'.repeat(100_000)}`;
+
+			await prompt(1, ...Array<string>(11).fill(long), 'wait 500', 'say TAIL', 'exit 0');
+			await vi.waitFor(() => expect(sent.at(-1)!.type).toBe('ended'), { timeout: 8_000 });
+
+			expect(JSON.stringify(sent.at(-2))).toContain('TAIL');
+		}
+	);
+
+	it('ends a run that has more waiting for studio than it may hold', async () => {
+		const { runs, order, prompt, sent } = directRuns();
+		const hoarding = (frame: RunnerFrame) => {
+			sent.push(frame);
+			return 20 * 1024 * 1024;
+		};
+		await runs.spawn(order(1), hoarding);
+
+		prompt(1, 'say hello', 'hang');
+
+		await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ code: 'studio_not_reading' }), {
+			timeout: 8_000
+		});
+	});
+});
+
 describe('a side that does not read', () => {
 	const MiB = 1024 * 1024;
 
@@ -642,6 +829,16 @@ describe('the end of a run', () => {
 		expect(Date.now() - begin).toBeLessThanOrEqual(5_000);
 	});
 
+	it('starts the agent as the leader of its own process group, out of reach of a Ctrl+C', async () => {
+		await startMachine();
+		await openRun().spawned();
+		await agentStarted();
+
+		const table = (await processTable())!;
+
+		expect(table.get(agentPids()[0])!.pgrp).toBe(agentPids()[0]);
+	});
+
 	it('ends what an agent leaves behind that ends by itself', async () => {
 		await startMachine();
 		const run = openRun();
@@ -717,6 +914,20 @@ describe('the end of a run', () => {
 		expect(await run.ended).toMatchObject({ reason: 'killed', code: 'acp_message_too_large' });
 		await expectGone(agentPids());
 		expect(channel.connected().size).toBe(1);
+	});
+
+	it.each([
+		['a message the gate refuses as too deep', 'deep', 'acp_message_too_deep'],
+		['a gate that throws', 'say break the gate', 'gate_failed']
+	])('passes nothing on any more after %s', async (_case, command, code) => {
+		await startMachine();
+		const run = openRun();
+
+		await run.prompt(command, 'say afterwards', 'hang');
+
+		expect(await run.ended).toMatchObject({ reason: 'killed', code });
+		expect(run.said()).not.toContain('afterwards');
+		await expectGone(agentPids());
 	});
 
 	it('ends only the run whose gate throws, and the text of the error stays on the machine', async () => {

@@ -179,8 +179,7 @@ function livingTree(table: ProcessTable, agent: AgentProcess, memory: Memory): P
 
 async function remember(agent: AgentProcess, memory: Memory, ps?: () => Promise<string>) {
 	const table = await processTable(ps);
-	// forgotten meanwhile: a late look must not bring the record back
-	if (!table || memories.get(identity(agent)) !== memory) return;
+	if (!table) return;
 	memory.members = livingTree(table, agent, memory).filter((entry) => entry.pid !== agent.pid);
 }
 
