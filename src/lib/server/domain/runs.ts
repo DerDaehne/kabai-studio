@@ -194,8 +194,7 @@ export function createRun(
 		if (t.column_phase !== 'work') throw notInWork(t);
 		const profile = getProfile(db, r.profileId);
 		if (r.resumedFromRunId !== undefined) assertResumable(db, t, r.resumedFromRunId);
-		assertAdmitted(db, t, r.resumedFromRunId);
-		if (profile.executor === 'acp') assertWorkspaceFits(db, t, profile);
+		assertAdmitted(db, t, profile, r.resumedFromRunId);
 		const trigger = r.resumedFromRunId === undefined ? (r.trigger ?? 'manual') : 'resume';
 		const priority = derivePriority(db, t.id, t.column_id, trigger);
 		const notBefore = r.notBefore === undefined ? null : canonicalTime(r.notBefore);
@@ -262,9 +261,10 @@ const hasOpenQuestion = (db: DatabaseSync, ticketId: number) =>
 		.prepare(`SELECT 1 FROM questions q WHERE q.ticket_id = ? AND ${OPEN_QUESTION}`)
 		.get(ticketId) !== undefined;
 
-function assertAdmitted(db: DatabaseSync, t: Ticket, resumedFromRunId?: number) {
+function assertAdmitted(db: DatabaseSync, t: Ticket, profile: Profile, resumedFromRunId?: number) {
 	assertNoPendingRun(db, t, resumedFromRunId);
 	assertNoOpenQuestion(db, t);
+	if (profile.executor === 'acp') assertWorkspaceFits(db, t, profile);
 }
 
 function assertNoOpenQuestion(db: DatabaseSync, t: Ticket) {
