@@ -1,6 +1,7 @@
 // Agent runs over the real channel: studio's end against the real `runner start`, and against a raw socket where a
 // machine must misbehave.
 import { randomBytes } from 'node:crypto';
+import { getEventListeners } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { migrate, openDb } from './db';
 import { issuePairingCode, pairRunner } from './domain/runners';
 import { subscribe } from './events';
 import { createRunnerChannel, type RunnerChannel } from './runner-channel';
-import { END_GRACE_MS, LOSS_GRACE_MS } from './runner-channel-runs';
+import { ConnectionRuns, END_GRACE_MS, LOSS_GRACE_MS } from './runner-channel-runs';
 import { CREDENTIAL_FILE, FLOOR_FILE } from './runner-pair';
 import {
 	CLOSE,
@@ -402,6 +403,7 @@ describe('what the frame parser lets through', () => {
 		['a spawned without a base', { ...spawned, base: undefined }],
 		['a base that is no commit hash', { ...spawned, base: 'main' }],
 		['a base one character short', { ...spawned, base: 'a'.repeat(39) }],
+		['a base with text behind the hash', { ...spawned, base: `${BASE} && x` }],
 		['a code of 65 characters', refused('a'.repeat(65))],
 		['a code with a tail', refused('ok then')]
 	])('rejects %s', (_label, frame) => {
@@ -618,5 +620,40 @@ describe('a machine that does not report the end', () => {
 		await expect(run.ended).rejects.toMatchObject({ code: 'runner_unresponsive' });
 		while (machine.received.at(-1)?.type !== 'end')
 			await new Promise((resolve) => setImmediate(resolve));
+	});
+});
+
+describe('the timer and abort listener of a run', () => {
+	afterEach(() => vi.useRealTimers());
+
+	function openAlone() {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const runs = new ConnectionRuns('workstation', () => {});
+		const abort = new AbortController();
+		const run = runs.open(order(), { onMessage: () => {}, signal: abort.signal });
+		return { runs, run, abort };
+	}
+
+	it('keeps the first deadline when the connection is lost after end()', async () => {
+		const { runs, run } = openAlone();
+		run.end();
+		vi.advanceTimersByTime(END_GRACE_MS - 1);
+
+		runs.lose();
+		vi.advanceTimersByTime(1);
+
+		expect(vi.getTimerCount()).toBe(0);
+		await expect(run.ended).rejects.toMatchObject({ code: 'runner_unresponsive' });
+	});
+
+	it('are both gone once the run has ended', () => {
+		const { runs, run, abort } = openAlone();
+		run.end();
+		expect(vi.getTimerCount()).toBe(1);
+
+		runs.receive({ type: 'ended', run: 7, reason: 'killed', exitCode: null, stderrTail: '' });
+
+		expect(vi.getTimerCount()).toBe(0);
+		expect(getEventListeners(abort.signal, 'abort')).toEqual([]);
 	});
 });
