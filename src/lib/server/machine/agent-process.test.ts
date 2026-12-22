@@ -2,7 +2,15 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanOutput, MCP_TIMEOUT_MS, readLines, studioMcpAnswers } from './agent-process';
+import {
+	agentEnvironment,
+	cleanOutput,
+	FALLBACK_IDENTITY,
+	MCP_TIMEOUT_MS,
+	readLines,
+	secretValues,
+	studioMcpAnswers
+} from './agent-process';
 
 const never = new AbortController().signal;
 
@@ -65,6 +73,24 @@ describe('the lines of an agent', () => {
 
 		expect(lines).toEqual(['ok']);
 		expect(tooLong).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('the values that are kept out of the error output', () => {
+	it('include a secret the runner passes on under a name like the forced ones', () => {
+		const agent = { command: 'agent', args: [], env: {} };
+		const env = agentEnvironment(
+			{ GIT_TOKEN: 'git-token-value', GITHUB_TOKEN: 'hub-token-value' },
+			['GIT_TOKEN', 'GITHUB_TOKEN'],
+			agent,
+			FALLBACK_IDENTITY
+		);
+
+		expect(secretValues(env, agent)).toEqual(
+			expect.arrayContaining(['git-token-value', 'hub-token-value'])
+		);
+		expect(secretValues(env, agent)).not.toContain('/dev/null');
+		expect(secretValues(env, agent)).toContain(env.OPENCODE_SERVER_PASSWORD);
 	});
 });
 

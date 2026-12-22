@@ -38,6 +38,21 @@ function withoutRelativePaths(env: Record<string, string>): Record<string, strin
 	return absolute ? { ...rest, PATH: absolute } : rest;
 }
 
+/** What every agent gets on top; nothing overrides it. */
+function forcedEnvironment(identity: Identity) {
+	return {
+		OPENCODE_DISABLE_CLAUDE_CODE: '1',
+		CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+		GIT_CONFIG_GLOBAL: '/dev/null',
+		GIT_CONFIG_NOSYSTEM: '1',
+		GIT_TERMINAL_PROMPT: '0',
+		GIT_AUTHOR_NAME: identity.name,
+		GIT_AUTHOR_EMAIL: identity.email,
+		GIT_COMMITTER_NAME: identity.name,
+		GIT_COMMITTER_EMAIL: identity.email
+	};
+}
+
 /** Only what runner.json allows of the runner's environment, then the agent's own, then what nothing overrides. */
 export function agentEnvironment(
 	runnerEnv: Env,
@@ -53,15 +68,7 @@ export function agentEnvironment(
 		...Object.fromEntries(allowed),
 		...agent.env,
 		OPENCODE_SERVER_PASSWORD: randomBytes(32).toString('base64url'),
-		OPENCODE_DISABLE_CLAUDE_CODE: '1',
-		CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-		GIT_CONFIG_GLOBAL: '/dev/null',
-		GIT_CONFIG_NOSYSTEM: '1',
-		GIT_TERMINAL_PROMPT: '0',
-		GIT_AUTHOR_NAME: identity.name,
-		GIT_AUTHOR_EMAIL: identity.email,
-		GIT_COMMITTER_NAME: identity.name,
-		GIT_COMMITTER_EMAIL: identity.email
+		...forcedEnvironment(identity)
 	});
 }
 
@@ -147,11 +154,11 @@ const ABSOLUTE_PATH = /(?<![\p{L}\p{N}_.~/>\]-])\/[\p{L}\p{N}_.@+-]+(?:\/[\p{L}\
 
 /** The values of the agent's environment that are not to be quoted: all but the harmless ones every agent gets. */
 export function secretValues(env: Record<string, string>, agent: AgentCommand): string[] {
-	const passedOn = Object.entries(env).filter(
-		([name]) =>
-			!DEFAULT_ENV_ALLOW.includes(name) &&
-			!/^(GIT_|OPENCODE_DISABLE|CLAUDE_CODE_DISABLE)/.test(name)
-	);
+	const harmless = new Set([
+		...DEFAULT_ENV_ALLOW,
+		...Object.keys(forcedEnvironment(FALLBACK_IDENTITY))
+	]);
+	const passedOn = Object.entries(env).filter(([name]) => !harmless.has(name));
 	return [...passedOn.map(([, value]) => value), ...Object.values(agent.env)].filter(
 		(value) => value.length >= MIN_SECRET_LENGTH
 	);
