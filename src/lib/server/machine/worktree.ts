@@ -47,10 +47,10 @@ const RUNS_ON_CHECKOUT =
 	/^(filter\..*\.(smudge|process)|includeif\..*\.path|lfs\.customtransfer\..*|lfs\.standalonetransferagent|lfs\.extension\..*)$/s;
 const GIT_LFS_FILTER = /^git-lfs (smudge( --skip)? -- %f|filter-process( --skip)?)$/;
 /**
- * Every hook event the git calls here can fire. Switching off the event also covers hooks in configuration that only
- * git sees once it works inside the new worktree.
+ * Hook events git fires with the new worktree's configuration, which may define hooks the workspace never shows.
+ * post-checkout runs with the workspace's configuration, so switching hooks off by name covers it.
  */
-const HOOK_EVENTS = ['post-checkout', 'post-index-change', 'reference-transaction'];
+const HOOK_EVENTS = ['post-index-change', 'reference-transaction'];
 
 const run = promisify(execFile);
 
@@ -111,7 +111,7 @@ async function settings(cwd: string, pattern: string): Promise<Setting[]> {
 	return found;
 }
 
-/** Hooks defined in the configuration ignore core.hooksPath; git without per-event switches needs each one off. */
+/** Hooks defined in the configuration ignore core.hooksPath and have to be switched off one by one. */
 async function disabledConfigHooks(cwd: string): Promise<[string, string][]> {
 	const hooks = await settings(cwd, '^hook\\.');
 	const names = hooks.flatMap(({ key }) => /^hook\.(.*)\.(command|event)$/s.exec(key)?.[1] ?? []);
@@ -189,7 +189,7 @@ async function repositoryOf(workspacePath: string): Promise<string> {
 	});
 	const [topLevel, commonDir] = output.split('\n');
 	if (topLevel !== (await realpath(workspacePath))) throw notARepo;
-	return realpath(commonDir);
+	return commonDir;
 }
 
 async function headCommit(workspacePath: string): Promise<string> {

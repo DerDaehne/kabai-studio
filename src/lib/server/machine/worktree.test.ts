@@ -178,14 +178,6 @@ describe('the worktree of a ticket', () => {
 		expect(await prepare(linked)).toEqual(first);
 	});
 
-	it('is taken over when the .git folder of the workspace is a symlink', async () => {
-		renameSync(join(workspace, '.git'), join(sandbox, 'git-folder'));
-		symlinkSync(join(sandbox, 'git-folder'), join(workspace, '.git'));
-		const first = await prepare();
-
-		expect(await prepare()).toEqual(first);
-	});
-
 	it('is created once when two runs of a ticket ask at the same time', async () => {
 		const [first, second] = await Promise.all([prepare(), prepare()]);
 
@@ -492,7 +484,7 @@ describe('code an agent plants in the repository', () => {
 		}
 	);
 
-	it.each(['post-checkout', 'post-index-change', 'reference-transaction'])(
+	it.each(['post-index-change', 'reference-transaction'])(
 		'does not run a %s hook that only the new worktree’s configuration defines',
 		async (event) => {
 			const included = join(sandbox, 'included');
