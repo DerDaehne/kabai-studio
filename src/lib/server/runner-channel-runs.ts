@@ -1,28 +1,40 @@
-// The runs studio has opened on one connection of a machine, and what becomes of them when it is lost.
+// The runs studio has opened on one connection of a machine, and how each of them settles.
 import { DomainError } from './domain/error';
-import type {
-	AcpMessage,
-	EndedFrame,
-	RefusedFrame,
-	RunnerFrame,
-	ServerFrame,
-	SpawnOrder,
-	SpawnedFrame
+import {
+	DEAD_MAN_GRACE_MS,
+	DEAD_MAN_MS,
+	type AcpMessage,
+	type EndedFrame,
+	type RefusedFrame,
+	type RunnerFrame,
+	type ServerFrame,
+	type SpawnOrder,
+	type SpawnedFrame
 } from './runner-protocol';
 
+/** How long a machine has to report the end of a run after `end()` or an abort. */
+export const END_GRACE_MS = 10_000;
+/** How long a lost run stays open: past the deadline by which the server has failed it with its own reason. */
+export const LOSS_GRACE_MS = DEAD_MAN_MS + DEAD_MAN_GRACE_MS + 5_000;
+
 export type RunEnd = EndedFrame | RefusedFrame;
+
+export type RunHooks = {
+	onMessage: (message: AcpMessage, inWorktree?: boolean) => void;
+	/** The run is over for studio: `ended` then settles within `END_GRACE_MS`, whatever the machine does. */
+	signal: AbortSignal;
+};
 
 export type MachineRun = {
 	/** The end itself when the run ends without having spawned. */
 	spawned: Promise<SpawnedFrame | RunEnd>;
 	/**
-	 * Both promises reject with `runner_disconnected` once the connection is lost and either the machine is back or `end()`
-	 * is called; until then whoever watches the machine decides how the run ends.
+	 * Settles for good: with the machine's `ended` or `refused`, or rejected with `runner_disconnected` (lost connection,
+	 * at the latest after `LOSS_GRACE_MS`) or `runner_unresponsive` (no answer within `END_GRACE_MS`).
 	 */
 	ended: Promise<RunEnd>;
 	send: (message: AcpMessage) => void;
-	onMessage: (listener: (message: AcpMessage, inWorktree?: boolean) => void) => void;
-	/** Asks the machine to end the agent; `ended` settles when it has. */
+	/** Asks the machine to end the agent. */
 	end: () => void;
 };
 
@@ -33,11 +45,20 @@ export const disconnected = (machine: string) =>
 		'Rechner wieder verbinden (dort `kabai-studio runner start`) und den Run neu starten.'
 	);
 
+const unresponsive = (machine: string) =>
+	new DomainError(
+		'runner_unresponsive',
+		`Rechner „${machine}“ hat das Ende des Runs nicht gemeldet.`,
+		'Dort `kabai-studio runner start` neu starten und den Run neu starten.'
+	);
+
 type OpenRun = {
 	spawned: PromiseWithResolvers<SpawnedFrame | RunEnd>;
 	ended: PromiseWithResolvers<RunEnd>;
-	listener?: (message: AcpMessage, inWorktree?: boolean) => void;
+	hooks: RunHooks;
+	onAbort: () => void;
 	hasSpawned: boolean;
+	timer?: ReturnType<typeof setTimeout>;
 };
 
 export class ConnectionRuns {
@@ -51,24 +72,17 @@ export class ConnectionRuns {
 		this.transmit = transmit;
 	}
 
-	open(order: SpawnOrder): MachineRun {
-		const run: OpenRun = {
-			spawned: Promise.withResolvers(),
-			ended: Promise.withResolvers(),
-			hasSpawned: false
-		};
-		// a caller may await only one of the two; the other's rejection must not take the server down
-		run.spawned.promise.catch(() => {});
-		run.ended.promise.catch(() => {});
-		this.openRuns.set(order.run, run);
-		this.transmit({ type: 'spawn', ...order });
+	open(order: SpawnOrder, hooks: RunHooks): MachineRun {
 		const id = order.run;
+		hooks.signal.throwIfAborted();
+		if (this.openRuns.has(id)) throw new Error(`run ${id} is already open on this machine`);
+		const run = this.track(id, hooks);
+		this.transmit({ type: 'spawn', ...order });
 		return {
 			spawned: run.spawned.promise,
 			ended: run.ended.promise,
 			send: (message) => this.sendTo(id, { type: 'acp', run: id, message }),
-			onMessage: (listener) => (run.listener = listener),
-			end: () => (this.isLost ? this.fail() : this.sendTo(id, { type: 'end', run: id }))
+			end: () => this.end(id)
 		};
 	}
 
@@ -76,27 +90,82 @@ export class ConnectionRuns {
 	receive(frame: RunnerFrame) {
 		const run = this.openRuns.get(frame.run);
 		if (!run) return;
-		if (frame.type === 'acp') return run.listener?.(frame.message, frame.inWorktree);
+		if (frame.type === 'acp') return run.hooks.onMessage(frame.message, frame.inWorktree);
 		if (frame.type === 'spawned') {
 			run.hasSpawned = true;
 			return run.spawned.resolve(frame);
 		}
 		if (frame.type === 'refused' && run.hasSpawned) return;
-		this.openRuns.delete(frame.run);
+		this.forget(frame.run, run);
 		run.spawned.resolve(frame);
 		run.ended.resolve(frame);
 	}
 
+	/** The connection is gone: nothing more arrives, so every run now only waits for someone to say why it ends. */
 	lose() {
 		this.isLost = true;
+		for (const [id, run] of this.openRuns) {
+			if (run.hooks.signal.aborted) this.reject(id, disconnected(this.machine));
+			else this.expire(id, LOSS_GRACE_MS, disconnected(this.machine));
+		}
 	}
 
+	/** Rejects what is still open of a lost connection. */
 	fail() {
-		for (const run of this.openRuns.values()) {
-			run.spawned.reject(disconnected(this.machine));
-			run.ended.reject(disconnected(this.machine));
-		}
-		this.openRuns.clear();
+		for (const id of this.openRuns.keys()) this.reject(id, disconnected(this.machine));
+	}
+
+	private track(id: number, hooks: RunHooks): OpenRun {
+		const run: OpenRun = {
+			spawned: Promise.withResolvers(),
+			ended: Promise.withResolvers(),
+			hooks,
+			onAbort: () => this.abandon(id),
+			hasSpawned: false
+		};
+		// a caller may await only one of the two; the other's rejection must not take the server down
+		run.spawned.promise.catch(() => {});
+		run.ended.promise.catch(() => {});
+		hooks.signal.addEventListener('abort', run.onAbort, { once: true });
+		this.openRuns.set(id, run);
+		return run;
+	}
+
+	private end(id: number) {
+		if (this.isLost) return this.reject(id, disconnected(this.machine));
+		this.sendTo(id, { type: 'end', run: id });
+		this.abandon(id);
+	}
+
+	/** Studio is done with the run: the machine gets a moment to report the end, then the run is given up. */
+	private abandon(id: number) {
+		if (this.isLost) return this.reject(id, disconnected(this.machine));
+		this.expire(id, END_GRACE_MS, unresponsive(this.machine));
+	}
+
+	// the first deadline stands: a later `end()` or loss never lengthens it
+	private expire(id: number, ms: number, error: DomainError) {
+		const run = this.openRuns.get(id);
+		if (!run) return;
+		run.timer ??= setTimeout(() => {
+			this.sendTo(id, { type: 'end', run: id });
+			this.reject(id, error);
+		}, ms);
+		run.timer.unref();
+	}
+
+	private reject(id: number, error: DomainError) {
+		const run = this.openRuns.get(id);
+		if (!run) return;
+		this.forget(id, run);
+		run.spawned.reject(error);
+		run.ended.reject(error);
+	}
+
+	private forget(id: number, run: OpenRun) {
+		clearTimeout(run.timer);
+		run.hooks.signal.removeEventListener('abort', run.onAbort);
+		this.openRuns.delete(id);
 	}
 
 	private sendTo(id: number, frame: ServerFrame) {

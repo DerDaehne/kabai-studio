@@ -7,7 +7,12 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { isLoopbackHost } from './auth';
 import { runnerByCredential } from './domain/runners';
 import { publish } from './events';
-import { ConnectionRuns, disconnected, type MachineRun } from './runner-channel-runs';
+import {
+	ConnectionRuns,
+	disconnected,
+	type MachineRun,
+	type RunHooks
+} from './runner-channel-runs';
 import {
 	CLOSE,
 	DEAD_AFTER_MS,
@@ -37,7 +42,7 @@ export type RunnerChannel = {
 	handleUpgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 	connected: () => ReadonlyMap<string, ConnectedRunner>;
 	/** Starts a run on a connected machine; throws `runner_disconnected` when it is not connected. */
-	openRun: (machine: string, spawn: SpawnOrder) => MachineRun;
+	openRun: (machine: string, spawn: SpawnOrder, hooks: RunHooks) => MachineRun;
 	/** Closes the open socket of a runner whose credential was just revoked. */
 	revoke: (name: string) => void;
 	close: () => void;
@@ -105,8 +110,8 @@ class Channel implements RunnerChannel {
 	private readonly sockets = new Map<string, WebSocket>();
 	/** The runs opened on the registered socket of each machine. */
 	private readonly runs = new Map<string, ConnectionRuns>();
-	/** Runs of lost connections; their promises stay open until the loss has been dealt with. */
-	private readonly lost = new Map<string, ConnectionRuns[]>();
+	/** The runs of the last lost connection of each machine, to be rejected once the machine is back. */
+	private readonly lost = new Map<string, ConnectionRuns>();
 	/** Every socket past the upgrade, registered or not, with the machine it belongs to. */
 	private readonly open = new Map<WebSocket, string>();
 	private readonly db: DatabaseSync;
@@ -119,10 +124,10 @@ class Channel implements RunnerChannel {
 
 	connected = () => this.runners;
 
-	openRun = (machine: string, spawn: SpawnOrder): MachineRun => {
+	openRun = (machine: string, spawn: SpawnOrder, hooks: RunHooks): MachineRun => {
 		const runs = this.runs.get(machine);
 		if (!runs) throw disconnected(machine);
-		return runs.open(spawn);
+		return runs.open(spawn, hooks);
 	};
 
 	// An arrow property, because it is handed to server.on('upgrade') detached from this object.
@@ -250,7 +255,7 @@ class Channel implements RunnerChannel {
 		this.touchLastSeen(name);
 		publish({ type: 'machine.connected', actor: { kind: 'system' }, name });
 		// only now: the listeners above have ended these runs, so their executors' rejections change nothing
-		this.lost.get(name)?.forEach((runs) => runs.fail());
+		this.lost.get(name)?.fail();
 		this.lost.delete(name);
 		socket.send(JSON.stringify({ type: 'welcome', name }));
 	}
@@ -269,7 +274,7 @@ class Channel implements RunnerChannel {
 		if (!runs) return;
 		this.runs.delete(name);
 		runs.lose();
-		this.lost.set(name, [...(this.lost.get(name) ?? []), runs]);
+		this.lost.set(name, runs);
 	}
 }
 

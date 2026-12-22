@@ -526,11 +526,17 @@ describe('a run that talks to its machine', () => {
 		const executor: Executor = {
 			execute: async (run, io) => {
 				const order = { run: run.id, workspace: 'site', ticket: 'STU-1', agent: 'claude' };
-				const machine = channel.openRun(MACHINE, { ...order, token: run.token });
-				machine.onMessage((message) => {
-					received.push(message);
-					io.emit({ type: 'message', payload: { text: String(message.text) } });
-				});
+				const machine = channel.openRun(
+					MACHINE,
+					{ ...order, token: run.token },
+					{
+						onMessage: (message) => {
+							received.push(message);
+							io.emit({ type: 'message', payload: { text: String(message.text) } });
+						},
+						signal: io.signal
+					}
+				);
 				await machine.ended;
 				return { ending: 'end_turn' };
 			}
