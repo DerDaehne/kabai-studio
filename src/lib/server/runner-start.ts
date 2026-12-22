@@ -28,7 +28,7 @@ import {
 	type ServerFrame,
 	type SpawnFrame
 } from './runner-protocol.ts';
-import { killTree, processTable } from './tree-kill.ts';
+import { killTree, processTable, type watchTree } from './tree-kill.ts';
 
 const MAX_REFUSAL_BODY = 4096;
 export const MIN_BACKOFF_MS = 1_000;
@@ -72,7 +72,11 @@ export type StartContext = {
 	processes?: Processes;
 };
 
-export type Processes = { killTree: typeof killTree; processTable: typeof processTable };
+export type Processes = {
+	killTree: typeof killTree;
+	processTable: typeof processTable;
+	watchTree?: typeof watchTree;
+};
 
 type Say = (key: MessageKey, params?: Record<string, string | number>) => string;
 type Credential = { studioOrigin: string; name: string; credential: string };

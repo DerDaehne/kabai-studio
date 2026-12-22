@@ -17,7 +17,7 @@ import { createRunnerChannel, type RunnerChannel } from '../runner-channel';
 import type { RunEnd } from '../runner-channel-runs';
 import { CREDENTIAL_FILE, FLOOR_FILE } from '../runner-pair';
 import { runnerStartCommand, type StartContext } from '../runner-start';
-import { killTree, processTable, type TreeKill } from '../tree-kill';
+import { killTree, processTable, watchTree, type TreeKill } from '../tree-kill';
 import { createAgentRuns, type AgentRunsContext } from './agent-runs';
 
 // no input makes the real gate throw, so this one does when the agent says so
@@ -840,10 +840,15 @@ describe('the end of a run', () => {
 	});
 
 	it('ends what an agent leaves behind that ends by itself', async () => {
-		await startMachine();
+		const often = {
+			processTable,
+			killTree: (...[agent]: Parameters<typeof killTree>) => killTree(agent, { graceMs: 200 }),
+			watchTree: (...[agent]: Parameters<typeof watchTree>) => watchTree(agent, { intervalMs: 50 })
+		};
+		await startMachine({}, { processes: often });
 		const run = openRun();
-		// longer than one look at the tree
-		await run.prompt('child', 'detached', 'wait 2500', 'exit 3');
+		// ten looks at the tree
+		await run.prompt('child', 'detached', 'wait 500', 'exit 3');
 		const pids = await run.children(2);
 
 		expect(await run.ended).toMatchObject({ reason: 'exited', exitCode: 3 });

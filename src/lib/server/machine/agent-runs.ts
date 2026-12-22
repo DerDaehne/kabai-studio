@@ -323,7 +323,7 @@ class MachineRuns implements AgentRuns {
 		live.process = { pid, started: entry?.started ?? '' };
 		if (!entry) return;
 		this.context.agents.set(pid, entry.started);
-		watchTree(entry);
+		(this.context.processes.watchTree ?? watchTree)(entry);
 	}
 
 	private fromAgent(run: Run, line: string) {
