@@ -484,7 +484,7 @@ export const de: Catalogue = {
 	'start.ops.finished': 'zuletzt beendet',
 	'start.ops.finishedEmpty': 'Noch kein beendeter Durchlauf.',
 	'start.ops.wayOut': 'Ausweg: {text}',
-	'start.trace.empty': 'Kein Agent arbeitet. Sobald einer arbeitet, siehst du hier seine Schritte.',
+	'start.trace.empty': 'Sobald ein Agent arbeitet, siehst du hier seine Schritte.',
 	'start.trace.runtime': 'läuft seit {time}',
 	'start.trace.noSteps': 'noch kein Schritt',
 	'start.trace.step': 'Schritt {number}',

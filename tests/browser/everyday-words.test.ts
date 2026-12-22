@@ -217,7 +217,7 @@ test('g a and g t open the activity, and the key overview shows both', async ({ 
 	}
 	await page.keyboard.press('?');
 	const hint = page.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Aktivität' });
-	await expect(hint.first()).toContainText(/g\s*a[\s\S]*g\s*t/);
+	await expect(hint).toContainText([/g\s*a[\s\S]*g\s*t/]);
 });
 
 const STARTS = [
@@ -237,8 +237,8 @@ for (const { typed, listed } of STARTS) {
 		await open(page, ticket.path);
 
 		await command(page, typed);
-		const first = page.getByRole('listbox').getByRole('option').first();
-		await expect(first).toContainText(listed);
+		const chosen = page.getByRole('listbox').getByRole('option', { selected: true });
+		await expect(chosen).toContainText(listed);
 		await expect(page.getByRole('listbox')).not.toContainText(/:run\b/);
 		await page.keyboard.press('Enter');
 

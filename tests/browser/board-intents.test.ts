@@ -83,7 +83,9 @@ test('s starts the selected ticket, it moves into a work step and a run is queue
 		expect(runsOf(db, first.id)).toBe(1);
 		expect(phaseOf(db, first.id)).toBe('work');
 
-		await rowIn(page, 'Offen', byButton).getByRole('button', { name: /^Los/ }).click();
+		await rowIn(page, 'Offen', byButton)
+			.getByRole('button', { name: /^Starten/ })
+			.click();
 		await expect(page.getByText(`${second.ref} gestartet`)).toBeVisible();
 		expect(runsOf(db, second.id)).toBe(1);
 		expect(phaseOf(db, second.id)).toBe('work');
@@ -284,7 +286,7 @@ test('a ticket waiting for an answer offers Antworten, which opens the Run-Akte,
 	try {
 		await open(page, '/board');
 		const row = rowIn(page, 'Wartet auf dich', title);
-		await expect(row.getByRole('button', { name: /^Los/ })).toHaveCount(0);
+		await expect(row.getByRole('button', { name: /^Starten/ })).toHaveCount(0);
 		await row.getByRole('button', { name: /^Antworten/ }).click();
 		await expect(page).toHaveURL(new RegExp(`/p/${PROJECT.key}/t/${ticket.number}$`, 'i'));
 	} finally {

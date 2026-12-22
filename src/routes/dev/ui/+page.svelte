@@ -195,7 +195,7 @@
 	const questions = [
 		'Shell-Freigabe für npm install?',
 		'Migration 004 erneut starten?',
-		'Review-Ergebnis von STU-35 abnehmen?'
+		'Review-Ergebnis von STU-35 freigeben?'
 	];
 	let question = $state(0);
 	let undoing = $state(false);
@@ -490,7 +490,7 @@
 	<section aria-labelledby="h-actions">
 		<h2 id="h-actions">Aktionen</h2>
 		<div class="row">
-			<Button variant="primary">Run starten</Button>
+			<Button variant="primary">Durchlauf starten</Button>
 			<Button>Freigeben</Button>
 			<Button variant="ghost">Abbrechen</Button>
 			<Button variant="danger">Ticket löschen</Button>
@@ -565,7 +565,7 @@
 						value="http://localhost:8080/v1"
 					/>{/snippet}
 			</FormField>
-			<FormField label="Rollen-Prompt" hint="Wird jedem Run in dieser Spalte vorangestellt.">
+			<FormField label="Rollen-Prompt" hint="Wird jedem Durchlauf in dieser Spalte vorangestellt.">
 				{#snippet children(a)}<textarea {...a} rows="3" placeholder="Du bist Developer …"
 					></textarea>{/snippet}
 			</FormField>
@@ -577,13 +577,15 @@
 		<div class="row">
 			<Button onclick={() => (dialogOpen = true)}>Dialog öffnen</Button>
 			<Button onclick={() => (sheetOpen = true)}>Sheet öffnen</Button>
-			<Button variant="ghost" onclick={() => toast('Run STU-41 gestartet')}>Info-Meldung</Button>
+			<Button variant="ghost" onclick={() => toast('Durchlauf STU-41 gestartet')}>
+				Info-Meldung
+			</Button>
 			<Button variant="ghost" onclick={() => toast('Ticket nach Review verschoben', 'success')}>
 				Erfolg
 			</Button>
 			<Button
 				variant="ghost"
-				onclick={() => toast('Run STU-37 fehlgeschlagen: Migration bricht ab', 'error')}
+				onclick={() => toast('Durchlauf STU-37 fehlgeschlagen: Migration bricht ab', 'error')}
 			>
 				Fehler
 			</Button>
@@ -633,7 +635,7 @@
 	}
 	variant="sheet"
 	dirty={sheetNote !== ''}
-	title="Notiz zum Run"
+	title="Notiz zum Durchlauf"
 >
 	<FormField label="Notiz" optional hint="Erscheint als Kommentar am Ticket.">
 		{#snippet children(a)}<textarea {...a} rows="3" bind:value={sheetNote}></textarea>{/snippet}

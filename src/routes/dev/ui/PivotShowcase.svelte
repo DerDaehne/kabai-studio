@@ -4,7 +4,7 @@
 	import Tag from '#lib/ui/rekta/Tag.svelte';
 	import type { Tone } from '#lib/ui/rekta/tone.ts';
 
-	// Takt's facets with made-up runs; "fertig" is long enough to scroll inside itself in the panorama.
+	// The activity view's facets with made-up runs; "fertig" is long enough to scroll inside itself in the panorama.
 	type Run = { key: string; title: string };
 	const runsOf = (prefix: string, count: number, title: string): Run[] =>
 		Array.from({ length: count }, (_, index) => ({
@@ -41,7 +41,7 @@
 		</label>
 		<p class="muted" role="status">Gemeldete Wechsel: {reported.join(', ') || 'keine'}</p>
 	</div>
-	<Pivot {facets} bind:active onchange={(id) => reported.push(id)} label="Takt-Facetten">
+	<Pivot {facets} bind:active onchange={(id) => reported.push(id)} label="Aktivität-Facetten">
 		{#snippet panel(facet)}
 			{@const group = runs[facet.id]}
 			<HairlineList items={group.runs} label="Runs: {facet.label}">

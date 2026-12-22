@@ -93,7 +93,7 @@ test("the turnstile turns out and in on Rekta's two turn curves and keeps its du
 	});
 	await page
 		.getByRole('navigation', { name: 'Ansichten' })
-		.getByRole('link', { name: /^takt/i })
+		.getByRole('link', { name: /^aktivität/i })
 		.click();
 	await expect(page).toHaveURL('/activity');
 	const turnstile = () =>

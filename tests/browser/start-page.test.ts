@@ -309,7 +309,7 @@ test.describe('at 1440 px', () => {
 		);
 
 		const row = section(page, 'status').getByRole('listitem').filter({ hasText: ticket.ref });
-		await expect(row).toContainText(`frühester Start ${expected}`);
+		await expect(row).toContainText(`startet frühestens ${expected}`);
 	});
 
 	test('Enter opens the Run-Akte of the focused tile and k moves back up a tile', async ({

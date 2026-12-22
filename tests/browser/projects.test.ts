@@ -120,7 +120,7 @@ test('every variant option shows its sentence, linked as its accessible descript
 		const description = page.locator(`#variant-${variant}-description`);
 		await expect(description).toBeVisible();
 		await expect(radio).toHaveAttribute('aria-describedby', `variant-${variant}-description`);
-		await expect(radio).toHaveAccessibleDescription(/bevor du abnimmst/);
+		await expect(radio).toHaveAccessibleDescription(/bevor du es freigibst/);
 	}
 	await expect(page.getByRole('radio', { name: 'Software' })).toBeChecked();
 });

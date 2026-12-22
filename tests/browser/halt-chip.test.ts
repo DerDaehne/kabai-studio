@@ -54,7 +54,7 @@ test('the stop chip appears after :stop at every width and disappears with a toa
 	await queueRun(db, page, ticket.id, fakeModel);
 	await expect(runnerOf(page)).toHaveText('arbeitet');
 
-	await confirmCommand(page, 'stop', 'Alle Agents stoppen?');
+	await confirmCommand(page, 'stop', 'Alles stoppen?');
 
 	// A phone tab opened only after the halt: its layout load, not a live event, must carry the halted state.
 	const phoneContext = await browser.newContext({ viewport: { width: 375, height: 667 } });

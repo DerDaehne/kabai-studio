@@ -474,7 +474,7 @@ export const en = {
 	'start.ops.finished': 'recently finished',
 	'start.ops.finishedEmpty': 'No finished run yet.',
 	'start.ops.wayOut': 'Way out: {text}',
-	'start.trace.empty': 'No agent is working. Once one does, its steps appear here.',
+	'start.trace.empty': 'Once an agent is working, its steps appear here.',
 	'start.trace.runtime': 'running for {time}',
 	'start.trace.noSteps': 'no step yet',
 	'start.trace.step': 'step {number}',

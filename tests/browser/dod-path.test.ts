@@ -217,7 +217,7 @@ async function expectStuckRunRecovers(
 	await expect(link).toBeVisible();
 	await activate(link);
 	await expect(page).toHaveURL(new RegExp(`${ticket.path}\\?run=\\d+$`));
-	await expect(page.getByRole('button', { name: 'Starten (:run)' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Starten (:starten)' })).toBeVisible();
 }
 
 /** Answers the queued question and returns the asking run's id, to target its resume row precisely afterwards. */
@@ -261,7 +261,7 @@ async function exerciseKillSwitch(page: Page, model: FakeModel) {
 		page.locator('.rk-banner-live', { hasText: /Angehalten\s+\d+ pausiert/ })
 	).toBeHidden();
 
-	await confirmCommand(page, 'stop', 'Alle Agents stoppen?');
+	await confirmCommand(page, 'stop', 'Alles stoppen?');
 	await expect(
 		page.locator('.rk-banner-live', { hasText: /Gestoppt\s+\d+ wartend/ })
 	).toBeVisible();
@@ -310,7 +310,7 @@ test.describe('on a phone', () => {
 
 		scriptStuckRun(fakeModel);
 		fakeModel.reply({ text: 'Nothing changed yet; the ticket stays where it is.' });
-		await tapVisible(page.getByRole('button', { name: 'Starten (:run)' }));
+		await tapVisible(page.getByRole('button', { name: 'Starten (:starten)' }));
 		await expect(tabsOf(page).first()).toContainText(/Durchlauf \d+/);
 		await expectStuckRunRecovers(page, ticket, tapVisible, async () => {
 			await tapVisible(
@@ -350,7 +350,7 @@ async function askAndAnswerQuestionByTap(
 	model.reply({
 		call: { name: 'request_human', args: { question: QUESTION, options: [{ label: 'Jetzt' }] } }
 	});
-	await tapVisible(page.getByRole('button', { name: 'Starten (:run)' }));
+	await tapVisible(page.getByRole('button', { name: 'Starten (:starten)' }));
 	await expect(spurOf(page)).toContainText('wartet auf deine Antwort', LIVE);
 	const askingRunId = newestRunId(db, ticket.id);
 
@@ -379,7 +379,7 @@ async function exerciseKillSwitchByTap(page: Page, model: FakeModel) {
 	await tapVisible(tabsOf(page).getByRole('button', { name: 'Fortsetzen' }));
 	await expect(spur).not.toContainText('angehalten');
 
-	await confirmCommand(page, 'stop', 'Alle Agents stoppen?');
+	await confirmCommand(page, 'stop', 'Alles stoppen?');
 	await expect(
 		page.locator('.rk-banner-live', { hasText: /Gestoppt\s+\d+ wartend/ })
 	).toBeVisible();

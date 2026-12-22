@@ -66,7 +66,7 @@ test('head, app bar, key overview and command palette speak English only', async
 	const ticket = seedTicket('English words');
 	await open(page, ticket.path);
 	await expect(page.getByRole('navigation', { name: 'Views' })).toContainText('Overview');
-	await expect(page.getByRole('contentinfo', { name: 'App bar' })).toContainText('stop all');
+	await expect(page.getByRole('contentinfo', { name: 'App bar' })).toContainText('stop everything');
 	await expectNoGerman(page, 'head and app bar');
 
 	await page.keyboard.press('?');
@@ -101,7 +101,9 @@ test('the stop and pause dialogs, their toasts and the standing banner speak Eng
 	await expect(page.locator('.rk-banner')).not.toContainText('Stopped');
 
 	await page.getByRole('button', { name: 'pause', exact: true }).click();
-	await expect(dialog(page, 'Pause all agents?')).toContainText('Waiting runs stay waiting');
+	await expect(dialog(page, 'Pause all agents?')).toContainText(
+		'Runs that are waiting start only after you resume'
+	);
 	await expectNoGerman(page, 'the pause dialog');
 	await page.keyboard.press('y');
 	await expect(page.locator('.rk-banner')).toContainText('Paused');

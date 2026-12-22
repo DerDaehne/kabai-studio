@@ -110,7 +110,7 @@ test('a run starts from the Run-Akte with the preselected profile, waits for its
 	await expect.poll(() => runningRunOf(db, blocker.id)).toBeFalsy();
 
 	fakeModel.reply({ text: 'Export gebaut.' });
-	await runCommand(page, ':run');
+	await runCommand(page, ':starten');
 	await expectFinished(page, lastUsed.name);
 	await expectFinished(phone, lastUsed.name);
 	await expect(page.getByRole('heading', { name: 'Abschlussbericht' })).toBeVisible();
