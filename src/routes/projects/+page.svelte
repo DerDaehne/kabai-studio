@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import { t } from '#lib/i18n/t.ts';
 	import { openQuestionsLabel } from '#lib/shell/live.svelte.ts';
 	import Badge from '#lib/ui/Badge.svelte';
@@ -12,6 +13,8 @@
 
 	let { data, form }: PageProps = $props();
 	let creating = $state(false);
+	// update() never returns when going back overtakes the redirect (see transitionPage)
+	afterNavigate(() => (creating = false));
 
 	const errorFor = (field: string) => (form?.field === field ? form.message : undefined);
 	const focusOnError = (field: string) => (input: HTMLElement) => {

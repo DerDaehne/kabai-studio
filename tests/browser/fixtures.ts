@@ -115,3 +115,34 @@ export async function waitForTransitionsEnd(page: Page): Promise<void> {
 		document.getAnimations().every((animation) => !(animation instanceof CSSTransition))
 	);
 }
+
+/**
+ * Holds the next view transition's update until release, like a browser that is slow to capture the old page: the new
+ * address is there, the new page is not. finished resolves once that held navigation is over, rendered or dropped.
+ */
+export async function holdNextViewTransition(page: Page) {
+	await page.evaluate(() => {
+		const start = document.startViewTransition.bind(document);
+		const held = Promise.withResolvers<void>();
+		const over = Promise.withResolvers<void>();
+		document.startViewTransition = (update) => {
+			document.startViewTransition = start;
+			const transition = start(async () => {
+				await held.promise;
+				await (update as ViewTransitionUpdateCallback)();
+			});
+			void transition.finished.catch(() => {}).then(over.resolve);
+			return transition;
+		};
+		Object.assign(window, { heldTransition: { release: held.resolve, finished: over.promise } });
+	});
+}
+
+export const releaseViewTransition = (page: Page) =>
+	page.evaluate(() => {
+		const { heldTransition } = window as unknown as {
+			heldTransition: { release: () => void; finished: Promise<void> };
+		};
+		heldTransition.release();
+		return heldTransition.finished;
+	});

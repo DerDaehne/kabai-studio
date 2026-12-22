@@ -80,6 +80,7 @@ let latestNavigation = 0;
  * Skipped within the same route (only parameters change), with reduced motion and without browser support.
  * A navigation overtaken before the browser captured the old page never resolves: SvelteKit does not check for a newer
  * one after onNavigate and would render the old target under the new address (back pressed right after a link).
+ * Its goto() and update() never return: state a caller sets before them has to be reset in afterNavigate too.
  */
 export function transitionPage(navigation: OnNavigate): Promise<void> | undefined {
 	const thisNavigation = ++latestNavigation;

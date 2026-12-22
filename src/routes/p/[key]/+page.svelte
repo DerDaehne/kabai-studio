@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import { t } from '#lib/i18n/t.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Crumb from '#lib/ui/Crumb.svelte';
@@ -10,6 +11,8 @@
 
 	let { data, form }: PageProps = $props();
 	let creating = $state(false);
+	// update() never returns when going back overtakes the redirect (see transitionPage)
+	afterNavigate(() => (creating = false));
 
 	const focusOnError = (input: HTMLElement) => {
 		if (form?.message) input.focus();

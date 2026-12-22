@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { expect, open, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, holdNextViewTransition, open, releaseViewTransition, test } from './fixtures.ts';
+import { createProject } from '../../src/lib/server/domain/board.ts';
 import { VARIANTS, type Variant } from '../../src/lib/server/domain/variants.ts';
 import { PROJECT } from './global-setup.ts';
 
@@ -29,6 +31,45 @@ test('creating a project leads straight into it, and from there to its first tic
 	await page.getByRole('button', { name: 'Ticket anlegen' }).click();
 	await expect(page).toHaveURL(`/p/${key}/t/1`);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Draft the landing page');
+});
+
+/** Sends the form and goes back while the browser has not yet drawn the page the server redirected to. */
+async function createAndGoBackBeforeTheDraw(
+	page: Page,
+	button: string,
+	createdAt: RegExp | string
+) {
+	const form = page.url();
+	const create = page.getByRole('button', { name: button });
+	await holdNextViewTransition(page);
+	await create.click();
+	await expect(page).toHaveURL(createdAt);
+	await page.goBack();
+	await expect(page).toHaveURL(form);
+	await releaseViewTransition(page);
+	await expect(create).not.toHaveAttribute('aria-busy', 'true');
+	await expect(create).toBeEnabled();
+}
+
+test('the create-project button is usable again after going back before the project is drawn', async ({
+	page
+}) => {
+	const suffix = uniqueSuffix();
+	await open(page, '/projects');
+	await page.getByLabel('Name', { exact: true }).fill(`Back ${suffix}`);
+	await page.getByLabel('Key', { exact: true }).fill(`B${suffix}`);
+	await createAndGoBackBeforeTheDraw(page, 'Projekt anlegen', `/p/B${suffix}`);
+});
+
+test('the create-ticket button is usable again after going back before the ticket is drawn', async ({
+	page,
+	db
+}) => {
+	const suffix = uniqueSuffix();
+	createProject(db, { kind: 'user' }, { key: `T${suffix}`, name: `First ticket ${suffix}` });
+	await open(page, `/p/T${suffix}`);
+	await page.getByLabel('Titel').fill('Back before the draw');
+	await createAndGoBackBeforeTheDraw(page, 'Ticket anlegen', `/p/T${suffix}/t/1`);
 });
 
 const VARIANT_NAMES: Record<Variant, string> = {
