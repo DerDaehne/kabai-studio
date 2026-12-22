@@ -11,11 +11,11 @@ import type { AgentCommand, Floor, Workspace } from '../runner-floor.ts';
 import {
 	MAX_FRAME_BYTES,
 	errorKind,
-	type RunnerFrame,
+	type RunnerAcpFrame,
 	type ServerAcpFrame,
 	type SpawnFrame
 } from '../runner-protocol.ts';
-import type { AgentRuns, Processes } from '../runner-start.ts';
+import type { AgentRuns, Processes, Reply } from '../runner-start.ts';
 import { watchTree, type AgentProcess, type ProcessEntry } from '../tree-kill.ts';
 import { createAcpGate, Secrets, type AcpGate, type Verdict } from './acp-gate.ts';
 import {
@@ -31,6 +31,11 @@ import { prepareWorktree, WorktreeError, type Worktree } from './worktree.ts';
 
 /** A longer line is no message any more; the gate shortens what is merely over the frame limit. */
 const MAX_LINE_BYTES = 4 * MAX_FRAME_BYTES;
+// What one run may hold in memory: the line being read, what studio has not taken and what the agent has not read.
+/** Above this much unsent to studio, the output of the agent is not read any further. */
+const PAUSE_OUTPUT_BYTES = MAX_FRAME_BYTES / 4;
+const MAX_UNSENT_BYTES = 4 * MAX_FRAME_BYTES;
+const MAX_UNREAD_BYTES = 2 * MAX_FRAME_BYTES;
 /** How long the output of an ended agent may take to arrive. */
 const DRAIN_MS = 500;
 /** The pause before a failed end is tried again, doubled each time up to the maximum. */
@@ -50,14 +55,16 @@ export type AgentRunsContext = {
 	mcpTimeoutMs?: number;
 };
 
-type Reply = (frame: RunnerFrame) => void;
-
 type LiveAgent = {
 	child: ChildProcessWithoutNullStreams;
 	gate: AcpGate;
 	stderr: OutputTail;
 	clean: (raw: string) => string;
 	closed: Promise<void>;
+	/** Bytes queued for studio that have not left yet. */
+	unsent: number;
+	/** The agent is gone; what is left in its pipes is read out without pausing. */
+	gone?: boolean;
 	/** Undefined when its PID was someone else's by the time it was looked up. */
 	process?: AgentProcess;
 };
@@ -205,6 +212,7 @@ class MachineRuns implements AgentRuns {
 			gate,
 			stderr: new OutputTail(),
 			clean,
+			unsent: 0,
 			closed: new Promise((resolve) => child.once('close', () => resolve()))
 		};
 		for (const stream of [child.stdin, child.stdout, child.stderr]) stream.on('error', () => {});
@@ -288,9 +296,29 @@ class MachineRuns implements AgentRuns {
 		if (verdict.failure) this.fail(run, verdict.failure);
 	}
 
-	private deliver(run: Run, { child }: LiveAgent, { toAgent, toStudio }: Verdict) {
-		for (const message of toAgent) child.stdin.write(`${JSON.stringify(message)}\n`);
-		for (const frame of toStudio) run.reply(frame);
+	private deliver(run: Run, live: LiveAgent, { toAgent, toStudio }: Verdict) {
+		for (const message of toAgent) this.writeToAgent(run, live, message);
+		for (const frame of toStudio) this.sendToStudio(run, live, frame);
+	}
+
+	private writeToAgent(run: Run, { child }: LiveAgent, message: object) {
+		const line = Buffer.from(`${JSON.stringify(message)}\n`);
+		if (child.stdin.writableLength + line.length > MAX_UNREAD_BYTES)
+			return this.fail(run, 'agent_not_reading');
+		child.stdin.write(line);
+	}
+
+	private sendToStudio(run: Run, live: LiveAgent, frame: RunnerAcpFrame) {
+		const { stdout } = live.child;
+		const bytes: number = run.reply(frame, () => {
+			live.unsent -= bytes;
+			if (live.unsent <= PAUSE_OUTPUT_BYTES) stdout.resume();
+		});
+		live.unsent += bytes;
+		if (live.unsent > MAX_UNSENT_BYTES) {
+			stdout.destroy();
+			this.fail(run, 'studio_not_reading');
+		} else if (live.unsent > PAUSE_OUTPUT_BYTES && !live.gone) stdout.pause();
 	}
 
 	private fail(run: Run, code: string) {
@@ -341,6 +369,8 @@ class MachineRuns implements AgentRuns {
 		if (this.runs.get(run.id) !== run) return;
 		const live = run.live!;
 		await this.killAgent(live);
+		live.gone = true;
+		live.child.stdout.resume();
 		await drained(live);
 		this.flush(run, live);
 		clearTimeout(run.retry?.timer);

@@ -2,9 +2,11 @@
 // command per line. Plain Node, no SDK; it is not part of the image.
 //
 // write <file> <text> · commit <message> · env <file> · mcp · say <text> · partial <text> (no line end) · garbage
-// stderr <text> · flood <bytes>
+// stderr <text> · flood <bytes> · pump <count> (messages of 100 KB, counted in the file "pumped") · deaf (stop reading)
 // child · detached (start a process that stays) · ignore-sigterm · wait <ms> · exit <code> · hang (never answer)
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -62,6 +64,14 @@ const commands: Record<string, (argument: string) => unknown> = {
 	stderr: (text) => process.stderr.write(`${text}\n`),
 	garbage: () => process.stdout.write('this is no message\n'),
 	flood: (bytes) => process.stdout.write('x'.repeat(Number(bytes))),
+	pump: async (count) => {
+		for (let sent = 1; sent <= Number(count); sent++) {
+			// random, so that no compression on the way can make room
+			if (!say(randomBytes(75_000).toString('base64'))) await once(process.stdout, 'drain');
+			writeFileSync('pumped', String(sent));
+		}
+	},
+	deaf: () => process.stdin.pause(),
 	child: () => startChild(false),
 	detached: () => startChild(true),
 	'ignore-sigterm': () => process.on('SIGTERM', () => {}),

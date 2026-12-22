@@ -37,9 +37,14 @@ export const MAX_BACKOFF_MS = 30_000;
 export const END_AGENTS_TIMEOUT_MS = 5_000;
 
 /** The agent runs of this machine, as the channel drives them. */
+/**
+ * Reaches studio on the connection the run was spawned on, and nothing once that one is gone. Returns the bytes it has
+ * queued; `sent` is called once they have left, and never when it returns 0.
+ */
+export type Reply = (frame: RunnerFrame, sent?: () => void) => number;
+
 export type AgentRuns = {
-	/** `reply` reaches studio on the connection the run was spawned on, and nothing once that one is gone. */
-	spawn: (frame: SpawnFrame, reply: (frame: RunnerFrame) => void) => void | Promise<void>;
+	spawn: (frame: SpawnFrame, reply: Reply) => void | Promise<void>;
 	acp: (frame: ServerAcpFrame) => void | Promise<void>;
 	/** Also called for a run that is unknown or whose spawn failed; a failure here costs the connection. */
 	end: (frame: EndFrame) => void | Promise<void>;
@@ -270,13 +275,19 @@ class Connection {
 	private dispatch(socket: WebSocket, frame: ServerFrame) {
 		const { run } = frame;
 		// the runs call this from their own events, so it must not throw into them either
-		const reply = (answer: RunnerFrame) =>
+		const reply: Reply = (answer, sent) => {
+			let queued = 0;
 			guarded(
 				() => {
-					if (this.socket === socket && !this.finished) socket.send(JSON.stringify(answer));
+					if (this.socket !== socket || this.finished) return;
+					const text = JSON.stringify(answer);
+					socket.send(text, sent);
+					queued = Buffer.byteLength(text);
 				},
 				(err) => void this.abortRun(socket, run, err)
 			);
+			return queued;
+		};
 		if (frame.type === 'end') return void this.endRun(socket, run);
 		if (frame.type === 'acp')
 			return guarded(

@@ -3,7 +3,7 @@
 import { execFileSync, spawn as spawnProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -47,6 +47,8 @@ let lines: string[];
 let db: ReturnType<typeof openDb>;
 let channel: RunnerChannel;
 let server: Server;
+/** Studio's ends of the channel connections, to stop it from reading. */
+let studioSockets: Socket[];
 let origin: string;
 let credential: string;
 let mcp: (response: ServerResponse, authorization: string | undefined) => void;
@@ -93,7 +95,11 @@ beforeEach(async () => {
 	migrate(db);
 	channel = createRunnerChannel(db, { origin: () => undefined });
 	server = createServer((request, response) => mcp(response, request.headers.authorization));
-	server.on('upgrade', channel.handleUpgrade);
+	studioSockets = [];
+	server.on('upgrade', (request, socket, head) => {
+		studioSockets.push(socket as Socket);
+		channel.handleUpgrade(request, socket, head);
+	});
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 	credential = pairRunner(db, { code: issuePairingCode().code, name: 'workstation' }).credential;
@@ -432,6 +438,53 @@ describe('a run whose agent cannot be ended at once', () => {
 
 		expect(await run.ended).toMatchObject({ reason: 'killed' });
 	});
+});
+
+describe('a side that does not read', () => {
+	const MiB = 1024 * 1024;
+
+	it('stops the agent from writing while studio does not read, and loses nothing', async () => {
+		const { sockets } = await startMachine();
+		const run = openRun();
+		const pumped = join(worktreeOf(`KS-${run.run}`), 'pumped');
+		const progress = () => (existsSync(pumped) ? Number(readFileSync(pumped, 'utf8')) : 0);
+		await run.spawned();
+		await run.prompt('wait 200', 'pump 400');
+		studioSockets[0].pause();
+
+		await sleep(3_000);
+
+		// 40 MB were asked for; the runner holds about 1 MB, the rest of what got out sits in kernel buffers
+		expect(progress()).toBeLessThan(250);
+		expect(sockets[0].bufferedAmount).toBeLessThan(4 * MiB);
+
+		studioSockets[0].resume();
+		await run.answer(3);
+		expect(run.said().length).toBe(400 * 100_000);
+	}, 30_000);
+
+	it('ends only the run of an agent that does not read what studio sends', async () => {
+		await startMachine();
+		const other = openRun();
+		await other.spawned();
+		const run = openRun();
+		await run.prompt('deaf', 'say deaf', 'hang');
+		await vi.waitFor(() => expect(run.said()).toContain('deaf'), { timeout: 8_000 });
+
+		const text = 'x'.repeat(3 * MiB);
+		for (let id = 4; id < 8; id++)
+			run.send({
+				jsonrpc: '2.0',
+				id,
+				method: 'session/prompt',
+				params: { sessionId: 'fake', prompt: [{ type: 'text', text }] }
+			});
+
+		expect(await run.ended).toMatchObject({ reason: 'killed', code: 'agent_not_reading' });
+		await other.prompt('say still here');
+		await other.answer(3);
+		expect(channel.connected().size).toBe(1);
+	}, 30_000);
 });
 
 describe('the environment of the agent', () => {
