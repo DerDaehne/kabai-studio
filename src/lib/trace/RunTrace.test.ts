@@ -1,11 +1,13 @@
 // Renders server-side: $effect does not run here, so live arrival, the ticker of a live phase and expanding by keyboard
 // are covered by a headless-browser check; this file covers what the trace shows for a given set of events.
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RUN_EVENTS } from './fixtures';
 import RunTrace from './RunTrace.svelte';
 import { buildTrace, type RunTrace as Trace } from './trace';
 import TraceStep from './TraceStep.svelte';
+
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 
 const base: Trace = {
 	id: 7,

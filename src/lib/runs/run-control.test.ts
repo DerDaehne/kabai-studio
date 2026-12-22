@@ -9,6 +9,8 @@ import {
 	type RunTab
 } from './run-control';
 
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
+
 const tab = (overrides: Partial<RunTab> = {}): RunTab => ({
 	id: 1,
 	state: 'succeeded',

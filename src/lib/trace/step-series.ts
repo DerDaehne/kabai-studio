@@ -1,3 +1,5 @@
+import type { MessageKey } from '#lib/i18n/index.ts';
+import { t, tCount } from '#lib/i18n/t.ts';
 import { formatCount, isStepLog, stepTokens, withLiveEvent } from './trace';
 import type { TraceEvent } from './trace';
 
@@ -87,21 +89,25 @@ export function advanceSeries(
 	return { ...series, points: windowSize ? points.slice(-windowSize) : points };
 }
 
-const trend = (values: number[]): 'steigend' | 'fallend' | 'gleichbleibend' => {
-	if (values.length < 2) return 'gleichbleibend';
+const trend = (values: number[]): MessageKey => {
+	if (values.length < 2) return 'trace.series.steady';
 	const mid = Math.floor(values.length / 2);
 	const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 	const first = sum(values.slice(0, mid));
 	const second = sum(values.slice(mid));
-	if (second > first) return 'steigend';
-	if (second < first) return 'fallend';
-	return 'gleichbleibend';
+	if (second > first) return 'trace.series.rising';
+	if (second < first) return 'trace.series.falling';
+	return 'trace.series.steady';
 };
 
 /** The step sparkline announced as a sentence, e.g. "12 Schritte in 30 min, steigend". */
 export function stepsSeriesText(points: SeriesPoint[], windowMinutes: number): string {
 	const total = points.reduce((sum, p) => sum + p.steps, 0);
-	return `${formatCount(total)} Schritte in ${windowMinutes} min, ${trend(points.map((p) => p.steps))}`;
+	return tCount('trace.series.steps', total, {
+		count: formatCount(total),
+		minutes: windowMinutes,
+		trend: t(trend(points.map((p) => p.steps)))
+	});
 }
 
 /**
@@ -110,12 +116,14 @@ export function stepsSeriesText(points: SeriesPoint[], windowMinutes: number): s
  */
 export function tokensSeriesText(points: SeriesPoint[], windowMinutes: number): string {
 	const known = points.filter((p) => p.tokensIn !== undefined);
-	if (known.length === 0)
-		return `Keine Token-Daten für die letzten ${windowMinutes} min (alter Run ohne Aufzeichnung).`;
-	const total = known.reduce((sum, p) => sum + (p.tokensIn ?? 0) + (p.tokensOut ?? 0), 0);
-	const gap = known.length < points.length ? ' (Teil des Zeitraums ohne Token-Daten)' : '';
+	if (known.length === 0) return t('trace.series.noTokens', { minutes: windowMinutes });
 	const values = known.map((p) => (p.tokensIn ?? 0) + (p.tokensOut ?? 0));
-	return `${formatCount(total)} Tokens in ${windowMinutes} min, ${trend(values)}${gap}`;
+	const text = t('trace.series.tokens', {
+		count: formatCount(values.reduce((sum, value) => sum + value, 0)),
+		minutes: windowMinutes,
+		trend: t(trend(values))
+	});
+	return known.length < points.length ? `${text} ${t('trace.series.gap')}` : text;
 }
 
 /** What the start page holds of one running run: its newest events and the figures that fold from them. */

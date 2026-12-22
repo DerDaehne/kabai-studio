@@ -1,4 +1,7 @@
+import type { MessageKey } from '#lib/i18n/index.ts';
+import { t } from '#lib/i18n/t.ts';
 import { leadText } from '#lib/markdown.ts';
+import { page } from '$app/state';
 
 /** One stored or live run event, in seq order; the server has masked the payload already. */
 export type TraceEvent = {
@@ -76,7 +79,6 @@ export type Trace = {
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 const numberOf = (value: unknown) => (typeof value === 'number' ? value : 0);
-const numbers = new Intl.NumberFormat('de-DE');
 
 /** Groups a run's events into steps and the notices between them; events the trace does not show are left out. */
 export function buildTrace(events: TraceEvent[]): Trace {
@@ -154,14 +156,14 @@ function addResult(step: TraceStep, { key, payload }: TraceEvent) {
 
 /** The reason of a call as the trace says it: honestly empty, or marked when it came from the reasoning. */
 export function reasonText({ reason, reasonSource }: Pick<TraceCall, 'reason' | 'reasonSource'>) {
-	if (!reason) return 'ohne Begründung';
-	return reasonSource === 'reasoning' ? `denkt: ${reason}` : reason;
+	if (!reason) return t('trace.noReason');
+	return reasonSource === 'reasoning' ? t('trace.thinks', { text: reason }) : reason;
 }
 
 /** The short result of a call; '' while it runs or when its tool family has no summary. */
 export function resultText(result: TraceCall['result']): string {
 	if (!result) return '';
-	return result.summary || (result.isError ? 'Fehler' : '');
+	return result.summary || (result.isError ? t('trace.error') : '');
 }
 
 export const firstLine = (text: string) =>
@@ -176,26 +178,27 @@ export const gist = (text: string) => firstLine(leadText(text));
 /** What a step without a call does, for the compact line. */
 export function stepGist(step: TraceStep): string {
 	if (step.message) return gist(step.message);
-	if (step.reasoning) return `denkt: ${gist(step.reasoning.text)}`;
-	return `Schritt ${step.number}`;
+	if (step.reasoning) return t('trace.thinks', { text: gist(step.reasoning.text) });
+	return t('trace.step', { number: step.number });
 }
 
-const PHASES: Record<string, string> = {
-	thinking: 'denkt',
-	writing: 'schreibt',
-	tool: 'Werkzeug läuft',
-	compacting: 'verdichtet den Kontext',
-	model_loading: 'Modell lädt',
-	model_downloading: 'Modell wird heruntergeladen'
+const PHASES: Record<string, MessageKey> = {
+	thinking: 'trace.phase.thinking',
+	writing: 'trace.phase.writing',
+	tool: 'trace.phase.tool',
+	compacting: 'trace.phase.compacting',
+	model_loading: 'trace.phase.model_loading',
+	model_downloading: 'trace.phase.model_downloading'
 };
 const LOADING_PHASES = new Set(['model_loading', 'model_downloading']);
 
 /** The ticker line of a running run's current phase. */
 export function tickerText(phase: Phase, loadingHint = ''): string {
-	const parts = [`${PHASES[phase.name] ?? phase.name} seit ${clock(phase.elapsedMs)}`];
-	if (phase.tokens !== undefined) parts.push(`${numbers.format(phase.tokens)} Tok`);
+	const name = PHASES[phase.name] ? t(PHASES[phase.name]) : phase.name;
+	const parts = [t('trace.phase.since', { phase: name, time: clock(phase.elapsedMs) })];
+	if (phase.tokens !== undefined) parts.push(`${formatCount(phase.tokens)} Tok`);
 	if (phase.tokensPerSecond !== undefined)
-		parts.push(`${numbers.format(phase.tokensPerSecond)} Tok/s`);
+		parts.push(`${formatCount(phase.tokensPerSecond)} Tok/s`);
 	const line = LOADING_PHASES.has(phase.name) ? loadingHint : phase.lastLine;
 	return line ? `${parts.join(' · ')} — ${line}` : parts.join(' · ');
 }
@@ -206,15 +209,16 @@ export function clock(ms: number) {
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-export const formatCount = (n: number) => numbers.format(n);
+export const formatCount = (n: number) => new Intl.NumberFormat(page.data.locale).format(n);
 
-const INTERVENTIONS: Record<string, string> = {
-	length_stop: 'Längenlimit',
-	stagnation: 'Stillstand',
-	context_budget: 'Kontextgrenze',
-	quota: 'Kontingent'
+const INTERVENTIONS: Record<string, MessageKey> = {
+	length_stop: 'trace.intervention.length_stop',
+	stagnation: 'trace.intervention.stagnation',
+	context_budget: 'trace.intervention.context_budget',
+	quota: 'trace.intervention.quota'
 };
-export const interventionLabel = (kind: string) => INTERVENTIONS[kind] ?? kind;
+export const interventionLabel = (kind: string) =>
+	INTERVENTIONS[kind] ? t(INTERVENTIONS[kind]) : kind;
 
 /** The stored event a live `run.event` carries. */
 export const liveTraceEvent = (event: Record<string, unknown>): TraceEvent => ({

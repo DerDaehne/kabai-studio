@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RUN_EVENTS } from './fixtures';
 import {
 	buildTrace,
@@ -16,6 +16,8 @@ import {
 	type TraceEvent,
 	type TraceStep
 } from './trace';
+
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 
 const steps = () =>
 	buildTrace(RUN_EVENTS).items.flatMap((item) => (item.kind === 'step' ? [item.step] : []));

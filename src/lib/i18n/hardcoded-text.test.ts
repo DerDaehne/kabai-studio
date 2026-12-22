@@ -9,9 +9,6 @@ import { describe, expect, it } from 'vitest';
 const NOT_YET_MIGRATED = new Set([
 	'src/lib/components/NoProject.svelte',
 	'src/lib/components/SecretField.svelte',
-	'src/lib/runs/RunControl.svelte',
-	'src/lib/trace/RunTrace.svelte',
-	'src/lib/trace/TraceStep.svelte',
 	'src/routes/+error.svelte',
 	'src/routes/+layout.svelte',
 	'src/routes/dev/ui/+page.svelte',
@@ -123,7 +120,7 @@ describe('hard-coded text in components', () => {
 
 	it('the list of unmigrated components only shrinks', () => {
 		// Raising this number needs a visible edit here, not just one more entry in the list above.
-		expect(NOT_YET_MIGRATED.size).toBeLessThanOrEqual(13);
+		expect(NOT_YET_MIGRATED.size).toBeLessThanOrEqual(10);
 	});
 
 	it.each(components.filter((file) => !NOT_YET_MIGRATED.has(file)))(

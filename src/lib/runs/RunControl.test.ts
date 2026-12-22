@@ -1,9 +1,11 @@
 // Renders server-side: $effect does not run here, so `:run`, `x`/`y`, the ticking duration and live updates are covered
 // by a headless-browser check; this file covers what the run control shows for given runs and profiles.
 import { render } from 'svelte/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { RunStart, RunTab } from './run-control';
 import RunControl from './RunControl.svelte';
+
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 
 const tab = (overrides: Partial<RunTab>): RunTab => ({
 	id: 1,

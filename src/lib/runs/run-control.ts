@@ -1,3 +1,6 @@
+import type { MessageKey } from '#lib/i18n/index.ts';
+import { t } from '#lib/i18n/t.ts';
+import { page } from '$app/state';
 import type { Suggestion } from '#lib/shell/commands.ts';
 import { clock, formatCount, type RunTraceState } from '#lib/trace/trace.ts';
 
@@ -28,17 +31,17 @@ export type StartProfile = { id: number; name: string };
 /** The profiles a run can start with; `preselected` is the one this project used last, else the first. */
 export type RunStart = { profiles: StartProfile[]; preselected?: number };
 
-const ORIGINS: Record<NonNullable<RunTab['resumeReason']>, string> = {
-	context_budget: 'frischer Run nach Kontextgrenze',
-	recovery: 'frischer Run nach Stillstand oder Längenlimit',
-	quota: 'Fortsetzung nach Kontingent-Pause',
-	halt: 'Fortsetzung nach Anhalten'
+const ORIGINS: Record<NonNullable<RunTab['resumeReason']>, MessageKey> = {
+	context_budget: 'runs.origin.contextBudget',
+	recovery: 'runs.origin.recovery',
+	quota: 'runs.origin.quota',
+	halt: 'runs.origin.halt'
 };
 
 /** Why a continuation run exists; a continuation without a reason is the one the human's answer queued. */
 export function originText(tab: RunTab): string | undefined {
 	if (tab.resumedFrom === null) return undefined;
-	return tab.resumeReason ? ORIGINS[tab.resumeReason] : 'Fortsetzung nach deiner Antwort';
+	return t(tab.resumeReason ? ORIGINS[tab.resumeReason] : 'runs.origin.answer');
 }
 
 /** How long the run has worked, up to `now` while it still does; empty before it started. */
@@ -49,15 +52,20 @@ export function durationText(tab: Pick<RunTab, 'startedAt' | 'finishedAt'>, now:
 }
 
 // a cloud run's cost often stays below a cent, so a few more digits keep it from reading as nothing
-const dollars = new Intl.NumberFormat('de-DE', {
-	style: 'currency',
-	currency: 'USD',
-	minimumFractionDigits: 2,
-	maximumFractionDigits: 4
-});
+const dollars = (cost: number) =>
+	new Intl.NumberFormat(page.data.locale, {
+		style: 'currency',
+		currency: 'USD',
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 4
+	}).format(cost);
 
 export const usageText = (tab: Pick<RunTab, 'tokensIn' | 'tokensOut' | 'cost'>) =>
-	`Tokens ${formatCount(tab.tokensIn)} ein · ${formatCount(tab.tokensOut)} aus · ${dollars.format(tab.cost)}`;
+	t('runs.usage', {
+		in: formatCount(tab.tokensIn),
+		out: formatCount(tab.tokensOut),
+		cost: dollars(tab.cost)
+	});
 
 const ACTIVE = new Set<RunTraceState>(['queued', 'running', 'waiting_approval']);
 export const isStoppable = (tab: RunTab) => ACTIVE.has(tab.state);
@@ -88,13 +96,15 @@ export function haltCommands(
 	const pause: Suggestion = {
 		id: 'pause',
 		label: ':anhalten',
-		detail: pausable
-			? `Run ${pausable.id} anhalten, andere Runs laufen weiter`
-			: 'In diesem Ticket läuft kein Run',
+		detail: pausable ? t('runs.pauseOne', { id: pausable.id }) : t('runs.pauseNone'),
 		run: () => act.pause(pausable)
 	};
 	if (!resumable) return [pause];
-	const resume = { id: 'resume', label: ':fortsetzen', detail: `Run ${resumable.id} fortsetzen` };
+	const resume = {
+		id: 'resume',
+		label: ':fortsetzen',
+		detail: t('commands.resumeRun', { id: resumable.id })
+	};
 	return [pause, { ...resume, run: () => act.resume(resumable) }];
 }
 
@@ -113,7 +123,7 @@ export function runCommands(
 			{
 				id: 'run',
 				label: ':run',
-				detail: 'Erst ein Agent-Profil anlegen',
+				detail: t('runs.command.createProfile'),
 				href: '/settings/profiles'
 			}
 		];
@@ -122,13 +132,13 @@ export function runCommands(
 		{
 			id: 'run',
 			label: ':run',
-			detail: `Run starten mit „${profile.name}“`,
+			detail: t('runs.command.startWith', { name: profile.name }),
 			run: () => startWith(profile.id)
 		},
 		...others.map((other) => ({
 			id: `run-${other.id}`,
 			label: `:run ${other.name}`,
-			detail: 'Run mit diesem Profil starten',
+			detail: t('runs.command.startOther'),
 			run: () => startWith(other.id)
 		}))
 	];

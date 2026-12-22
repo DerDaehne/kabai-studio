@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TraceEvent } from './trace';
 import {
 	advanceSeries,
@@ -9,6 +9,8 @@ import {
 	type RunFold,
 	type RunSeries
 } from './step-series';
+
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 
 // As the live stream hands it to advanceSeries: already unwrapped via liveTraceEvent, so `type` is the inner
 // `eventType` ('log'), not the outer 'run.event'.

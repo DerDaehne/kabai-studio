@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { t } from '#lib/i18n/t.ts';
 	import { pauseRun, resumeRun } from '#lib/shell/halt.ts';
 	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
 	import { bindCommands } from '#lib/shell/shell.svelte.ts';
@@ -51,10 +52,7 @@
 
 	function askToPause(tab: RunTab | undefined) {
 		if (tab) pausing = tab;
-		else
-			toast(
-				'In diesem Ticket läuft gerade kein Run, den :anhalten pausieren könnte. Alle Runs hält :anhalten außerhalb der Run-Akte an.'
-			);
+		else toast(t('runs.nothingToPause'));
 	}
 
 	async function confirmPause() {
@@ -87,7 +85,7 @@
 	});
 
 	const facts = (tab: RunTab) =>
-		[tab.profile ?? 'Profil gelöscht', durationText(tab, now), usageText(tab)]
+		[tab.profile ?? t('runs.profileDeleted'), durationText(tab, now), usageText(tab)]
 			.filter(Boolean)
 			.join(' · ');
 </script>
@@ -98,30 +96,30 @@
 	{#if form?.action === action}<p role="alert">{form.message} {form.hint}</p>{/if}
 {/snippet}
 
-<section class="runs" aria-label="Runs">
+<section class="runs" aria-label={t('runs.region')}>
 	{#if start.profiles.length}
 		<form class="start" method="POST" action="?/start" use:enhance bind:this={startForm}>
-			<FormField label="Agent-Profil">
+			<FormField label={t('runs.profile')}>
 				{#snippet children(a)}<select {...a} name="profileId" bind:value={profileId}>
 						{#each start.profiles as profile (profile.id)}
 							<option value={profile.id}>{profile.name}</option>
 						{/each}
 					</select>{/snippet}
 			</FormField>
-			<Button type="submit" variant="primary" size="sm">Run starten (:run)</Button>
+			<Button type="submit" variant="primary" size="sm">{t('runs.start')}</Button>
 		</form>
 		{@render formError('start')}
 	{:else}
-		<EmptyState title="Noch kein Agent-Profil">
-			Ein Run braucht ein Agent-Profil, lokal oder in der Cloud.
+		<EmptyState title={t('runs.noProfile.title')}>
+			{t('runs.noProfile.text')}
 			{#snippet action()}<a class="rk-btn rk-btn--primary" href="/settings/profiles">
-					Agent-Profil anlegen
+					{t('runs.noProfile.action')}
 				</a>{/snippet}
 		</EmptyState>
 	{/if}
 
 	{#if runs.length}
-		<nav aria-label="Runs dieses Tickets">
+		<nav aria-label={t('ticket.runs.list')}>
 			<ol class="tabs">
 				{#each runs as tab (tab.id)}
 					{@const state = runStateOf(tab.state, tab.halted)}
@@ -132,29 +130,30 @@
 							href="?run={tab.id}"
 							aria-current={tab.id === selected ? 'page' : undefined}
 						>
-							Run {tab.id}
-							<Badge tone={state.tone}>{state.label}</Badge>
+							{t('ticket.runs.open', { id: tab.id })}
+							<Badge tone={state.tone}>{t(state.label)}</Badge>
 						</a>
 						<p class="facts">{facts(tab)}</p>
 						{#if origin}
 							<p class="facts">
-								{origin} · <a href="?run={tab.resumedFrom}">aus Run {tab.resumedFrom}</a>
+								{origin} ·
+								<a href="?run={tab.resumedFrom}">{t('runs.from', { id: tab.resumedFrom ?? '' })}</a>
 							</p>
 						{/if}
 						{#if tab.waitText}<p class="wait" role="status">{tab.waitText}</p>{/if}
 						{#if isStoppable(tab) || tab.resumable}
 							<div class="actions">
 								{#if tab.resumable}
-									<Button size="sm" onclick={() => resumeRun(tab.id)}>Fortsetzen</Button>
+									<Button size="sm" onclick={() => resumeRun(tab.id)}>{t('runs.resume')}</Button>
 								{/if}
 								{#if isPausable(tab)}
 									<Button size="sm" variant="ghost" onclick={() => (pausing = tab)}>
-										Anhalten
+										{t('runs.pause')}
 									</Button>
 								{/if}
 								{#if isStoppable(tab)}
 									<Button size="sm" variant="ghost" onclick={() => (stopping = tab)}>
-										Abbrechen{tab === target ? ' (x)' : ''}
+										{t(tab === target ? 'runs.cancelWithKey' : 'runs.cancel')}
 									</Button>
 								{/if}
 							</div>
@@ -168,13 +167,10 @@
 
 <Dialog
 	bind:open={() => stopping !== undefined, (open) => !open && (stopping = undefined)}
-	title="Run {stopping?.id} abbrechen?"
+	title={t('start.stop.title', { id: stopping?.id ?? '' })}
 >
 	{#if stopping}
-		<p>
-			Der Agent bricht sofort ab. Das lässt sich nicht rückgängig machen — für einen neuen Versuch
-			startest du einen neuen Run. Pausieren, um später weiterzumachen: Anhalten.
-		</p>
+		<p>{t('start.stop.body')} {t('runs.stop.pauseHint')}</p>
 		<form
 			class="confirm"
 			method="POST"
@@ -189,24 +185,21 @@
 			<input type="hidden" name="runId" value={stopping.id} />
 			{@render formError('stop')}
 			<Button type="button" variant="ghost" onclick={() => (stopping = undefined)}>
-				Weiterlaufen lassen
+				{t('start.stop.keep')}
 			</Button>
-			<Button type="submit" variant="danger">Abbrechen (y)</Button>
+			<Button type="submit" variant="danger">{t('runs.stop.confirm')}</Button>
 		</form>
 	{/if}
 </Dialog>
 
 <Dialog
 	bind:open={() => pausing !== undefined, (open) => !open && (pausing = undefined)}
-	title="Run {pausing?.id} anhalten?"
+	title={t('runs.pauseDialog.title', { id: pausing?.id ?? '' })}
 >
-	<p>
-		Der Agent hält sofort an, sein angefangener Schritt wird verworfen. :fortsetzen setzt ihn fort;
-		andere Runs laufen weiter.
-	</p>
+	<p>{t('runs.pauseDialog.text')}</p>
 	{#snippet footer()}
-		<Button variant="ghost" onclick={() => (pausing = undefined)}>Weiterlaufen lassen</Button>
-		<Button variant="primary" onclick={confirmPause}>Anhalten (y)</Button>
+		<Button variant="ghost" onclick={() => (pausing = undefined)}>{t('start.stop.keep')}</Button>
+		<Button variant="primary" onclick={confirmPause}>{t('shell.confirm.pause.action')}</Button>
 	{/snippet}
 </Dialog>
 

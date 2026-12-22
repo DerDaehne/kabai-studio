@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/t.ts';
 	import AgentText from '#lib/ui/AgentText.svelte';
 	import {
 		formatCount,
@@ -29,17 +30,17 @@
 	</p>
 {:else}
 	<article class="step">
-		<h4>Schritt {step.number}</h4>
+		<h4>{t('trace.step', { number: step.number })}</h4>
 		{#if step.reasoning}
 			{@const { text, charsTotal } = step.reasoning}
 			<details class="reasoning">
 				<summary>
-					denkt: {gist(text)}
-					<span class="muted">({formatCount(charsTotal)} Zeichen)</span>
+					{t('trace.thinks', { text: gist(text) })}
+					<span class="muted">{t('trace.characters', { count: formatCount(charsTotal) })}</span>
 				</summary>
 				{#if charsTotal > text.length}
 					<p class="muted">
-						Gekürzt: gespeichert sind die letzten {formatCount(text.length)} Zeichen.
+						{t('trace.cut', { count: formatCount(text.length) })}
 					</p>
 				{/if}
 				<pre class="mono">{text}</pre>
@@ -62,13 +63,13 @@
 									</span>
 								{/if}
 							</summary>
-							<p class="label">Argumente</p>
+							<p class="label">{t('trace.arguments')}</p>
 							<pre class="mono">{json(call.args)}</pre>
-							<p class="label">Ergebnis</p>
+							<p class="label">{t('trace.result')}</p>
 							{#if call.result}
 								<pre class="mono">{call.result.text}</pre>
 							{:else}
-								<p class="muted">Noch kein Ergebnis.</p>
+								<p class="muted">{t('trace.noResult')}</p>
 							{/if}
 						</details>
 					</li>
