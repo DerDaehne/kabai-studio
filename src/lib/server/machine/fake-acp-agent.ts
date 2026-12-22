@@ -1,7 +1,8 @@
 // A coding agent for tests: speaks just enough of the Agent Client Protocol on stdio and does what its prompt says, one
 // command per line. Plain Node, no SDK; it is not part of the image.
 //
-// write <file> <text> · commit <message> · env <file> · mcp · say <text> · stderr <text> · garbage · flood <bytes>
+// write <file> <text> · commit <message> · env <file> · mcp · say <text> · partial <text> (no line end) · garbage
+// stderr <text> · flood <bytes>
 // child · detached (start a process that stays) · ignore-sigterm · wait <ms> · exit <code> · hang (never answer)
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -57,6 +58,7 @@ const commands: Record<string, (argument: string) => unknown> = {
 	env: (file) => writeFileSync(file, JSON.stringify(process.env)),
 	mcp: callMcp,
 	say: (text) => say(`${text}\n`),
+	partial: say,
 	stderr: (text) => process.stderr.write(`${text}\n`),
 	garbage: () => process.stdout.write('this is no message\n'),
 	flood: (bytes) => process.stdout.write('x'.repeat(Number(bytes))),

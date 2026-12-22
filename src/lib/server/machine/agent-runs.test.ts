@@ -317,15 +317,16 @@ describe('what keeps an agent from starting', () => {
 
 	it('ends a run that is still being prepared without ever starting its agent', async () => {
 		await startMachine();
-		let asked = false;
-		mcp = () => void (asked = true);
+		let held: ServerResponse | undefined;
+		mcp = (response) => void (held = response);
 		const run = openRun();
-		await vi.waitFor(() => expect(asked).toBe(true), { timeout: 8_000 });
+		await vi.waitFor(() => expect(held).toBeDefined(), { timeout: 8_000 });
 
 		run.end();
 
 		expect(await run.ended).toMatchObject({ type: 'ended', reason: 'killed' });
-		await sleep(200);
+		answerMcp(held!, `Bearer ${TOKEN}`);
+		await sleep(500);
 		expect(agentPids()).toEqual([]);
 	});
 
@@ -531,6 +532,17 @@ describe('the end of a run', () => {
 		expect(channel.connected().size).toBe(1);
 		await other.prompt('say still here');
 		await other.answer(3);
+	});
+
+	it('sends what the gate still holds back before the end of an agent that exits mid-word', async () => {
+		await startMachine();
+		const run = openRun();
+		const start = worktreeOf(`KS-${run.run}`).slice(0, 6);
+
+		await run.prompt(`partial ${start}`, 'exit 0');
+		await run.ended;
+
+		expect(run.said()).toBe(start);
 	});
 
 	it('sends at most 2 KB of the error output, without token, paths or secrets', async () => {

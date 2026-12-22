@@ -271,6 +271,9 @@ describe.runIf(process.platform === 'linux')('processTable on Linux', () => {
 
 			expect(first).toEqual({ pid: child.pid, ppid: process.pid, started: expect.any(String) });
 			expect(first.started).toMatch(/^\d+$/);
+			// ticks since boot: this process was here before its child
+			const own = (await processTable())!.get(process.pid)!;
+			expect(Number(first.started)).toBeGreaterThan(Number(own.started));
 			expect(second).toEqual(first);
 		} finally {
 			vi.unstubAllEnvs();
