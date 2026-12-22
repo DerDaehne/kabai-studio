@@ -148,7 +148,7 @@ describe('state transitions', () => {
 		);
 		expect(err.code).toBe('invalid_resume');
 		expect(err.message).toBe(
-			'Fortsetzen geht nur mit einem pausierten Durchlauf von STU-1; Durchlauf 3 ist „succeeded“.'
+			'Fortsetzen geht nur mit einem angehaltenen Durchlauf von STU-1; Durchlauf 3 ist „succeeded“.'
 		);
 		const other = board.createTicket(db, user, projectId, {
 			title: 'Anderes',

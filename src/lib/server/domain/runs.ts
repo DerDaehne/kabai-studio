@@ -313,8 +313,8 @@ function assertResumable(db: DatabaseSync, t: Ticket, previousRunId: number) {
 	if (prev.ticket_id === t.id && prev.state === 'paused') return;
 	throw new DomainError(
 		'invalid_resume',
-		`Fortsetzen geht nur mit einem pausierten Durchlauf von ${t.ref}; Durchlauf ${prev.id} ist „${prev.state}“${prev.ticket_id === t.id ? '' : ' und gehört zu einem anderen Ticket'}.`,
-		'Lege den Durchlauf ohne resumedFromRunId an oder nenne den pausierten Durchlauf dieses Tickets.'
+		`Fortsetzen geht nur mit einem angehaltenen Durchlauf von ${t.ref}; Durchlauf ${prev.id} ist „${prev.state}“${prev.ticket_id === t.id ? '' : ' und gehört zu einem anderen Ticket'}.`,
+		'Lege den Durchlauf ohne resumedFromRunId an oder nenne den angehaltenen Durchlauf dieses Tickets.'
 	);
 }
 
@@ -451,7 +451,7 @@ export function waitReasons(
 	);
 }
 
-/** Why a queued run does not run yet — the same answer for the run UI and the agent's context; undefined unless the run is queued. */
+/** Why a queued run does not run yet; undefined unless the run is queued. */
 export const waitReason = (db: DatabaseSync, runId: number, limits: Limits) =>
 	waitReasons(db, limits, runId).get(runId);
 
@@ -480,17 +480,17 @@ const MACHINE_WAY_OUT =
 function causeText(c: WaitCause): string {
 	switch (c.code) {
 		case 'machine_offline':
-			return `Wartet auf Rechner „${c.machine}“ – nicht verbunden seit ${c.since}`;
+			return `Rechner „${c.machine}“ ist nicht verbunden seit ${c.since}`;
 		case 'machine_never_connected':
-			return `Wartet auf Rechner „${c.machine}“ – noch nie verbunden`;
+			return `Rechner „${c.machine}“ wurde noch nie verbunden`;
 		case 'machine_unpaired':
 			return `Rechner „${c.machine}“ ist nicht gekoppelt`;
 		case 'halt_stop':
-			return 'alles gestoppt — Fortsetzen mit :fortsetzen all';
+			return 'alles gestoppt — weiter mit :fortsetzen all';
 		case 'halt_pause':
-			return 'alle Durchläufe angehalten — Fortsetzen mit :fortsetzen all';
+			return 'alle Durchläufe angehalten — weiter mit :fortsetzen all';
 		case 'claim':
-			return 'auf den nächsten Claim des Runners';
+			return 'startet gleich';
 		case 'pool_full':
 			return `Pool „${c.pool}“ ist voll (${c.active} von ${c.limit} aktiv)`;
 		case 'global_full':
@@ -500,11 +500,15 @@ function causeText(c: WaitCause): string {
 	}
 }
 
-/** The German sentence for the agent's context and the run panel; the board translates the codes instead. */
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * The German reason shown on the overview and the ticket, where „wartet“ already stands beside it;
+ * the board translates the codes instead.
+ */
 function causesText(causes: WaitCause[]) {
 	const [first, ...rest] = causes;
-	if (first.code === 'claim') return 'wartet auf den nächsten Claim des Runners.';
-	if (!MACHINE_CAUSES.has(first.code)) return `wartet: ${causes.map(causeText).join(', ')}.`;
+	if (!MACHINE_CAUSES.has(first.code)) return `${capitalized(causes.map(causeText).join(', '))}.`;
 	const also = rest.length ? ` Außerdem: ${rest.map(causeText).join(', ')}.` : '';
 	return `${causeText(first)}.${also} ${MACHINE_WAY_OUT}`;
 }

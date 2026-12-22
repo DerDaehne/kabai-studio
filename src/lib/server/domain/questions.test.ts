@@ -509,7 +509,7 @@ describe('an answer continues the paused run', () => {
 		{
 			case: 'a run that is not paused',
 			ask: (s: ReturnType<typeof setup>) => s.ask(),
-			reason: 'Durchlauf 1 ist „queued“, nicht pausiert'
+			reason: 'Durchlauf 1 ist „queued“, nicht angehalten'
 		},
 		{
 			case: 'a paused run whose profile was deleted',

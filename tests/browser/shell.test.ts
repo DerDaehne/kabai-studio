@@ -339,7 +339,7 @@ test.describe('halting from the app bar', () => {
 
 		await bar.getByRole('button', { name: 'anhalten' }).click();
 		await page.getByRole('button', { name: 'Anhalten (y)' }).click();
-		await expect(words).toHaveText('Angehalten 0 pausiert');
+		await expect(words).toHaveText('Angehalten 0 Durchläufe');
 		await expect(banner).toHaveAttribute('data-status', 'warning');
 		await expect(runnerOf(page)).toHaveText('angehalten');
 		await banner.getByRole('button', { name: 'Fortsetzen' }).click();

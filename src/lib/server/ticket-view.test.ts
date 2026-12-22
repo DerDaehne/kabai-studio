@@ -348,7 +348,7 @@ describe('runTabs', () => {
 		startRun(db, user, busy);
 		createRun(db, user, { ticketId, profileId });
 		const [waiting, ended] = runTabs(db, ticketId);
-		expect(waiting.waitText).toBe('wartet: Pool „local“ ist voll (1 von 1 aktiv).');
+		expect(waiting.waitText).toBe('Pool „local“ ist voll (1 von 1 aktiv).');
 		expect(ended.waitText).toBeUndefined();
 	});
 

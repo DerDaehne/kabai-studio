@@ -223,7 +223,7 @@ function continuationOf(db: DatabaseSync, q: OpenQuestion, answer: Answer): Cont
 		.get(q.run_id) as { id: number; state: string; profileId: number | null };
 	// ponytail: an answer that beats the asking run's own pause continues nothing; queue the follow-up on pause if that race shows up.
 	if (run.state !== 'paused')
-		return { kind: 'none', reason: `Durchlauf ${run.id} ist „${run.state}“, nicht pausiert` };
+		return { kind: 'none', reason: `Durchlauf ${run.id} ist „${run.state}“, nicht angehalten` };
 	if (run.profileId === null)
 		return { kind: 'none', reason: `das Agent-Profil von Durchlauf ${run.id} ist gelöscht` };
 	const followUps = db

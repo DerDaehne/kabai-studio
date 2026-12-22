@@ -35,7 +35,7 @@
 		['waiting', 'wartet auf Freigabe'],
 		['failed', 'fehlgeschlagen'],
 		['succeeded', 'erledigt'],
-		['paused', 'pausiert'],
+		['paused', 'angehalten'],
 		['neutral', 'in Warteschlange']
 	];
 	const runs: {
@@ -82,7 +82,7 @@
 			key: 'STU-33',
 			title: 'Notes-Suche mit Snippets',
 			tone: 'paused',
-			state: 'pausiert',
+			state: 'angehalten',
 			role: 'Developer',
 			age: '1 h'
 		},
@@ -161,7 +161,7 @@
 			title: 'Backup-Rotation prüfen',
 			tone: 'paused',
 			badge: 'paused',
-			state: 'pausiert'
+			state: 'angehalten'
 		},
 		{
 			key: 'STU-35',

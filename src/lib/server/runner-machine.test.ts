@@ -246,9 +246,7 @@ describe('why a run of a machine waits', () => {
 		const reason = (run: number) => runs.waitReason(db, run, limits())!;
 
 		expect(reason(mine).causes).toEqual([{ code: 'machine_never_connected', machine: MACHINE }]);
-		expect(reason(mine).text).toBe(
-			`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden. ${WAY_OUT}`
-		);
+		expect(reason(mine).text).toBe(`Rechner „${MACHINE}“ wurde noch nie verbunden. ${WAY_OUT}`);
 		expect(reason(other).causes).toEqual([{ code: 'machine_unpaired', machine: 'ghost' }]);
 		expect(reason(other).text).toBe(`Rechner „ghost“ ist nicht gekoppelt. ${WAY_OUT}`);
 
@@ -258,7 +256,7 @@ describe('why a run of a machine waits', () => {
 		const since = `${seen.slice(0, 16)} UTC`;
 		expect(reason(mine).causes).toEqual([{ code: 'machine_offline', machine: MACHINE, since }]);
 		expect(reason(mine).text).toBe(
-			`Wartet auf Rechner „${MACHINE}“ – nicht verbunden seit ${since}. ${WAY_OUT}`
+			`Rechner „${MACHINE}“ ist nicht verbunden seit ${since}. ${WAY_OUT}`
 		);
 	});
 
@@ -269,7 +267,7 @@ describe('why a run of a machine waits', () => {
 		const second = s.queue(s.machinePool);
 		const reason = runs.waitReason(db, second, { global: 0, pools: {} })!;
 		expect(reason.text).toBe(
-			`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden. Außerdem: das globale Limit ist erreicht (0 von 0 aktiv), vor ihm in der Warteschlange: 1. ${WAY_OUT}`
+			`Rechner „${MACHINE}“ wurde noch nie verbunden. Außerdem: das globale Limit ist erreicht (0 von 0 aktiv), vor ihm in der Warteschlange: 1. ${WAY_OUT}`
 		);
 	});
 

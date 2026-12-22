@@ -157,7 +157,7 @@ function haltedRun(db: DatabaseSync, runId: number): HaltedRun {
 	if (run.state !== 'paused' || run.halted !== 1)
 		throw new DomainError(
 			'run_not_halted',
-			`Durchlauf ${runId} ist nicht angehalten („${run.state}“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten pausiert hat.`,
+			`Durchlauf ${runId} ist nicht angehalten („${run.state}“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten angehalten hat.`,
 			run.state === 'cancelled'
 				? 'Ein abgebrochener Durchlauf lässt sich nicht fortsetzen; einen neuen startet :starten im Ticket.'
 				: RESUME_WAY_OUT

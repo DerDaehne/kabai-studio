@@ -56,7 +56,7 @@ async function stopWithConfirmation(page: Page) {
 	await expect(confirmationOf(page)).toContainText('lässt sich nicht rückgängig machen');
 	await page.keyboard.press('Escape');
 	await expect(confirmationOf(page)).toBeHidden();
-	await expect(tabs.first()).toContainText('wartet auf Start');
+	await expect(tabs.first().getByText('wartet', { exact: true })).toBeVisible();
 	// x targets the run the trace shows (the waiting one), then the newest one still active
 	for (const stopped of [tabs.nth(0)]) {
 		await page.keyboard.press('x');
@@ -97,9 +97,7 @@ test('a run starts from the Run-Akte with the preselected profile, waits for its
 	await expect.poll(() => runningRunOf(db, blocker.id)).toBeTruthy();
 
 	await runCommand(page, `Starten mit „${lastUsed.name}“`);
-	await expect(tabsOf(page).first()).toContainText(
-		`wartet: Pool „${pool}“ ist voll (1 von 1 aktiv).`
-	);
+	await expect(tabsOf(page).first()).toContainText(`Pool „${pool}“ ist voll (1 von 1 aktiv).`);
 	await expect(tabsOf(phone).first()).toContainText('wartet');
 	await page.getByRole('button', { name: 'Starten (:starten)' }).click();
 	await expect(page.getByText(/hat schon Durchlauf \d+/)).toBeVisible(); // a second start is refused, not queued

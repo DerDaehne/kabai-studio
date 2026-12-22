@@ -107,7 +107,7 @@ describe('start', () => {
 		const [started] = shown(number).runs;
 		expect(started).toMatchObject({ state: 'queued', profile: `Profil ${profileCount}` });
 		expect(priorityOf(started.id)).toBe('human');
-		expect(started.waitText).toBe(`wartet: Pool „pool-${profileCount}“ ist voll (1 von 1 aktiv).`);
+		expect(started.waitText).toBe(`Pool „pool-${profileCount}“ ist voll (1 von 1 aktiv).`);
 	});
 
 	it('starts a backlog ticket like „los“: it moves into the first work step and gets its run', async () => {

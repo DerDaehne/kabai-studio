@@ -267,6 +267,17 @@ test('a queued run waits with its reason, a question waits for you, and no word 
 	await expect(row).toContainText('Alle Durchläufe angehalten');
 	await open(page, '/');
 	await expect(page.locator('main')).toContainText('wartet auf dich');
+	const status = page.getByRole('region', { name: 'status', exact: true });
+	const line = status.getByRole('listitem').filter({ hasText: 'Stand in line' });
+	await expect(status.getByRole('heading', { name: 'wartet', exact: true })).toBeVisible();
+	await expect(line).toContainText('Alle Durchläufe angehalten');
+	await expect(line).not.toContainText(/wartet/i);
+	await open(page, queued.path);
+	const run = page
+		.getByRole('navigation', { name: 'Durchläufe dieses Tickets' })
+		.getByRole('listitem');
+	await expect(run).toContainText('Alle Durchläufe angehalten');
+	expect((await run.innerText()).match(/wartet/gi)).toHaveLength(1);
 
 	for (const path of ['/', '/activity', '/board', queued.path]) {
 		await open(page, path);

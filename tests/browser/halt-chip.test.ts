@@ -94,9 +94,9 @@ test('the pause chip counts the runs :anhalten paused, and its Fortsetzen resume
 
 	await confirmCommand(page, 'anhalten', 'Alle Agents anhalten?');
 
-	await expect(chipOf(page)).toHaveText('Angehalten 1 pausiert');
+	await expect(chipOf(page)).toHaveText('Angehalten 1 Durchlauf');
 	await expect(runnerOf(page)).toHaveText('angehalten');
-	await expectToast(page, 'Angehalten: 1 Durchlauf pausiert. :fortsetzen all setzt fort.');
+	await expectToast(page, '1 Durchlauf angehalten. Weiter mit :fortsetzen all.');
 
 	await page.getByRole('button', { name: 'Fortsetzen' }).click();
 

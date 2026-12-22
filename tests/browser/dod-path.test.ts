@@ -252,13 +252,13 @@ async function exerciseKillSwitch(page: Page, model: FakeModel) {
 	await open(page, '/');
 	await confirmCommand(page, 'anhalten', 'Alle Agents anhalten?');
 	await expect(
-		page.locator('.rk-banner-live', { hasText: /Angehalten\s+1 pausiert/ })
+		page.locator('.rk-banner-live', { hasText: /Angehalten\s+1 Durchlauf/ })
 	).toBeVisible();
 
 	model.reply('hang'); // the run :fortsetzen all wakes
 	await command(page, 'fortsetzen all');
 	await expect(
-		page.locator('.rk-banner-live', { hasText: /Angehalten\s+\d+ pausiert/ })
+		page.locator('.rk-banner-live', { hasText: /Angehalten\s+\d+ Durchl/ })
 	).toBeHidden();
 
 	await confirmCommand(page, 'stop', 'Alles stoppen?');

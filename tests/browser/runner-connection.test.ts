@@ -224,19 +224,19 @@ test('a queued run of a machine says live on the board and in the Run-Akte why i
 			.getByRole('navigation', { name: 'Durchläufe dieses Tickets' })
 			.getByRole('listitem')
 			.first();
-		await expect(row).toContainText(`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden.`);
+		await expect(row).toContainText(`Rechner „${MACHINE}“ wurde noch nie verbunden.`);
 		await expect(row).toContainText('den Durchlauf abbrechen und mit einem anderen Profil starten');
-		await expect(tab).toContainText(`Wartet auf Rechner „${MACHINE}“ – noch nie verbunden.`);
+		await expect(tab).toContainText(`Rechner „${MACHINE}“ wurde noch nie verbunden.`);
 
 		runner = machine.start();
-		await expect(row).toContainText('Wartet auf den nächsten Claim');
+		await expect(row).toContainText('Startet gleich');
 		await expect(row).not.toContainText('Rechner');
-		await expect(tab).toContainText('wartet auf den nächsten Claim des Runners.');
+		await expect(tab).toContainText('Startet gleich.');
 
 		runner.child.kill('SIGTERM');
 		expect(await runner.exit).toBe(0);
-		await expect(row).toContainText(`Wartet auf Rechner „${MACHINE}“ – nicht verbunden seit`);
-		await expect(tab).toContainText(`Wartet auf Rechner „${MACHINE}“ – nicht verbunden seit`);
+		await expect(row).toContainText(`Rechner „${MACHINE}“ ist nicht verbunden seit`);
+		await expect(tab).toContainText(`Rechner „${MACHINE}“ ist nicht verbunden seit`);
 		await expect(tab).toContainText('kabai-studio runner start');
 	} finally {
 		runner?.child.kill('SIGKILL');

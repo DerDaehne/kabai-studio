@@ -89,7 +89,8 @@ export const en = {
 	'shell.halt.stopped': 'Stopped',
 	'shell.halt.paused': 'Paused',
 	'shell.halt.queuedCount': '{count} waiting',
-	'shell.halt.pausedCount': '{count} paused',
+	'shell.halt.pausedCount.one': '{count} run',
+	'shell.halt.pausedCount.other': '{count} runs',
 	'shell.halt.resumed.one': '{count} run resumes.',
 	'shell.halt.resumed.other': '{count} runs resume.',
 	'shell.halt.released.stop': 'Stop lifted: waiting runs start again.',
@@ -110,8 +111,8 @@ export const en = {
 	'shell.halt.retry': 'Try again',
 	'shell.halt.didStop.one': 'Stopped: {count} run cancelled.',
 	'shell.halt.didStop.other': 'Stopped: {count} runs cancelled.',
-	'shell.halt.didPause.one': 'Paused: {count} run paused. :fortsetzen all resumes.',
-	'shell.halt.didPause.other': 'Paused: {count} runs paused. :fortsetzen all resumes.',
+	'shell.halt.didPause.one': '{count} run paused. Resume with :fortsetzen all.',
+	'shell.halt.didPause.other': '{count} runs paused. Resume with :fortsetzen all.',
 	'shell.halt.didPauseRun': 'Run {id} paused. :fortsetzen resumes it.',
 	'shell.halt.skipped': 'Run {id} skipped: {message} Way out: {hint}',
 
@@ -243,7 +244,7 @@ export const en = {
 	'toast.error': 'Error:',
 	'toast.undoWindow': ', {seconds} seconds to undo',
 
-	'trace.state.queued': 'waiting to start',
+	'trace.state.queued': 'waiting',
 	'trace.state.running': 'working',
 	'trace.state.waiting_approval': 'waiting for your permission',
 	'trace.state.paused': 'paused',
@@ -826,12 +827,12 @@ export const en = {
 	'lage.reason.ready': 'Ready to start',
 	'lage.wait.halt_stop': 'Everything stopped',
 	'lage.wait.halt_pause': 'All runs paused',
-	'lage.wait.claim': 'Waiting for the next claim',
+	'lage.wait.claim': 'Starts shortly',
 	'lage.wait.pool_full': 'Pool "{pool}" is full ({active} of {limit} active)',
 	'lage.wait.machine_offline':
-		'Waiting for machine "{machine}", not connected since {since}. Run kabai-studio runner start there, or cancel the run and start it with another profile',
+		'Machine "{machine}" is not connected since {since}. Run kabai-studio runner start there, or cancel the run and start it with another profile',
 	'lage.wait.machine_never_connected':
-		'Waiting for machine "{machine}", never connected. Run kabai-studio runner start there, or cancel the run and start it with another profile',
+		'Machine "{machine}" has never connected. Run kabai-studio runner start there, or cancel the run and start it with another profile',
 	'lage.wait.machine_unpaired':
 		'Machine "{machine}" is not paired. Pair it under Settings → Machines, or cancel the run and start it with another profile',
 	'lage.wait.global_full': 'Global limit reached ({active} of {limit} active)',

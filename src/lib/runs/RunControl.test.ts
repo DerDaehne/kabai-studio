@@ -103,12 +103,12 @@ it('says why a queued run waits', () => {
 			state: 'queued',
 			startedAt: null,
 			finishedAt: null,
-			waitText: 'wartet: Pool „local“ ist voll (1 von 1 aktiv).'
+			waitText: 'Pool „local“ ist voll (1 von 1 aktiv).'
 		})
 	];
 	const body = html({ runs });
-	expect(text(body)).toContain('wartet: Pool „local“ ist voll (1 von 1 aktiv).');
-	expect(text(body)).toContain('wartet auf Start');
+	expect(text(body)).toContain('Pool „local“ ist voll (1 von 1 aktiv).');
+	expect(text(body).match(/wartet/gi)).toHaveLength(1);
 });
 
 it('cancels only after a confirmation: an active run offers „Abbrechen“, but no cancel form outside the dialog', () => {
@@ -141,7 +141,7 @@ it('offers „Anhalten“ for a working run and „Fortsetzen“ for a halted on
 	expect(tabs[2]).toContain('Fortsetzen');
 	expect(tabs[3]).toContain('Durchlauf 2 angehalten');
 	expect(tabs[3]).not.toContain('Fortsetzen');
-	expect(tabs[4]).toContain('Durchlauf 1 pausiert');
+	expect(tabs[4]).toContain('Durchlauf 1 angehalten');
 	for (const shown of [tabs[0], tabs[1], tabs[4]]) expect(shown).not.toContain('Fortsetzen');
 });
 

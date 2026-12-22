@@ -228,7 +228,7 @@ it('shows a pause with the number of paused runs and no agent at work in every o
 	for (const tab of open) {
 		await vi.waitFor(() => expect(tab.live.halt).toBe('pause'));
 		expect(haltWord('pause')).toBe('Angehalten');
-		expect(haltDetail('pause', tab.live.runs)).toBe('1 pausiert');
+		expect(haltDetail('pause', tab.live.runs)).toBe('1 Durchlauf');
 		expect(tab.shell.agents).toEqual([]);
 	}
 

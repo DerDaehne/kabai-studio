@@ -18,6 +18,7 @@ export const GERMAN: Banned[] = [
 	banned('Abnahme', 'abnahme\\p{L}*|abnehm\\p{L}*|abnimm\\p{L}*|abgenommen\\p{L}*'),
 	banned('Not-Aus', 'not-aus'),
 	banned('Queue', 'queue'),
+	banned('pausiert', 'pausier\\p{L}*'),
 	{ word: 'los', pattern: /^los$|„los“/iu },
 	{ word: 'hält', pattern: /^hält$/iu }
 ];

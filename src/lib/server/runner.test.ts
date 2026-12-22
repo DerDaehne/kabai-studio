@@ -752,12 +752,12 @@ describe('priority queue', () => {
 				{ code: 'pool_full', pool: 'local', active: 1, limit: 1 },
 				{ code: 'ahead', count: 2 }
 			],
-			text: 'wartet: Pool „local“ ist voll (1 von 1 aktiv), vor ihm in der Warteschlange: 2.'
+			text: 'Pool „local“ ist voll (1 von 1 aktiv), vor ihm in der Warteschlange: 2.'
 		});
 		expect(runs.waitReason(s.db, human, limits)).toMatchObject({
 			priority: 'human',
 			ahead: 0,
-			text: 'wartet: Pool „local“ ist voll (1 von 1 aktiv).'
+			text: 'Pool „local“ ist voll (1 von 1 aktiv).'
 		});
 		expect(runs.waitReason(s.db, blocker, limits)).toMatchObject({ ahead: 1 });
 		expect(runs.waitReason(s.db, running, limits)).toBeUndefined();
@@ -770,7 +770,7 @@ describe('priority queue', () => {
 		runs.claimRun(s.db, system, limits);
 		const waiting = s.queue(s.local);
 		expect(runs.waitReason(s.db, waiting, limits)?.text).toBe(
-			'wartet: das globale Limit ist erreicht (1 von 1 aktiv).'
+			'Das globale Limit ist erreicht (1 von 1 aktiv).'
 		);
 	});
 });
@@ -1929,7 +1929,7 @@ describe('stop (kill switch)', () => {
 		expect(waiting.map(s.state)).toEqual(['queued', 'queued', 'queued']);
 		for (const id of waiting)
 			expect(runs.waitReason(s.db, id, limits)?.text).toBe(
-				'wartet: alles gestoppt — Fortsetzen mit :fortsetzen all.'
+				'Alles gestoppt — weiter mit :fortsetzen all.'
 			);
 		expect(vi.getTimerCount()).toBe(0); // a held-back run that is due waits for the release, not for another timer
 
@@ -2123,7 +2123,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect([queued, fresh].map(s.state)).toEqual(['queued', 'queued']);
 		expect(haltKind(s.db)).toBe('pause');
 		expect(runs.waitReason(s.db, queued, limits())?.text).toBe(
-			'wartet: alle Durchläufe angehalten — Fortsetzen mit :fortsetzen all.'
+			'Alle Durchläufe angehalten — weiter mit :fortsetzen all.'
 		);
 		expect(s.comments()).toEqual([]);
 	});
@@ -2205,7 +2205,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 			expect(() => resumeRun(s.db, user, id)).toThrow(
 				expect.objectContaining({
 					code: 'run_not_halted',
-					message: `Durchlauf ${id} ist nicht angehalten („${state}“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten pausiert hat.`,
+					message: `Durchlauf ${id} ist nicht angehalten („${state}“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten angehalten hat.`,
 					hint: resumeWayOut
 				})
 			);
@@ -2223,7 +2223,7 @@ describe('pause (:anhalten) and resume (:fortsetzen)', () => {
 		expect(() => resumeRun(s.db, user, stopped)).toThrow(
 			expect.objectContaining({
 				code: 'run_not_halted',
-				message: `Durchlauf ${stopped} ist nicht angehalten („cancelled“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten pausiert hat.`,
+				message: `Durchlauf ${stopped} ist nicht angehalten („cancelled“) — fortsetzen lässt sich nur ein Durchlauf, den :anhalten angehalten hat.`,
 				hint: 'Ein abgebrochener Durchlauf lässt sich nicht fortsetzen; einen neuen startet :starten im Ticket.'
 			})
 		);

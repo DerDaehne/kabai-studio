@@ -181,7 +181,7 @@ describe('end of a run', () => {
 		expect(text(resumed)).not.toContain(':fortsetzen setzt');
 		expect(resumed).toMatch(/<a href="\?run=9"[^>]*>setzt fort in Durchlauf 9<\/a>/);
 		expect(html({ state: 'paused' })).toMatch(
-			/data-tone="paused">(<!--[^>]*-->|\s)*(<span[^>]*><\/span>(<!--[^>]*-->|\s)*)?pausiert/
+			/data-tone="paused">(<!--[^>]*-->|\s)*(<span[^>]*><\/span>(<!--[^>]*-->|\s)*)?angehalten/
 		);
 	});
 

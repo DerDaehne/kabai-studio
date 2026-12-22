@@ -91,7 +91,8 @@ export const de: Catalogue = {
 	'shell.halt.stopped': 'Gestoppt',
 	'shell.halt.paused': 'Angehalten',
 	'shell.halt.queuedCount': '{count} wartend',
-	'shell.halt.pausedCount': '{count} pausiert',
+	'shell.halt.pausedCount.one': '{count} Durchlauf',
+	'shell.halt.pausedCount.other': '{count} Durchläufe',
 	'shell.halt.resumed.one': '{count} Durchlauf setzt fort.',
 	'shell.halt.resumed.other': '{count} Durchläufe setzen fort.',
 	'shell.halt.released.stop': 'Es geht weiter: wartende Durchläufe starten wieder.',
@@ -113,9 +114,8 @@ export const de: Catalogue = {
 	'shell.halt.retry': 'Erneut versuchen',
 	'shell.halt.didStop.one': 'Gestoppt: {count} Durchlauf abgebrochen.',
 	'shell.halt.didStop.other': 'Gestoppt: {count} Durchläufe abgebrochen.',
-	'shell.halt.didPause.one': 'Angehalten: {count} Durchlauf pausiert. :fortsetzen all setzt fort.',
-	'shell.halt.didPause.other':
-		'Angehalten: {count} Durchläufe pausiert. :fortsetzen all setzt fort.',
+	'shell.halt.didPause.one': '{count} Durchlauf angehalten. Weiter mit :fortsetzen all.',
+	'shell.halt.didPause.other': '{count} Durchläufe angehalten. Weiter mit :fortsetzen all.',
 	'shell.halt.didPauseRun': 'Durchlauf {id} angehalten. :fortsetzen setzt ihn fort.',
 	'shell.halt.skipped': 'Durchlauf {id} übersprungen: {message} Ausweg: {hint}',
 
@@ -238,7 +238,7 @@ export const de: Catalogue = {
 	'runs.pause': 'Anhalten',
 	'runs.cancel': 'Abbrechen',
 	'runs.cancelWithKey': 'Abbrechen (x)',
-	'runs.stop.pauseHint': 'Pausieren, um später weiterzumachen: Anhalten.',
+	'runs.stop.pauseHint': 'Willst du später weitermachen, wähle „Anhalten“.',
 	'runs.stop.confirm': 'Abbrechen (y)',
 	'runs.pauseDialog.title': 'Durchlauf {id} anhalten?',
 	'runs.pauseDialog.text':
@@ -247,10 +247,10 @@ export const de: Catalogue = {
 	'toast.error': 'Fehler:',
 	'toast.undoWindow': ', {seconds} Sekunden zum Rückgängigmachen',
 
-	'trace.state.queued': 'wartet auf Start',
+	'trace.state.queued': 'wartet',
 	'trace.state.running': 'läuft',
 	'trace.state.waiting_approval': 'wartet auf deine Erlaubnis',
-	'trace.state.paused': 'pausiert',
+	'trace.state.paused': 'angehalten',
 	'trace.state.succeeded': 'fertig',
 	'trace.state.failed': 'fehlgeschlagen',
 	'trace.state.cancelled': 'abgebrochen',
@@ -843,12 +843,12 @@ export const de: Catalogue = {
 	'lage.reason.ready': 'Bereit zum Starten',
 	'lage.wait.halt_stop': 'Alles gestoppt',
 	'lage.wait.halt_pause': 'Alle Durchläufe angehalten',
-	'lage.wait.claim': 'Wartet auf den nächsten Claim',
+	'lage.wait.claim': 'Startet gleich',
 	'lage.wait.pool_full': 'Pool „{pool}“ ist voll ({active} von {limit} aktiv)',
 	'lage.wait.machine_offline':
-		'Wartet auf Rechner „{machine}“ – nicht verbunden seit {since}. Dort kabai-studio runner start ausführen oder den Durchlauf abbrechen und mit einem anderen Profil starten',
+		'Rechner „{machine}“ ist nicht verbunden seit {since}. Dort kabai-studio runner start ausführen oder den Durchlauf abbrechen und mit einem anderen Profil starten',
 	'lage.wait.machine_never_connected':
-		'Wartet auf Rechner „{machine}“ – noch nie verbunden. Dort kabai-studio runner start ausführen oder den Durchlauf abbrechen und mit einem anderen Profil starten',
+		'Rechner „{machine}“ wurde noch nie verbunden. Dort kabai-studio runner start ausführen oder den Durchlauf abbrechen und mit einem anderen Profil starten',
 	'lage.wait.machine_unpaired':
 		'Rechner „{machine}“ ist nicht gekoppelt. Unter Einstellungen → Rechner koppeln oder den Durchlauf abbrechen und mit einem anderen Profil starten',
 	'lage.wait.global_full': 'Globales Limit erreicht ({active} von {limit} aktiv)',

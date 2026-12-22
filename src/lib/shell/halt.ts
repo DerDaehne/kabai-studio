@@ -27,7 +27,7 @@ export const haltWord = (halt: HaltKind) =>
 export const haltDetail = (halt: HaltKind, allRuns: LiveRun[]) =>
 	halt === 'stop'
 		? t('shell.halt.queuedCount', { count: countOf(allRuns, 'queued') })
-		: t('shell.halt.pausedCount', { count: countOf(allRuns, 'paused') });
+		: tCount('shell.halt.pausedCount', countOf(allRuns, 'paused'));
 
 const activeRunsText = (count: number, what: 'shell.halt.willStop' | 'shell.halt.willPause') =>
 	count === 0 ? t('shell.halt.noneActive') : tCount(what, count);
