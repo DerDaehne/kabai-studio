@@ -1,28 +1,37 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { t } from '#lib/i18n/t.ts';
+	import type { MessageKey } from '#lib/i18n/index.ts';
 	import { onMount } from 'svelte';
 	import { isTicketPath } from '#lib/links.ts';
 	import { revealActiveTitle } from '#lib/ui/motion.ts';
 	import { live, openQuestionsLabel } from './live.svelte';
 	import { shell } from './shell.svelte';
 
-	type Place = { href: string; title: string; covers: (path: string) => boolean };
+	type Place = { href: string; title: MessageKey; covers: (path: string) => boolean };
 	/** The places of the app in their fixed order; a deep link counts as the place it lies in. Titles show lower case. */
 	const places: Place[] = [
-		{ href: '/', title: 'kabai studio', covers: (path) => path === '/' },
-		{ href: '/takt', title: 'Takt', covers: (path) => path.startsWith('/takt') },
+		{ href: '/', title: 'shell.place.start', covers: (path) => path === '/' },
+		{ href: '/takt', title: 'shell.place.takt', covers: (path) => path.startsWith('/takt') },
 		{
 			href: '/board',
-			title: 'Board',
+			title: 'shell.place.board',
 			covers: (path) => path.startsWith('/board') || isTicketPath(path)
 		},
 		{
 			href: '/projects',
-			title: 'Projekte',
+			title: 'shell.place.projects',
 			covers: (path) => path.startsWith('/projects') || path.startsWith('/p/')
 		},
-		{ href: '/settings', title: 'Einstellungen', covers: (path) => path.startsWith('/settings') }
+		{
+			href: '/settings',
+			title: 'shell.place.settings',
+			covers: (path) => path.startsWith('/settings')
+		}
 	];
+	// the start place is the product's name in German, with its first word set heavier
+	const PRODUCT = ['kabai', 'studio'];
+
 	const path = $derived(page.url.pathname);
 	const current = $derived(places.find((place) => place.covers(path)));
 
@@ -30,7 +39,7 @@
 	// a bare number would be read out as "takt 2"; with a count the link's name says what is counted
 	const accessibleName = (place: Place) =>
 		openQuestionsOf(place)
-			? `${place.title}, ${openQuestionsLabel(openQuestionsOf(place))}`
+			? `${t(place.title)}, ${openQuestionsLabel(openQuestionsOf(place))}`
 			: undefined;
 
 	let strip = $state<HTMLElement>();
@@ -52,14 +61,15 @@
 <svelte:window onresize={() => reveal(true)} />
 
 <header class="head">
-	<nav class="titles" aria-label="Ansichten" bind:this={strip} data-title-row>
+	<nav class="titles" aria-label={t('shell.places')} bind:this={strip} data-title-row>
 		{#each places as place (place.href)}
+			{@const title = t(place.title)}
 			<a
 				href={place.href}
 				aria-current={place === current ? (place.href === path ? 'page' : 'true') : undefined}
 				aria-label={accessibleName(place)}
 			>
-				{#if place.href === '/'}<b>kabai</b> studio{:else}{place.title}{/if}
+				{#if title === PRODUCT.join(' ')}<b>{PRODUCT[0]}</b> {PRODUCT[1]}{:else}{title}{/if}
 				{#if openQuestionsOf(place)}<span class="count">{openQuestionsOf(place)}</span>{/if}
 			</a>
 		{/each}

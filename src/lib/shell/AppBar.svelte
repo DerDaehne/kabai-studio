@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { t } from '#lib/i18n/t.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Kbd from '#lib/ui/Kbd.svelte';
 	import { appbar } from '#lib/rekta/rekta.js';
@@ -32,12 +33,12 @@
 
 <footer
 	class="rk-appbar"
-	aria-label="App-Leiste"
+	aria-label={t('shell.bar')}
 	bind:this={bar}
 	data-rk-state={banner?.status === 'error' ? 'halted' : banner ? 'paused' : undefined}
 >
 	<button type="button" class="rk-ab rk-ab-back" onclick={back}>
-		<Icon name="back" size={20} /><span>zurück</span>
+		<Icon name="back" size={20} /><span>{t('shell.back')}</span>
 	</button>
 	<span class="rk-ab-status" data-tone={runner.tone}>
 		<i class="rk-pulse" aria-hidden="true"></i>
@@ -45,7 +46,7 @@
 	</span>
 	<div class="rk-ab-mid">
 		{#if !keyboard.singleKeys}
-			<p class="keys">nur mit <Kbd key="Alt" /></p>
+			<p class="keys">{t('shell.altOnly')} <Kbd key="Alt" /></p>
 		{/if}
 		{#if shell.pendingKeys}
 			<p class="keys">
@@ -53,7 +54,8 @@
 						{key}
 						active
 					/>{/each}
-				<Kbd key="Escape" /> abbrechen
+				<Kbd key="Escape" />
+				{t('shell.pending.cancel')}
 			</p>
 		{/if}
 	</div>
@@ -62,22 +64,22 @@
 		type="button"
 		class="rk-ab"
 		data-rk-priority="pinned"
-		title="Befehl oder Suche (: oder /)"
+		title={t('shell.command.title')}
 		onclick={() => openCommandLine('')}
 	>
-		<Icon name="command" size={20} /><span>befehl</span>
+		<Icon name="command" size={20} /><span>{t('shell.command.label')}</span>
 	</button>
 	<button
 		type="button"
 		class="rk-ab"
 		data-rk-priority="1"
-		title="Alle Tasten (?)"
+		title={t('shell.keys.title')}
 		onclick={openKeys}
 	>
-		<Icon name="keys" size={20} /><span>tasten</span>
+		<Icon name="keys" size={20} /><span>{t('shell.keys.label')}</span>
 	</button>
 	<button type="button" class="rk-ab rk-ab-more" hidden>
-		<Icon name="more" size={20} /><span>mehr</span>
+		<Icon name="more" size={20} /><span>{t('shell.more')}</span>
 	</button>
 </footer>
 

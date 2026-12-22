@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/t.ts';
 	import Kbd from '#lib/ui/Kbd.svelte';
 	import { focusKeys } from './focus';
 	import { anyLetter, type KeyHint } from './keys';
@@ -19,7 +20,7 @@
 					{#each sequence as key, position (position)}<Kbd {key} />{/each}
 				{/each}
 			{/if}
-			<span>{hint.label}</span>
+			<span>{t(hint.label)}</span>
 		</li>
 	{/each}
 </ul>

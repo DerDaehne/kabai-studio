@@ -1,18 +1,13 @@
+import type { MessageKey } from '#lib/i18n/index.ts';
 import { isTicketPath } from '#lib/links.ts';
 
 /**
  * Alternative key sequences sharing one meaning (`j`/`k`, `gs`), each in `KeyboardEvent.key` names plus `Ctrl+…` for
  * chords; `counted` keys accept a leading count such as `3j`.
  */
-export type KeyHint = { keys: string[][]; label: string; counted?: boolean };
+export type KeyHint = { keys: string[][]; label: MessageKey; counted?: boolean };
 
-export type KeyGroup =
-	| 'Bewegen'
-	| 'Öffnen und zurück'
-	| 'Entscheiden'
-	| 'Bearbeiten'
-	| 'Suchen und Befehle'
-	| 'Projekte und Übersicht';
+export type KeyGroup = Extract<MessageKey, `keys.group.${string}`>;
 
 type KeyBinding = KeyHint & { group: KeyGroup };
 
@@ -26,56 +21,61 @@ const leader = ' ';
  * several bound actions share a key, the one listed first wins (Escape ends a search before it goes back).
  */
 const keymapTable = {
-	move: { group: 'Bewegen', keys: [['j'], ['k']], label: 'nächstes/voriges', counted: true },
-	side: { group: 'Bewegen', keys: [['h'], ['l']], label: 'links/rechts', counted: true },
-	edge: { group: 'Bewegen', keys: [['g', 'g'], ['G']], label: 'Anfang/Ende', counted: true },
-	group: { group: 'Bewegen', keys: [['{'], ['}']], label: 'Gruppe bzw. Datei', counted: true },
-	open: { group: 'Öffnen und zurück', keys: [['Enter'], ['g', 'd']], label: 'öffnen' },
-	endSearch: { group: 'Öffnen und zurück', keys: [['Escape']], label: 'Suche beenden' },
-	back: { group: 'Öffnen und zurück', keys: [['Escape']], label: 'zurück' },
-	jumpBack: { group: 'Öffnen und zurück', keys: [['Ctrl+o']], label: 'vorige Stelle' },
-	goStellwerk: { group: 'Öffnen und zurück', keys: [['g', 's']], label: 'kabai studio' },
-	goTakt: { group: 'Öffnen und zurück', keys: [['g', 't']], label: 'Takt' },
-	goBoard: { group: 'Öffnen und zurück', keys: [['g', 'b']], label: 'Board' },
-	goLastRun: { group: 'Öffnen und zurück', keys: [['g', 'r']], label: 'letzter Run' },
-	answer: { group: 'Entscheiden', keys: [['1'], ['2'], ['3']], label: 'antworten' },
-	answerOwn: { group: 'Entscheiden', keys: [['i']], label: 'eigene Antwort' },
-	later: { group: 'Entscheiden', keys: [['s']], label: 'später' },
-	start: { group: 'Entscheiden', keys: [['s']], label: 'los' },
-	accept: { group: 'Entscheiden', keys: [['a']], label: 'abnehmen' },
-	giveBack: { group: 'Entscheiden', keys: [['r']], label: 'zurückgeben' },
-	undo: { group: 'Entscheiden', keys: [['u']], label: 'rückgängig', counted: true },
-	redo: { group: 'Entscheiden', keys: [['Ctrl+r']], label: 'wiederholen', counted: true },
-	editText: { group: 'Bearbeiten', keys: [['i']], label: 'Text bearbeiten' },
-	comment: { group: 'Bearbeiten', keys: [['a']], label: 'Kommentar' },
-	add: { group: 'Bearbeiten', keys: [['o'], ['O']], label: 'neu darunter/darüber' },
-	remove: { group: 'Bearbeiten', keys: [['d', 'd']], label: 'löschen' },
-	stopRun: { group: 'Bearbeiten', keys: [['x']], label: 'Run abbrechen' },
-	confirm: { group: 'Bearbeiten', keys: [['y']], label: 'bestätigen' },
-	shiftColumn: {
-		group: 'Bearbeiten',
-		keys: [['>'], ['<']],
-		label: 'Spalte weiter/zurück',
+	move: { group: 'keys.group.move', keys: [['j'], ['k']], label: 'keys.move', counted: true },
+	side: { group: 'keys.group.move', keys: [['h'], ['l']], label: 'keys.side', counted: true },
+	edge: { group: 'keys.group.move', keys: [['g', 'g'], ['G']], label: 'keys.edge', counted: true },
+	group: {
+		group: 'keys.group.move',
+		keys: [['{'], ['}']],
+		label: 'keys.group',
 		counted: true
 	},
-	copy: { group: 'Bearbeiten', keys: [['y', 'y']], label: 'ID/Pfad kopieren' },
-	search: { group: 'Suchen und Befehle', keys: [['/']], label: 'Suche' },
-	hit: { group: 'Suchen und Befehle', keys: [['n'], ['N']], label: 'Treffer', counted: true },
-	command: { group: 'Suchen und Befehle', keys: [[':']], label: 'Befehl' },
-	focusHere: { group: 'Suchen und Befehle', keys: [['*']], label: 'Fokus auf dieses Projekt' },
-	diffView: { group: 'Suchen und Befehle', keys: [['v']], label: 'Diff-Darstellung' },
-	focusAll: { group: 'Projekte und Übersicht', keys: [[leader, leader]], label: 'alle Projekte' },
+	open: { group: 'keys.group.open', keys: [['Enter'], ['g', 'd']], label: 'keys.open' },
+	endSearch: { group: 'keys.group.open', keys: [['Escape']], label: 'keys.endSearch' },
+	back: { group: 'keys.group.open', keys: [['Escape']], label: 'keys.back' },
+	jumpBack: { group: 'keys.group.open', keys: [['Ctrl+o']], label: 'keys.jumpBack' },
+	goStellwerk: { group: 'keys.group.open', keys: [['g', 's']], label: 'keys.goStellwerk' },
+	goTakt: { group: 'keys.group.open', keys: [['g', 't']], label: 'keys.goTakt' },
+	goBoard: { group: 'keys.group.open', keys: [['g', 'b']], label: 'keys.goBoard' },
+	goLastRun: { group: 'keys.group.open', keys: [['g', 'r']], label: 'keys.goLastRun' },
+	answer: { group: 'keys.group.decide', keys: [['1'], ['2'], ['3']], label: 'keys.answer' },
+	answerOwn: { group: 'keys.group.decide', keys: [['i']], label: 'keys.answerOwn' },
+	later: { group: 'keys.group.decide', keys: [['s']], label: 'keys.later' },
+	start: { group: 'keys.group.decide', keys: [['s']], label: 'keys.start' },
+	accept: { group: 'keys.group.decide', keys: [['a']], label: 'keys.accept' },
+	giveBack: { group: 'keys.group.decide', keys: [['r']], label: 'keys.giveBack' },
+	undo: { group: 'keys.group.decide', keys: [['u']], label: 'keys.undo', counted: true },
+	redo: { group: 'keys.group.decide', keys: [['Ctrl+r']], label: 'keys.redo', counted: true },
+	editText: { group: 'keys.group.edit', keys: [['i']], label: 'keys.editText' },
+	comment: { group: 'keys.group.edit', keys: [['a']], label: 'keys.comment' },
+	add: { group: 'keys.group.edit', keys: [['o'], ['O']], label: 'keys.add' },
+	remove: { group: 'keys.group.edit', keys: [['d', 'd']], label: 'keys.remove' },
+	stopRun: { group: 'keys.group.edit', keys: [['x']], label: 'keys.stopRun' },
+	confirm: { group: 'keys.group.edit', keys: [['y']], label: 'keys.confirm' },
+	shiftColumn: {
+		group: 'keys.group.edit',
+		keys: [['>'], ['<']],
+		label: 'keys.shiftColumn',
+		counted: true
+	},
+	copy: { group: 'keys.group.edit', keys: [['y', 'y']], label: 'keys.copy' },
+	search: { group: 'keys.group.search', keys: [['/']], label: 'keys.search' },
+	hit: { group: 'keys.group.search', keys: [['n'], ['N']], label: 'keys.hit', counted: true },
+	command: { group: 'keys.group.search', keys: [[':']], label: 'keys.command' },
+	focusHere: { group: 'keys.group.search', keys: [['*']], label: 'keys.focusHere' },
+	diffView: { group: 'keys.group.search', keys: [['v']], label: 'keys.diffView' },
+	focusAll: { group: 'keys.group.projects', keys: [[leader, leader]], label: 'keys.focusAll' },
 	groupBy: {
-		group: 'Projekte und Übersicht',
+		group: 'keys.group.projects',
 		keys: [[leader, 'g']],
-		label: 'Ablauf zeigen/verbergen'
+		label: 'keys.groupBy'
 	},
 	focusProject: {
-		group: 'Projekte und Übersicht',
+		group: 'keys.group.projects',
 		keys: [[leader, anyLetter]],
-		label: 'Projekt-Fokus'
+		label: 'keys.focusProject'
 	},
-	help: { group: 'Projekte und Übersicht', keys: [['?']], label: 'alle Tasten' }
+	help: { group: 'keys.group.projects', keys: [['?']], label: 'keys.help' }
 } satisfies Record<string, KeyBinding>;
 
 export type KeyAction = keyof typeof keymapTable;
@@ -83,20 +83,20 @@ export const keymap: Record<KeyAction, KeyBinding> = keymapTable;
 
 export type KeyContext = 'stellwerk' | 'takt' | 'board' | 'ticket' | 'page' | 'commandline';
 
-export const contextLabels: Record<KeyContext, string> = {
-	stellwerk: 'kabai studio',
-	takt: 'Takt',
-	board: 'Board',
-	ticket: 'Run-Akte',
-	page: 'Seite',
-	commandline: 'Befehlszeile'
+export const contextLabels: Record<KeyContext, MessageKey> = {
+	stellwerk: 'keys.context.stellwerk',
+	takt: 'keys.context.takt',
+	board: 'keys.context.board',
+	ticket: 'keys.context.ticket',
+	page: 'keys.context.page',
+	commandline: 'keys.context.commandline'
 };
 
 /** The command line handles these keys itself; the router stays out of text fields. */
 const commandLineKeys: KeyHint[] = [
-	{ keys: [['ArrowUp'], ['ArrowDown']], label: 'wählen' },
-	{ keys: [['Enter']], label: 'ausführen' },
-	{ keys: [['Escape']], label: 'schließen' }
+	{ keys: [['ArrowUp'], ['ArrowDown']], label: 'keys.select' },
+	{ keys: [['Enter']], label: 'keys.run' },
+	{ keys: [['Escape']], label: 'keys.close' }
 ];
 
 /** Splits what the key router has buffered so far into a count (`3`) and a prefix (`g`); `5g` has both. */

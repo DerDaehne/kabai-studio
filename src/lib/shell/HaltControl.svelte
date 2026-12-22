@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
+	import { t } from '#lib/i18n/t.ts';
+	import type { MessageKey } from '#lib/i18n/index.ts';
 	import { globalHaltCommands } from './commands';
 	import { pauseAll, pauseQuestion, resumeAll, stopAll, stopQuestion } from './halt';
 	import { live } from './live.svelte';
@@ -16,25 +18,27 @@
 	const haltedRuns = $derived(live.runs.filter((run) => run.state === 'paused'));
 
 	function askWhichRun() {
-		toast(
-			haltedRuns.length
-				? 'Welchen Run? :fortsetzen N setzt einen angehaltenen fort, :fortsetzen all alle.'
-				: 'Gerade ist kein Run angehalten; :fortsetzen all löst einen Halt.'
-		);
+		toast(t(haltedRuns.length ? 'shell.resume.which' : 'shell.resume.none'));
 		openResumePrompt();
 	}
 
-	const CONFIRMATIONS = {
+	type Confirmation = {
+		title: MessageKey;
+		question: (activeRuns: number) => string;
+		action: MessageKey;
+		run: () => Promise<void>;
+	};
+	const CONFIRMATIONS: Record<'stop' | 'pause', Confirmation> = {
 		stop: {
-			title: 'Alle Agents stoppen?',
+			title: 'shell.confirm.stop.title',
 			question: stopQuestion,
-			action: 'Stoppen (y)',
+			action: 'shell.confirm.stop.action',
 			run: stopAll
 		},
 		pause: {
-			title: 'Alle Agents anhalten?',
+			title: 'shell.confirm.pause.title',
 			question: pauseQuestion,
-			action: 'Anhalten (y)',
+			action: 'shell.confirm.pause.action',
 			run: pauseAll
 		}
 	};
@@ -80,32 +84,32 @@
 	type="button"
 	class="rk-ab"
 	data-rk-priority="2"
-	title="Alle Runs anhalten (:anhalten)"
+	title={t('shell.pauseAll.title')}
 	onclick={() => (confirming = 'pause')}
 >
-	<Icon name="pause" size={20} /><span>anhalten</span>
+	<Icon name="pause" size={20} /><span>{t('shell.pauseAll.label')}</span>
 </button>
 <button
 	type="button"
 	class="rk-ab"
 	data-rk-priority="3"
-	title="Alle Runs sofort stoppen (:stop)"
+	title={t('shell.stopAll.title')}
 	onclick={() => (confirming = 'stop')}
 >
-	<Icon name="stop" size={20} /><span>not-aus</span>
+	<Icon name="stop" size={20} /><span>{t('shell.stopAll.label')}</span>
 </button>
 
 <Dialog
 	variant="sheet"
 	bind:open={() => confirming !== undefined, (open) => !open && (confirming = undefined)}
-	title={confirmation?.title ?? ''}
+	title={confirmation ? t(confirmation.title) : ''}
 >
 	<p>{confirmation?.question(live.activeRuns)}</p>
 	{#snippet footer()}
 		<!-- svelte-ignore a11y_autofocus -->
 		<Button variant="primary" autofocus onclick={() => (confirming = undefined)}>
-			Weiterlaufen lassen
+			{t('start.stop.keep')}
 		</Button>
-		<Button variant="danger" onclick={confirm}>{confirmation?.action}</Button>
+		<Button variant="danger" onclick={confirm}>{confirmation && t(confirmation.action)}</Button>
 	{/snippet}
 </Dialog>

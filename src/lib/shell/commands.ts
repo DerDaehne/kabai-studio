@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.ts';
 import { shell, type ProjectRef } from './shell.svelte';
 
 /** `:` runs a command, `/` searches the current view and all tickets. */
@@ -31,31 +32,31 @@ function preferenceCommands(setPreference: (id: string) => void): Suggestion[] {
 		{
 			id: 'theme-light',
 			label: ':set farbschema hell',
-			detail: 'Helles Farbschema',
+			detail: t('commands.theme.light'),
 			run: preference('theme-light')
 		},
 		{
 			id: 'theme-dark',
 			label: ':set farbschema dunkel',
-			detail: 'Dunkles Farbschema',
+			detail: t('commands.theme.dark'),
 			run: preference('theme-dark')
 		},
 		{
 			id: 'theme-system',
 			label: ':set farbschema system',
-			detail: 'Farbschema des Systems',
+			detail: t('commands.theme.system'),
 			run: preference('theme-system')
 		},
 		{
 			id: 'motion-reduced',
 			label: ':set bewegung reduziert',
-			detail: 'Bewegung reduzieren',
+			detail: t('commands.motion.reduced'),
 			run: preference('motion-reduced')
 		},
 		{
 			id: 'motion-system',
 			label: ':set bewegung system',
-			detail: 'Bewegung wie im System',
+			detail: t('commands.motion.system'),
 			run: preference('motion-system')
 		}
 	];
@@ -67,13 +68,13 @@ function singleKeysCommands(setSingleKeys: (on: boolean) => void): Suggestion[] 
 		{
 			id: 'single-keys-off',
 			label: ':set einzeltasten aus',
-			detail: 'Tasten nur mit Alt',
+			detail: t('commands.singleKeys.off'),
 			run: () => setSingleKeys(false)
 		},
 		{
 			id: 'single-keys-on',
 			label: ':set einzeltasten an',
-			detail: 'Tasten ohne Alt',
+			detail: t('commands.singleKeys.on'),
 			run: () => setSingleKeys(true)
 		}
 	];
@@ -85,25 +86,25 @@ export function globalCommands(handlers: GlobalCommandHandlers): Suggestion[] {
 		{
 			id: 'projects',
 			label: ':projekte',
-			detail: 'Alle Projekte, Projekt anlegen',
+			detail: t('commands.projects'),
 			href: '/projects'
 		},
 		{
 			id: 'fokus-aus',
 			label: ':fokus aus',
-			detail: 'Projekt-Fokus aufheben',
+			detail: t('shell.focus.clear'),
 			run: () => (shell.focus = null)
 		},
 		...preferenceCommands(handlers.setPreference),
 		...singleKeysCommands(handlers.setSingleKeys),
-		{ id: 'settings', label: ':einstellungen', detail: 'Einstellungen öffnen', href: '/settings' },
+		{ id: 'settings', label: ':einstellungen', detail: t('commands.settings'), href: '/settings' },
 		{
 			id: 'about',
 			label: ':info',
-			detail: 'Über kabai studio: Version, Lizenz, Quellcode',
+			detail: t('commands.about'),
 			href: '/settings#about'
 		},
-		{ id: 'q', label: ':q', detail: 'Befehlszeile schließen' }
+		{ id: 'q', label: ':q', detail: t('commands.quit') }
 	];
 }
 
@@ -124,26 +125,26 @@ export function globalHaltCommands(handlers: GlobalHaltHandlers): Suggestion[] {
 		{
 			id: 'stop',
 			label: ':stop',
-			detail: 'Not-Aus: alle Agent-Runs sofort abbrechen',
+			detail: t('commands.stop'),
 			run: handlers.confirmStop
 		},
 		{
 			id: 'pause',
 			label: ':anhalten',
-			detail: 'Alle Agent-Runs pausieren',
+			detail: t('commands.pause'),
 			run: handlers.confirmPause
 		},
 		// only `:fortsetzen all` may match the query "fortsetzen all", or ↵ on it would run another command first
 		{
 			id: 'resume',
 			label: ':fortsetzen',
-			detail: 'Einen angehaltenen Run weiterlaufen lassen',
+			detail: t('commands.resume'),
 			run: handlers.askWhichRun
 		},
 		{
 			id: 'resume-all',
 			label: ':fortsetzen all',
-			detail: 'Alle angehaltenen Runs fortsetzen, Not-Aus lösen',
+			detail: t('commands.resumeAll'),
 			run: handlers.resumeAll
 		}
 	];
@@ -156,7 +157,7 @@ export function focusCommands(projects: ProjectRef[]): Suggestion[] {
 	return projects.map((project) => ({
 		id: focusCommandId(project.id),
 		label: `:fokus ${project.code.toLowerCase()}`,
-		detail: `Fokus auf ${project.name}`,
+		detail: t('shell.focus.on', { name: project.name }),
 		run: () => (shell.focus = project)
 	}));
 }
@@ -176,7 +177,7 @@ export function resumeCommands(
 	const listed = halted.map((run) => ({
 		id: resumeCommandId(run.id),
 		label: `:fortsetzen ${run.id}`,
-		detail: `Run ${run.id} · ${run.ticket} fortsetzen`,
+		detail: t('commands.resumeTicketRun', { id: run.id, ticket: run.ticket }),
 		run: () => resume(run.id)
 	}));
 	const typed = TYPED_RESUME.exec(value.trim())?.[1];
@@ -186,7 +187,7 @@ export function resumeCommands(
 		{
 			id: resumeCommandId(Number(typed)),
 			label: `:fortsetzen ${typed}`,
-			detail: `Run ${typed} fortsetzen`,
+			detail: t('commands.resumeRun', { id: typed }),
 			run: () => resume(Number(typed))
 		}
 	];

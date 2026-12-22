@@ -7,6 +7,8 @@ import {
 	type LiveRun,
 	type LiveState
 } from '#lib/live.ts';
+import type { MessageKey } from '#lib/i18n/index.ts';
+import { t, tCount } from '#lib/i18n/t.ts';
 import { connectLiveUpdates, type LiveUpdatesHandle } from '#lib/live-updates.ts';
 import type { TraceEvent } from '#lib/trace/trace.ts';
 import type { Tone } from '#lib/ui/Badge.svelte';
@@ -15,13 +17,13 @@ import { onMount } from 'svelte';
 import { on } from 'svelte/events';
 import { announceSignal, shell, type AgentChip } from './shell.svelte';
 
-/** How a run's state reads wherever a list of runs names it: the badge tone and the German word, shared so the
+/** How a run's state reads wherever a list of runs names it: the badge tone and the word, shared so the
  *  same run never reads differently in two places (the app bar, the board, the Stellwerk). */
-export const RUN_STATE_LABELS: Record<LiveRun['state'], { tone: Tone; label: string }> = {
-	queued: { tone: 'neutral', label: 'in der Queue' },
-	running: { tone: 'running', label: 'arbeitet' },
-	waiting: { tone: 'waiting', label: 'hält' },
-	paused: { tone: 'paused', label: 'angehalten' }
+export const RUN_STATE_LABELS: Record<LiveRun['state'], { tone: Tone; label: MessageKey }> = {
+	queued: { tone: 'neutral', label: 'shell.run.queued' },
+	running: { tone: 'running', label: 'shell.run.running' },
+	waiting: { tone: 'waiting', label: 'shell.run.waiting' },
+	paused: { tone: 'paused', label: 'shell.run.paused' }
 };
 
 let navigating = false;
@@ -126,8 +128,7 @@ export const agentChips = (runs: LiveRun[]): AgentChip[] =>
 
 export const currentAgentChips = (): AgentChip[] => agentChips(latestRuns);
 
-export const openQuestionsLabel = (count: number) =>
-	`${count} offene ${count === 1 ? 'Frage' : 'Fragen'}`;
+export const openQuestionsLabel = (count: number) => tCount('takt.open', count);
 
 /**
  * The runner in the one word the app bar shows, in the banner's order of severity: a stop, a lost session, a pause,
@@ -138,13 +139,14 @@ export function runnerState(
 	agents: AgentChip[],
 	lost: 'offline' | 'expired' | null = null
 ): { word: string; tone: RektaTone } {
-	if (halt === 'stop') return { word: 'not-aus', tone: 'error' };
-	if (lost === 'expired') return { word: 'abgemeldet', tone: 'error' };
-	if (halt === 'pause') return { word: 'angehalten', tone: 'warning' };
-	if (lost === 'offline') return { word: 'getrennt', tone: 'warning' };
-	if (agents.some((agent) => agent.state === 'waiting')) return { word: 'hält', tone: 'warning' };
-	if (agents.length) return { word: 'arbeitet', tone: 'info' };
-	return { word: 'frei', tone: 'neutral' };
+	if (halt === 'stop') return { word: t('shell.runner.stopped'), tone: 'error' };
+	if (lost === 'expired') return { word: t('shell.runner.expired'), tone: 'error' };
+	if (halt === 'pause') return { word: t('shell.runner.paused'), tone: 'warning' };
+	if (lost === 'offline') return { word: t('shell.runner.offline'), tone: 'warning' };
+	if (agents.some((agent) => agent.state === 'waiting'))
+		return { word: t('shell.runner.holding'), tone: 'warning' };
+	if (agents.length) return { word: t('shell.runner.working'), tone: 'info' };
+	return { word: t('shell.runner.idle'), tone: 'neutral' };
 }
 
 /** Lets a view follow the events of all projects over the tab's one connection; returns the unsubscribe function. */

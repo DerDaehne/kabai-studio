@@ -12,6 +12,8 @@ import {
 } from './commands';
 import { shell, type ProjectRef } from './shell.svelte';
 
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
+
 const view: Suggestion[] = [{ id: 'view-1', label: 'Spur von qwen3-coder', href: '/#spur' }];
 const tickets: Suggestion[] = [
 	{ id: 'ticket-45', label: 'Anhänge: Bild-Upload mit Vorschau', href: '/tickets/45' },

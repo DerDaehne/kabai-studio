@@ -128,7 +128,7 @@
 				<h2 id="{id}-title">{title}</h2>
 				<button
 					class="rk-btn rk-btn--icon rk-btn--quiet"
-					aria-label="Schließen"
+					aria-label={t('dialog.close')}
 					onclick={requestClose}
 				>
 					<Icon name="x" />

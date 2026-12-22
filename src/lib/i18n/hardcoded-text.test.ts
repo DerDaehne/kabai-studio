@@ -10,15 +10,8 @@ const NOT_YET_MIGRATED = new Set([
 	'src/lib/components/NoProject.svelte',
 	'src/lib/components/SecretField.svelte',
 	'src/lib/runs/RunControl.svelte',
-	'src/lib/shell/AppBar.svelte',
-	'src/lib/shell/CommandLine.svelte',
-	'src/lib/shell/HaltControl.svelte',
-	'src/lib/shell/HeadPivot.svelte',
-	'src/lib/shell/KeyOverview.svelte',
 	'src/lib/trace/RunTrace.svelte',
 	'src/lib/trace/TraceStep.svelte',
-	'src/lib/ui/Dialog.svelte',
-	'src/lib/ui/Toaster.svelte',
 	'src/routes/+error.svelte',
 	'src/routes/+layout.svelte',
 	'src/routes/dev/ui/+page.svelte',
@@ -130,7 +123,7 @@ describe('hard-coded text in components', () => {
 
 	it('the list of unmigrated components only shrinks', () => {
 		// Raising this number needs a visible edit here, not just one more entry in the list above.
-		expect(NOT_YET_MIGRATED.size).toBeLessThanOrEqual(25);
+		expect(NOT_YET_MIGRATED.size).toBeLessThanOrEqual(13);
 	});
 
 	it.each(components.filter((file) => !NOT_YET_MIGRATED.has(file)))(

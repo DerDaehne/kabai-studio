@@ -1,22 +1,34 @@
 <script lang="ts" module>
-	const symbols: Record<string, { glyph: string; name: string }> = {
-		' ': { glyph: '␣', name: 'Leertaste' },
-		Enter: { glyph: '↵', name: 'Eingabe' },
-		Escape: { glyph: 'esc', name: 'Escape' },
-		Tab: { glyph: '⇥', name: 'Tab' },
-		ArrowUp: { glyph: '↑', name: 'Pfeil hoch' },
-		ArrowDown: { glyph: '↓', name: 'Pfeil runter' },
-		ArrowLeft: { glyph: '←', name: 'Pfeil links' },
-		ArrowRight: { glyph: '→', name: 'Pfeil rechts' },
-		'Ctrl+o': { glyph: 'Strg+o', name: 'Steuerung o' },
-		'Ctrl+r': { glyph: 'Strg+r', name: 'Steuerung r' }
+	import type { MessageKey } from '#lib/i18n/index.ts';
+
+	const symbols: Record<string, { glyph: string; name: MessageKey }> = {
+		' ': { glyph: '␣', name: 'keys.name.space' },
+		Enter: { glyph: '↵', name: 'keys.name.enter' },
+		Escape: { glyph: 'esc', name: 'keys.name.escape' },
+		Tab: { glyph: '⇥', name: 'keys.name.tab' },
+		ArrowUp: { glyph: '↑', name: 'keys.name.up' },
+		ArrowDown: { glyph: '↓', name: 'keys.name.down' },
+		ArrowLeft: { glyph: '←', name: 'keys.name.left' },
+		ArrowRight: { glyph: '→', name: 'keys.name.right' }
 	};
 </script>
 
 <script lang="ts">
+	import { t } from '#lib/i18n/t.ts';
+
 	/** `key` uses KeyboardEvent.key names; `active` marks a key that is currently pressed or armed. */
 	let { key, active = false }: { key: string; active?: boolean } = $props();
-	const symbol = $derived(symbols[key]);
+
+	function chordSymbol(chord: string) {
+		const params = { key: chord.slice('Ctrl+'.length) };
+		return { glyph: t('keys.glyph.control', params), name: t('keys.name.control', params) };
+	}
+
+	const symbol = $derived.by(() => {
+		if (key.startsWith('Ctrl+')) return chordSymbol(key);
+		const known = symbols[key];
+		return known && { glyph: known.glyph, name: t(known.name) };
+	});
 </script>
 
 <kbd class:active>

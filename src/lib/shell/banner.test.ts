@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { standingBanner } from './banner.svelte';
 import { connection } from './connection.svelte';
 import { live } from './live.svelte';
+
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
 
 afterEach(() => {
 	live.halt = null;

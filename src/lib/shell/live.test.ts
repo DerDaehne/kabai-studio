@@ -15,6 +15,8 @@ import { GET as events } from '../../routes/api/events/+server';
 import { haltDetail, haltWord } from './halt';
 import type { AgentChip } from './shell.svelte';
 
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
+
 const tmp = mkdtempSync(join(tmpdir(), 'studio-live-'));
 process.env.STUDIO_DATA_DIR = tmp; // db() reads the directory on its first call
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));

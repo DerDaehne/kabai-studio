@@ -17,12 +17,12 @@ const bound = (...actions: KeyAction[]) => new Set(actions);
 describe('keymap', () => {
 	// The design's keymap table, key by key (␣ is the space key, a–z any project letter).
 	const designKeymap: Record<KeyGroup, string[]> = {
-		Bewegen: ['j', 'k', 'h', 'l', 'gg', 'G', '{', '}'],
-		'Öffnen und zurück': ['Enter', 'gd', 'Escape', 'Ctrl+o', 'gs', 'gt', 'gb', 'gr'],
-		Entscheiden: ['1', '2', '3', 'i', 's', 'a', 'r', 'u', 'Ctrl+r'],
-		Bearbeiten: ['i', 'a', 'o', 'O', 'dd', 'x', 'y', '>', '<', 'yy'],
-		'Suchen und Befehle': ['/', 'n', 'N', ':', '*', 'v'],
-		'Projekte und Übersicht': [' a–z', '  ', ' g', '?']
+		'keys.group.move': ['j', 'k', 'h', 'l', 'gg', 'G', '{', '}'],
+		'keys.group.open': ['Enter', 'gd', 'Escape', 'Ctrl+o', 'gs', 'gt', 'gb', 'gr'],
+		'keys.group.decide': ['1', '2', '3', 'i', 's', 'a', 'r', 'u', 'Ctrl+r'],
+		'keys.group.edit': ['i', 'a', 'o', 'O', 'dd', 'x', 'y', '>', '<', 'yy'],
+		'keys.group.search': ['/', 'n', 'N', ':', '*', 'v'],
+		'keys.group.projects': [' a–z', '  ', ' g', '?']
 	};
 
 	const registeredKeys = (group: KeyGroup) =>
@@ -147,12 +147,12 @@ describe('validKeys', () => {
 
 describe('continuing', () => {
 	it('keeps only the sequences of a hint that continue the prefix', () => {
-		const hint: KeyHint = { keys: [['g', 'g'], ['G']], label: 'Anfang/Ende' };
-		expect(continuing(hint, 'g')).toEqual([{ keys: [['g', 'g']], label: 'Anfang/Ende' }]);
+		const hint: KeyHint = { keys: [['g', 'g'], ['G']], label: 'keys.edge' };
+		expect(continuing(hint, 'g')).toEqual([{ keys: [['g', 'g']], label: 'keys.edge' }]);
 	});
 
 	it('drops a hint without any continuation', () => {
-		expect(continuing({ keys: [['x']], label: 'stoppen' }, 'g')).toEqual([]);
+		expect(continuing({ keys: [['x']], label: 'keys.stopRun' }, 'g')).toEqual([]);
 	});
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/t.ts';
 	import { parseInput, suggestionsFor, type Suggestion, type SuggestionSources } from './commands';
 
 	let {
@@ -57,7 +58,7 @@
 <div class="commandline" class:floating>
 	<label class="field">
 		<span class="prompt" aria-hidden="true">›</span>
-		<span class="visually-hidden">Befehlszeile</span>
+		<span class="visually-hidden">{t('shell.commandline')}</span>
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			bind:this={input}
@@ -67,7 +68,7 @@
 			role="combobox"
 			autocomplete="off"
 			spellcheck="false"
-			placeholder="Befehl : oder Suche /"
+			placeholder={t('shell.commandline.placeholder')}
 			aria-autocomplete="list"
 			aria-controls="{id}-listbox"
 			aria-expanded={expanded}
@@ -82,7 +83,7 @@
 		id="{id}-listbox"
 		class="suggestions"
 		role="listbox"
-		aria-label="Vorschläge"
+		aria-label={t('shell.commandline.suggestions')}
 		hidden={!expanded}
 	>
 		{#each suggestions as suggestion, index (suggestion.id)}
@@ -101,7 +102,7 @@
 		{/each}
 	</ul>
 	{#if focused && parsed.mode && parsed.query && !suggestions.length}
-		<p class="empty" role="status">Keine Treffer für „{parsed.query}“</p>
+		<p class="empty" role="status">{t('shell.commandline.noMatch', { query: parsed.query })}</p>
 	{/if}
 </div>
 

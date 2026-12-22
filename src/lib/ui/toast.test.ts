@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Toaster from './Toaster.svelte';
 import { dismiss, hold, runAction, toast, toastMs, toasts } from './toast.svelte';
 
+vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
+
 describe('toast', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();

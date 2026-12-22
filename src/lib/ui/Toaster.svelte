@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/t.ts';
 	import { dismiss, hold, runAction, toasts, type Toast } from './toast.svelte';
 
 	let region: HTMLElement;
@@ -52,12 +53,12 @@
 			onfocusout={() => hold('focus', false)}
 		>
 			<p class="rk-toast-msg">
-				{#if toast.tone === 'error'}<span class="rk-toast-sr">Fehler: </span>{/if}<span>
+				{#if toast.tone === 'error'}<span class="rk-toast-sr">{t('toast.error')} </span>{/if}<span>
 					{toast.message}
 				</span>
 				{#if toast.action?.countdown}
 					<span class="rk-toast-sr">
-						, {Math.ceil(toast.windowMs / 1000)} Sekunden zum Rückgängigmachen
+						{t('toast.undoWindow', { seconds: Math.ceil(toast.windowMs / 1000) })}
 					</span>
 				{/if}
 			</p>

@@ -90,8 +90,9 @@
 		keysOpen = false;
 	});
 
-	function announce(verb: string, actions: Undoable[]) {
-		if (actions.length) toast(`${verb}: ${actions.map((action) => action.label).join(', ')}`);
+	function announce(verb: 'shell.undone' | 'shell.redone', actions: Undoable[]) {
+		if (actions.length)
+			toast(t(verb, { actions: actions.map((action) => action.label).join(', ') }));
 	}
 
 	onMount(restoreSingleKeys);
@@ -125,10 +126,10 @@
 	$effect(() =>
 		bindKeys({
 			undo: undoStack.done.length
-				? (count) => announce('Rückgängig', undoStack.undo(count))
+				? (count) => announce('shell.undone', undoStack.undo(count))
 				: undefined,
 			redo: undoStack.undone.length
-				? (count) => announce('Wiederholt', undoStack.redo(count))
+				? (count) => announce('shell.redone', undoStack.redo(count))
 				: undefined
 		})
 	);
@@ -157,10 +158,13 @@
 		}
 	}
 
-	const globalCommandList = globalCommands({
-		setPreference: (id) => storePreference(preferences[id]),
-		setSingleKeys
-	});
+	// derived, so the details follow a change of the language
+	const globalCommandList = $derived(
+		globalCommands({
+			setPreference: (id) => storePreference(preferences[id]),
+			setSingleKeys
+		})
+	);
 	// pre, like showLive: a view's own normal $effect runs before the layout's, so binding here first (not as a normal
 	// $effect) is what lets a view's `:run` etc. win over this one — see HaltControl.svelte for stop/pause/resume.
 	$effect.pre(() => {
@@ -199,18 +203,19 @@
 		</div>
 	{:else}
 		<div class="shell">
-			<a class="skip rk-btn" href="#main">Zum Inhalt springen</a>
+			<a class="skip rk-btn" href="#main">{t('shell.skip')}</a>
 			<Banner standing={standingBanner()} />
 			<HeadPivot />
 
 			<main id="main" tabindex="-1" data-rk-focus-fallback>
 				{#if shell.focus}
 					<p class="focus">
-						Fokus <ProjectTag code={shell.focus.code} palette={shell.focus.palette} />
+						{t('shell.focus')}
+						<ProjectTag code={shell.focus.code} palette={shell.focus.palette} />
 						{shell.focus.name}
 						<button
 							class="rk-btn rk-btn--icon rk-btn--quiet"
-							aria-label="Projekt-Fokus aufheben"
+							aria-label={t('shell.focus.clear')}
 							onclick={() => (shell.focus = null)}
 						>
 							<Icon name="x" />
@@ -223,9 +228,9 @@
 			<AppBar {openCommandLine} openKeys={() => (keysOpen = true)} />
 		</div>
 
-		<Dialog variant="bar-sheet" bind:open={commandOpen} title="Befehlszeile">
+		<Dialog variant="bar-sheet" bind:open={commandOpen} title={t('shell.commandline')}>
 			<CommandLine {sources} autofocus bind:value={commandValue} focused onexecute={execute} />
-			<KeyHints hints={commandLineKeys} label="Tasten der Befehlszeile" />
+			<KeyHints hints={commandLineKeys} label={t('shell.commandline.keys')} />
 		</Dialog>
 		<KeyOverview bind:open={keysOpen} context={keyContextOf(path)} />
 	{/if}
