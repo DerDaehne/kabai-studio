@@ -114,6 +114,14 @@ describe('the worktree of a ticket', () => {
 		expect(git(path, 'rev-parse', 'HEAD')).toBe(tip);
 	});
 
+	it('is set up again on its branch after the user deleted the folder', async () => {
+		const { path } = await prepare();
+		const tip = commitFile(path, 'work', 'ticket\n');
+		rmSync(path, { recursive: true });
+
+		expect(git((await prepare()).path, 'rev-parse', 'HEAD')).toBe(tip);
+	});
+
 	it('leaves the branch, index and files of the user as they were', async () => {
 		writeFileSync(join(workspace, 'staged'), 'staged\n');
 		git(workspace, 'add', 'staged');
@@ -306,15 +314,34 @@ describe('worktree_conflict', () => {
 		await conflictsWith();
 	});
 
-	it('is reported for a worktree deleted by hand, whose registration stays', async () => {
-		await prepare();
-		rmSync(target(), { recursive: true });
+	it.each([
+		['is locked', () => git(workspace, 'worktree', 'lock', target()), () => undefined],
+		[
+			'was left on a detached HEAD',
+			() => git(target(), 'switch', '-q', '--detach'),
+			() => undefined
+		],
+		[
+			'has its branch checked out elsewhere',
+			() => undefined,
+			() => git(workspace, 'switch', '-q', '--ignore-other-worktrees', 'studio/KS-12')
+		]
+	])(
+		'is reported for a deleted folder whose worktree %s, and the registration stays',
+		async (_, before, after) => {
+			await prepare();
+			before();
+			rmSync(target(), { recursive: true });
+			after();
+			const listing = () => git(workspace, 'worktree', 'list', '--porcelain');
+			const registered = listing();
 
-		await conflictsWith();
+			await conflictsWith();
 
-		expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain('prunable');
-		expect(existsSync(target())).toBe(false);
-	});
+			expect(listing()).toBe(registered);
+			expect(existsSync(target())).toBe(false);
+		}
+	);
 
 	it('is reported for a symlink at the target, even one that leads to the worktree', async () => {
 		await prepare();
@@ -329,14 +356,6 @@ describe('worktree_conflict', () => {
 		const other = newRepository(join(sandbox, 'other'));
 		git(other, 'worktree', 'add', '-q', '-b', 'studio/KS-12', join(sandbox, 'theirs'));
 		writeFileSync(join(target(), '.git'), readFileSync(join(sandbox, 'theirs', '.git')));
-
-		await conflictsWith();
-	});
-
-	it('is reported for a deleted worktree that was left on a detached HEAD', async () => {
-		await prepare();
-		git(target(), 'switch', '-q', '--detach');
-		rmSync(target(), { recursive: true });
 
 		await conflictsWith();
 	});

@@ -1,6 +1,7 @@
 // One git worktree and branch per ticket in the workspace repository of a machine. An agent may write to that
 // repository's .git, so hooks are off and settings that run a program on checkout are refused. This is no sandbox: a
-// change between that check and the checkout, and downloads by git-lfs, stay open. Nothing here deletes or resets.
+// change between that check and the checkout, and downloads by git-lfs, stay open. Nothing here deletes or resets; the only force
+// replaces the registration of a worktree folder that is already gone.
 // Node builtins only: server.ts loads this file directly, without Vite.
 import { execFile } from 'node:child_process';
 import { chmod, lstat, mkdir, realpath, stat } from 'node:fs/promises';
@@ -229,7 +230,8 @@ async function listWorktrees(workspacePath: string): Promise<ListedWorktree[]> {
 const conflict = (path: string, reason: string) =>
 	new WorktreeError(
 		'worktree_conflict',
-		`${reason}: ${path}. Nothing was changed; move the folder or run "git worktree prune" in the workspace.`
+		`${reason}: ${path}. Nothing was changed. Delete or move the folder; if "git worktree list" in the ` +
+			'workspace still shows it, unlock it and run "git worktree prune".'
 	);
 
 /** mkdir only sets the mode of folders it creates, so an existing one is tightened too. */
@@ -265,11 +267,26 @@ async function assertReusable(
 		throw conflict(path, 'The folder points to another repository or branch');
 }
 
+/**
+ * Checks that nothing else holds the folder or the branch. True when the folder was deleted by hand and its
+ * registration, unlocked and still on the ticket branch, has to be replaced.
+ */
+function replacesDeleted(worktrees: ListedWorktree[], path: string, branchRef: string): boolean {
+	const listed = worktrees.find((worktree) => worktree.path === path);
+	if (worktrees.some((worktree) => worktree !== listed && worktree.branch === branchRef))
+		throw conflict(path, `${branchRef} is checked out elsewhere, switch that checkout first`);
+	if (!listed) return false;
+	if (listed.branch !== branchRef || listed.lockReason !== undefined)
+		throw conflict(path, 'The repository still lists a worktree that is gone');
+	return true;
+}
+
 async function createWorktree(
 	workspacePath: string,
 	path: string,
 	branch: string,
-	head: string
+	head: string,
+	replace: boolean
 ): Promise<void> {
 	await refuseRepoCommands(workspacePath);
 	const branchRef = `refs/heads/${branch}`;
@@ -277,7 +294,8 @@ async function createWorktree(
 	const target = refs.split('\n').includes(branchRef)
 		? ['--', path, branch]
 		: ['-b', branch, '--', path, head];
-	await git(workspacePath, ['worktree', 'add', ...target]);
+	const force = replace ? ['-f'] : [];
+	await git(workspacePath, ['worktree', 'add', ...force, ...target]);
 	await chmod(path, 0o700);
 }
 
@@ -295,13 +313,14 @@ async function reuseOrCreate(request: WorktreeRequest, commonDir: string): Promi
 	await ownerOnlyFolder(root);
 	const path = join(await ownerOnlyFolder(join(root, workspaceKey)), ref);
 	const worktrees = await listWorktrees(workspacePath);
-	const listed = worktrees.find((worktree) => worktree.path === path);
 
-	if (await exists(path)) await assertReusable(path, listed, branchRef, commonDir);
-	else if (listed) throw conflict(path, 'The repository still lists a worktree that is gone');
-	else if (worktrees.some((worktree) => worktree.branch === branchRef))
-		throw conflict(path, `${branch} is checked out elsewhere, switch that checkout first`);
-	else await createWorktree(workspacePath, path, branch, head);
+	if (await exists(path)) {
+		const listed = worktrees.find((worktree) => worktree.path === path);
+		await assertReusable(path, listed, branchRef, commonDir);
+	} else {
+		const replace = replacesDeleted(worktrees, path, branchRef);
+		await createWorktree(workspacePath, path, branch, head, replace);
+	}
 
 	const base = await git(workspacePath, ['merge-base', branchRef, head]);
 	return { path, branch, base: base.trim() };
