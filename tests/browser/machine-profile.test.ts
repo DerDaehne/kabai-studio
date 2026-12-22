@@ -49,7 +49,9 @@ async function expectAccessible(page: Page) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
 			await waitForTransitionsEnd(page);
-			const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+			const { violations } = await new AxeBuilder({ page })
+				.withTags(['wcag2a', 'wcag2aa'])
+				.analyze();
 			expect(violations, `${page.url()} ${theme} ${width}`).toEqual([]);
 			const overflow = await page.evaluate(
 				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
