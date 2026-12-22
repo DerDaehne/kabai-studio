@@ -1119,7 +1119,7 @@ describe('foreign code behind the runs seam', () => {
 		});
 
 		const tableWith = (pid: number): ProcessTable =>
-			new Map([[pid, { pid, ppid: 1, started: 'then' }]]);
+			new Map([[pid, { pid, ppid: 1, pgrp: pid, started: 'then' }]]);
 
 		/** No real process is looked up or signalled: the PIDs here are made up. */
 		const fakeProcesses = (end: () => Promise<TreeKill>) => ({
@@ -1127,7 +1127,7 @@ describe('foreign code behind the runs seam', () => {
 			processTable: vi.fn<Processes['processTable']>(async () => tableWith(process.pid))
 		});
 
-		const leftover = { pid: process.pid, ppid: 1, started: 'then' };
+		const leftover = { pid: process.pid, ppid: 1, pgrp: process.pid, started: 'then' };
 
 		async function reconnect(network: ReturnType<typeof fakeNetwork>) {
 			await vi.waitFor(() => expect(network.sockets).toHaveLength(2), { timeout: 3_000 });

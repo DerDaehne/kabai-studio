@@ -16,7 +16,7 @@ import {
 	type SpawnFrame
 } from '../runner-protocol.ts';
 import type { AgentRuns, Processes } from '../runner-start.ts';
-import { watchTree, type AgentProcess } from '../tree-kill.ts';
+import { watchTree, type AgentProcess, type ProcessEntry } from '../tree-kill.ts';
 import { createAcpGate, Secrets, type AcpGate, type Verdict } from './acp-gate.ts';
 import {
 	agentEnvironment,
@@ -55,7 +55,7 @@ type LiveAgent = {
 	stderr: OutputTail;
 	clean: (raw: string) => string;
 	closed: Promise<void>;
-	/** Undefined for an agent that was gone before it could be looked up. */
+	/** Undefined when its PID was someone else's by the time it was looked up. */
 	process?: AgentProcess;
 };
 
@@ -243,17 +243,22 @@ class MachineRuns implements AgentRuns {
 			child.kill('SIGKILL'); // through the handle, which never reaches another process
 			throw new Refusal('process_list_unreadable');
 		}
-		const entry = table.get(child.pid!);
-		// an agent that has exited by now was not looked up: its PID may be anyone's
-		if (entry && child.exitCode === null && child.signalCode === null) {
-			live.process = entry;
-			this.context.agents.set(entry.pid, entry.started);
-			watchTree(entry);
-		}
+		this.record(live, table.get(child.pid!));
 		this.context.log(
 			this.context.say('cli.runner.start.agentStarted', { run: run.id, agent, workspace })
 		);
 		run.reply({ type: 'spawned', run: run.id, branch: worktree.branch, base: worktree.base });
+	}
+
+	private record(live: LiveAgent, entry: ProcessEntry | undefined) {
+		const pid = live.child.pid!;
+		// only our own child is the agent; anything else under its PID came after it
+		if (entry && entry.ppid !== process.pid) return;
+		// gone already: no start time, but what it left in its process group can still be ended
+		live.process = { pid, started: entry?.started ?? '' };
+		if (!entry) return;
+		this.context.agents.set(pid, entry.started);
+		watchTree(entry);
 	}
 
 	private fromAgent(run: Run, line: string) {

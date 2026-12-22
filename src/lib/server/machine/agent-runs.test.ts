@@ -475,6 +475,16 @@ describe('the end of a run', () => {
 		await expectGone(pids);
 	});
 
+	it('ends the ordinary children of an agent that ends before anything has looked at its tree', async () => {
+		await startMachine();
+		const run = openRun();
+		await run.prompt('child', 'wait 200', 'exit 0');
+		const pids = await run.children(1);
+
+		expect(await run.ended).toMatchObject({ reason: 'exited', exitCode: 0 });
+		await expectGone(pids);
+	});
+
 	it('leaves no process after the connection is lost', async () => {
 		const { sockets, pids } = await startWithChildren();
 

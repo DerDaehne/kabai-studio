@@ -50,11 +50,15 @@ describe('killTree with real processes', () => {
 });
 
 /** One ps output per call, the last one repeated: the table before SIGTERM, after the grace, and after SIGKILL. */
-function psSequence(...tables: [pid: number, ppid: number, started: string][][]) {
+type Row = [pid: number, ppid: number, started: string, pgrp?: number];
+
+function psSequence(...tables: Row[][]) {
 	let call = 0;
 	return async () => {
 		const rows = tables[Math.min(call++, tables.length - 1)];
-		return rows.map(([pid, ppid, started]) => `  ${pid}  ${ppid} S    ${started}`).join('\n');
+		return rows
+			.map(([pid, ppid, started, pgrp = pid]) => `  ${pid}  ${ppid}  ${pgrp} S    ${started}`)
+			.join('\n');
 	};
 }
 
@@ -142,7 +146,7 @@ describe('killTree against a given process table', () => {
 	it('counts a zombie as ended, in the Linux and the BSD stat notation', async () => {
 		const { signals, kill } = recorder();
 		const row = (pid: number, ppid: number, stat: string) =>
-			`  ${pid}  ${ppid} ${stat.padEnd(4)} Sun Oct  4 09:06:4${pid % 10} 2026`;
+			`  ${pid}  ${ppid}  ${pid} ${stat.padEnd(4)} Sun Oct  4 09:06:4${pid % 10} 2026`;
 		const table = [
 			row(1, 0, 'Ss'),
 			row(500, 1, 'S+'),
@@ -269,7 +273,12 @@ describe.runIf(process.platform === 'linux')('processTable on Linux', () => {
 			vi.stubEnv('PATH', '');
 			const second = (await processTable())!.get(child.pid!)!;
 
-			expect(first).toEqual({ pid: child.pid, ppid: process.pid, started: expect.any(String) });
+			expect(first).toEqual({
+				pid: child.pid,
+				ppid: process.pid,
+				pgrp: expect.any(Number),
+				started: expect.any(String)
+			});
 			expect(first.started).toMatch(/^\d+$/);
 			// ticks since boot: this process was here before its child
 			const own = (await processTable())!.get(process.pid)!;
@@ -369,6 +378,64 @@ describe('killTree and what it remembers, against a given process table', () => 
 
 		expect(signals.filter(([, name]) => name === 'SIGKILL').map(([pid]) => pid)).toEqual([
 			900, 901
+		]);
+	});
+
+	it('ends the process group of an agent that was gone before anything was looked at', async () => {
+		const { signals, kill } = recorder();
+		const ps = psSequence(
+			[
+				[601, 1, CHILD, 600],
+				[602, 601, CHILD, 602],
+				[603, 1, CHILD, 603]
+			],
+			[[603, 1, CHILD]]
+		);
+
+		await killTree({ pid: 600, started: STARTED }, { ps, kill, graceMs: 0 });
+
+		expect(signals).toEqual([
+			[601, 'SIGTERM'],
+			[602, 'SIGTERM']
+		]);
+	});
+
+	it("leaves a group alone that was seen empty, since its id may be someone else's by now", async () => {
+		const agent = { pid: 620, started: STARTED };
+		const { signals, kill } = recorder();
+		const emptied = vi.fn(psSequence([[1, 0, STARTED]]));
+		watchTree(agent, { intervalMs: 5, ps: emptied });
+		await vi.waitFor(() => expect(emptied.mock.calls.length).toBeGreaterThan(1));
+
+		const result = await killTree(agent, {
+			ps: psSequence([[621, 1, LATER, 620]]),
+			kill,
+			graceMs: 0
+		});
+
+		expect(signals).toEqual([]);
+		expect(result.left).toEqual([]);
+	});
+
+	it('counts the group as long as a remembered member is still in it', async () => {
+		const agent = { pid: 640, started: STARTED };
+		const { signals, kill } = recorder();
+		const seen = vi.fn(psSequence([[641, 1, CHILD, 640]]));
+		watchTree(agent, { intervalMs: 5, ps: seen });
+		await vi.waitFor(() => expect(seen.mock.calls.length).toBeGreaterThan(1));
+		const ps = psSequence(
+			[
+				[641, 1, CHILD, 640],
+				[642, 1, LATER, 640]
+			],
+			[[1, 0, STARTED]]
+		);
+
+		await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals).toEqual([
+			[641, 'SIGTERM'],
+			[642, 'SIGTERM']
 		]);
 	});
 
