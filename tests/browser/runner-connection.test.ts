@@ -240,6 +240,7 @@ test('a queued run of a machine says live on the board and in the Run-Akte why i
 		await expect(tab).toContainText('kabai-studio runner start');
 	} finally {
 		runner?.child.kill('SIGKILL');
+		await runAkte.context().close();
 		disconnectRunner(db, machine.id);
 		rmSync(machine.home, { recursive: true, force: true });
 		db.prepare('UPDATE projects SET machine = NULL, workspace = NULL WHERE id = ?').run(projectId);
