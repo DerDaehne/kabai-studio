@@ -57,6 +57,12 @@ describe('matchesWordStart', () => {
 });
 
 describe('suggest', () => {
+	it('finds a command by an alias and lists it under its own name', () => {
+		const start = { id: 'run', label: ':starten', detail: '', aliases: [':run'] };
+		const found = suggest(':', 'run', { commands: [start], view: [], tickets: [] });
+		expect(labels(found)).toEqual([':starten']);
+	});
+
 	it('finds :projekte for "projekte" in command mode', () => {
 		expect(labels(suggest(':', 'projekte', sources))).toEqual([':projekte']);
 	});

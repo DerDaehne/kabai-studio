@@ -143,7 +143,7 @@ describe('runCommands', () => {
 		{ id: 2, name: 'Lokal' }
 	];
 
-	it('offers :run with the chosen profile first and one :run per other profile', () => {
+	it('offers :starten with the chosen profile first and one :starten per other profile', () => {
 		const startWith = vi.fn();
 		const found = runCommands(profiles, 2, startWith);
 		expect(found.map((c) => [c.id, c.label, c.detail])).toEqual([
