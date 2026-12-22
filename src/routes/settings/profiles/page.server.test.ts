@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultConfigDir } from '#lib/server/data-dir.ts';
 import { db } from '#lib/server/db.ts';
 import * as board from '#lib/server/domain/board.ts';
 import { createRun, finishRun, getProfile, listProfiles } from '#lib/server/domain/runs.ts';
@@ -317,6 +318,41 @@ describe('coding agent profiles', () => {
 		expect(body).toContain('„box“ ist nicht verbunden');
 		expect(await save({ ...AGENT, name: 'Renamed' }, `${id}`)).toMatchObject({ status: 303 });
 		expect(getProfile(db(), id).name).toBe('Renamed');
+	});
+
+	async function savedAgent() {
+		pairMachine();
+		machines.set('box', { agents: ['opencode'], workspaces: [] });
+		await save(AGENT);
+		return `${listProfiles(db())[0].id}`;
+	}
+
+	it('says so when the connected machine no longer offers the saved agent', async () => {
+		const id = await savedAgent();
+		machines.set('box', { agents: ['other'], workspaces: [] });
+		const body = await editorHtml(id);
+		expect(body).toContain('„opencode“ steht nicht mehr in der runner.json von „box“');
+		expect(body).toContain('~/.config/kabai-studio/');
+	});
+
+	it('points to connecting again when the saved machine is no longer paired, not to starting it', async () => {
+		const id = await savedAgent();
+		db().exec(
+			"DELETE FROM runners; INSERT INTO runners (name, credential_hash) VALUES ('new', '" +
+				'1'.repeat(64) +
+				"')"
+		);
+		machines.clear();
+		const body = await editorHtml(id);
+		expect(body).toContain('„box“ ist in Studio nicht mehr gekoppelt');
+		expect(body).toContain('href="/settings/runners"');
+		expect(body).not.toContain('runner start');
+	});
+
+	it.each(['linux', 'darwin'])('names where runner.json lies on %s', async (platform) => {
+		pairMachine();
+		machines.set('box', { agents: [], workspaces: [] });
+		expect(await newPage()).toContain(`${defaultConfigDir(platform, { HOME: '~' })}/`);
 	});
 
 	it.each(['en', 'de'] as const)('names the way out of every empty case in %s', async (locale) => {

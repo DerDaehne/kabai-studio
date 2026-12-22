@@ -9,6 +9,7 @@ export function machineChoices(
 	saved: MachineChoice | null = null
 ): MachineChoices {
 	const connected = runnerChannel().connected();
+	const paired = listRunners(db).map((runner) => runner.name);
 	const options = [...connected]
 		.flatMap(([machine, runner]) =>
 			runner[kind].map((name) => ({ machine, name }))
@@ -17,11 +18,22 @@ export function machineChoices(
 	if (saved && !options.some((option) => choiceValue(option) === choiceValue(saved)))
 		options.unshift(saved);
 	return {
-		paired: listRunners(db).length > 0,
+		paired: paired.length > 0,
 		connected: connected.size > 0,
 		options,
-		away: saved && !connected.has(saved.machine) ? saved.machine : null
+		problem: saved && problemWith(saved, paired, connected.get(saved.machine)?.[kind])
 	};
+}
+
+/** `offered` are the keys of the saved choice's machine, undefined while it is not connected. */
+function problemWith(
+	saved: MachineChoice,
+	paired: string[],
+	offered: string[] | undefined
+): MachineChoices['problem'] {
+	if (!paired.includes(saved.machine)) return { ...saved, kind: 'unpaired' };
+	if (!offered) return { ...saved, kind: 'away' };
+	return offered.includes(saved.name) ? null : { ...saved, kind: 'gone' };
 }
 
 /** The offered choice a form sent back; a value that was never offered is none. */

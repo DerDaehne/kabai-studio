@@ -329,8 +329,14 @@ export const en = {
 	'machineChoice.unpaired': 'No machine is paired yet.',
 	'machineChoice.offline':
 		'No machine is connected. Run “kabai-studio runner start” there; this page then fills in.',
-	'machineChoice.away':
+	'machineChoice.awaySaved':
 		'“{machine}” is not connected. The saved choice stays selectable and works once “kabai-studio runner start” runs there.',
+	'machineChoice.unpairedSaved':
+		'“{machine}” is no longer paired with studio. Connect the machine again or choose something else.',
+	'machineChoice.goneSaved':
+		'“{name}” is no longer in the runner.json of “{machine}”. Add it there again and restart “kabai-studio runner start”, or choose something else.',
+	'machineChoice.floorFile':
+		'runner.json is in ~/.config/kabai-studio/ on Linux (under $XDG_CONFIG_HOME if that is set) and in ~/Library/Application Support/kabai-studio/ on macOS. Fill in the existing “agents” and “workspaces” entries instead of adding new ones.',
 	'machineChoice.none.agents':
 		'No connected machine offers an agent. Add one to its runner.json and restart “kabai-studio runner start”, for example:',
 	'machineChoice.none.workspaces':

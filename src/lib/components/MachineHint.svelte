@@ -31,8 +31,15 @@
 		<p>{t('machineChoice.unpaired')}</p>
 		<p><a href="/settings/runners">{t('runners.connect')}</a></p>
 	</div>
-{:else if choices.away}
-	<p class="rk-empty">{t('machineChoice.away', { machine: choices.away })}</p>
+{:else if choices.problem}
+	<div class="rk-empty">
+		<p>{t(`machineChoice.${choices.problem.kind}Saved`, choices.problem)}</p>
+		{#if choices.problem.kind === 'unpaired'}
+			<p><a href="/settings/runners">{t('runners.connect')}</a></p>
+		{:else if choices.problem.kind === 'gone'}
+			<p>{t('machineChoice.floorFile')}</p>
+		{/if}
+	</div>
 {:else if !choices.connected}
 	<div class="rk-empty">
 		<p>{t('machineChoice.offline')}</p>
@@ -41,6 +48,7 @@
 {:else if !choices.options.length}
 	<div class="rk-empty">
 		<p>{t(`machineChoice.none.${kind}`)}</p>
+		<p>{t('machineChoice.floorFile')}</p>
 		<pre class="mono">{EXAMPLE[kind]}</pre>
 		<p>{t('machineChoice.unattended')}</p>
 	</div>

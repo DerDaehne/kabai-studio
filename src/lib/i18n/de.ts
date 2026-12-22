@@ -337,8 +337,14 @@ export const de: Catalogue = {
 	'machineChoice.unpaired': 'Noch kein Rechner gekoppelt.',
 	'machineChoice.offline':
 		'Kein Rechner ist verbunden. Führe dort „kabai-studio runner start“ aus; dann füllt sich diese Seite.',
-	'machineChoice.away':
+	'machineChoice.awaySaved':
 		'„{machine}“ ist nicht verbunden. Die gespeicherte Wahl bleibt wählbar und wirkt, sobald dort „kabai-studio runner start“ läuft.',
+	'machineChoice.unpairedSaved':
+		'„{machine}“ ist in Studio nicht mehr gekoppelt. Verbinde den Rechner neu oder wähle etwas anderes.',
+	'machineChoice.goneSaved':
+		'„{name}“ steht nicht mehr in der runner.json von „{machine}“. Trage es dort wieder ein und starte „kabai-studio runner start“ neu, oder wähle etwas anderes.',
+	'machineChoice.floorFile':
+		'Die runner.json liegt unter Linux in ~/.config/kabai-studio/ (bei gesetztem $XDG_CONFIG_HOME dort), unter macOS in ~/Library/Application Support/kabai-studio/. Ergänze die vorhandenen Einträge „agents“ und „workspaces“, statt neue anzulegen.',
 	'machineChoice.none.agents':
 		'Kein verbundener Rechner bietet einen Agent an. Trage einen in seine runner.json ein und starte „kabai-studio runner start“ neu, zum Beispiel:',
 	'machineChoice.none.workspaces':
