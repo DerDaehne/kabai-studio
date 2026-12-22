@@ -69,7 +69,11 @@ export type StartContext = {
 	 */
 	agents?: Set<number>;
 	runs?: AgentRuns;
+	/** How process trees are ended and looked up; tests hand in fakes, so none of theirs can reach a real process. */
+	processes?: Processes;
 };
+
+export type Processes = { killTree: typeof killTree; processTable: typeof processTable };
 
 type Say = (key: MessageKey, params?: Record<string, string | number>) => string;
 type Credential = { studioOrigin: string; name: string; credential: string };
@@ -169,6 +173,7 @@ class Connection {
 	private deadMan: ReturnType<typeof setTimeout> | undefined;
 	private readonly agents: Set<number>;
 	private readonly runs: AgentRuns;
+	private readonly processes: Processes;
 	/** Processes that outlived SIGKILL; they are only watched, their PIDs may get another owner. */
 	private readonly leftovers = new Set<number>();
 	/** A tree was ended without ps: what the agent started cannot be found any more, only a restart clears this. */
@@ -182,6 +187,7 @@ class Connection {
 		this.resolve = resolve;
 		this.agents = ctx.agents ?? new Set();
 		this.runs = ctx.runs ?? unsupportedRuns;
+		this.processes = ctx.processes ?? { killTree, processTable };
 		this.rePair = say('cli.runner.start.rePair.hint', { origin: setup.credential.studioOrigin });
 		ctx.signal?.addEventListener('abort', () =>
 			this.finish({ exitCode: 0, message: say('cli.runner.start.stopped') })
@@ -419,7 +425,7 @@ class Connection {
 	/** An agent whose kill fails stays in the set, to be tried again before the next hello. */
 	private async killAgentTrees() {
 		const agents = [...this.agents];
-		const ends = await Promise.allSettled(agents.map((pid) => killTree(pid)));
+		const ends = await Promise.allSettled(agents.map((pid) => this.processes.killTree(pid)));
 		ends.forEach((end, index) => {
 			if (end.status === 'rejected') return;
 			this.agents.delete(agents[index]);
@@ -431,7 +437,7 @@ class Connection {
 	}
 
 	private async stillAlive() {
-		const table = this.leftovers.size > 0 ? await processTable() : undefined;
+		const table = this.leftovers.size > 0 ? await this.processes.processTable() : undefined;
 		for (const pid of this.leftovers) if (table && !table.has(pid)) this.leftovers.delete(pid);
 		return [...this.agents, ...this.leftovers];
 	}

@@ -28,7 +28,7 @@ import {
 	PROTOCOL_VERSION,
 	type RunnerFrame
 } from './runner-protocol';
-import { killTree, processTable, type TreeKill } from './tree-kill';
+import type { ProcessTable, TreeKill } from './tree-kill';
 import {
 	END_AGENTS_TIMEOUT_MS,
 	MAX_BACKOFF_MS,
@@ -36,18 +36,9 @@ import {
 	checkPairing,
 	runnerStartCommand,
 	type AgentRuns,
+	type Processes,
 	type StartContext
 } from './runner-start';
-
-// passes through to the real functions unless a test says otherwise
-vi.mock(import('./tree-kill'), async (actual) => {
-	const real = await actual();
-	return {
-		...real,
-		killTree: vi.fn(real.killTree),
-		processTable: vi.fn(real.processTable)
-	};
-});
 
 let home: string;
 let configDir: string;
@@ -895,11 +886,11 @@ describe('foreign code behind the runs seam', () => {
 	const acp = { type: 'acp', run: 1, message: {} };
 	const idle: AgentRuns = { spawn() {}, acp() {}, end() {}, endAll: async () => {} };
 
-	function start(runs: Partial<AgentRuns>, agents?: Set<number>) {
+	function start(runs: Partial<AgentRuns>, extra: Pick<StartContext, 'agents' | 'processes'> = {}) {
 		writeConfig('http://127.0.0.1:3000');
 		const network = fakeNetwork();
 		const running = runnerStartCommand(
-			ctx({ createSocket: network.createSocket, runs: { ...idle, ...runs }, agents })
+			ctx({ createSocket: network.createSocket, runs: { ...idle, ...runs }, ...extra })
 		);
 		const socket = network.sockets[0];
 		socket.emit('open');
@@ -1056,10 +1047,17 @@ describe('foreign code behind the runs seam', () => {
 			...patch
 		});
 
-		afterEach(() => vi.mocked(killTree).mockReset());
+		const tableWith = (pid: number): ProcessTable =>
+			new Map([[pid, { pid, ppid: 1, started: 'then' }]]);
 
-		async function expectNoHello(agents: Set<number>, code: string) {
-			const m = start({}, agents);
+		/** No real process is looked up or signalled: the PIDs here are made up. */
+		const fakeProcesses = (end: () => Promise<TreeKill>) => ({
+			killTree: vi.fn<Processes['killTree']>(end),
+			processTable: vi.fn<Processes['processTable']>(async () => tableWith(process.pid))
+		});
+
+		async function expectNoHello(agents: Set<number>, processes: Processes, code: string) {
+			const m = start({}, { agents, processes });
 			await vi.waitFor(() => expect(m.socket.terminated).toBe(true));
 			expect(m.socket.sent).toEqual([]);
 			expect(logged()).toContain(code);
@@ -1067,10 +1065,14 @@ describe('foreign code behind the runs seam', () => {
 		}
 
 		it('keeps the agent and sends no hello when its tree cannot be killed', async () => {
-			vi.mocked(killTree).mockRejectedValue(new Error('refused'));
+			const processes = fakeProcesses(() => Promise.reject(new Error('refused')));
 			const agents = new Set([424242]);
 
-			const m = await expectNoHello(agents, '[agents_alive] Still running: process 424242.');
+			const m = await expectNoHello(
+				agents,
+				processes,
+				'[agents_alive] Still running: process 424242.'
+			);
 
 			expect([...agents]).toEqual([424242]);
 			stop.abort();
@@ -1078,15 +1080,14 @@ describe('foreign code behind the runs seam', () => {
 		});
 
 		it('sends no hello while a process outlives SIGKILL, and connects once it is gone', async () => {
-			vi.mocked(killTree).mockResolvedValue(survivor({ left: [process.pid] }));
-			const agents = new Set([424242]);
-			const m = await expectNoHello(agents, `process ${process.pid}.`);
+			const processes = fakeProcesses(async () => survivor({ left: [process.pid] }));
+			const m = await expectNoHello(new Set([424242]), processes, `process ${process.pid}.`);
 			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(2), { timeout: 3_000 });
 			m.network.sockets[1].emit('open');
 			await vi.waitFor(() => expect(m.network.sockets[1].terminated).toBe(true));
 			expect(m.network.sockets[1].sent).toEqual([]);
 
-			vi.mocked(processTable).mockResolvedValueOnce(new Map());
+			processes.processTable.mockResolvedValueOnce(new Map());
 			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(3), { timeout: 5_000 });
 			m.network.sockets[2].emit('open');
 
@@ -1096,8 +1097,8 @@ describe('foreign code behind the runs seam', () => {
 		});
 
 		it('sends no hello again after a tree was ended without ps', async () => {
-			vi.mocked(killTree).mockResolvedValue(survivor({ degraded: true }));
-			const m = await expectNoHello(new Set([424242]), '[children_unknown]');
+			const processes = fakeProcesses(async () => survivor({ degraded: true }));
+			const m = await expectNoHello(new Set([424242]), processes, '[children_unknown]');
 			await vi.waitFor(() => expect(m.network.sockets).toHaveLength(2), { timeout: 3_000 });
 
 			m.network.sockets[1].emit('open');
