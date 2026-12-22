@@ -235,6 +235,16 @@ describe('refusing a workspace', () => {
 		});
 	});
 
+	it('reports a plain folder as workspace_not_a_repo on a runner with a German locale', async () => {
+		mkdirSync(join(sandbox, 'plain'));
+		vi.stubEnv('LANG', 'de_DE.UTF-8');
+		vi.stubEnv('LANGUAGE', 'de');
+
+		await expect(prepare({ workspacePath: join(sandbox, 'plain') })).rejects.toMatchObject({
+			code: 'workspace_not_a_repo'
+		});
+	});
+
 	it('reports a repository without a commit as workspace_without_commit', async () => {
 		git(sandbox, 'init', '-q', 'empty');
 
@@ -378,6 +388,14 @@ describe('code an agent plants in the repository', () => {
 		}
 	);
 
+	it('refuses a filter in the per-worktree configuration', async () => {
+		attribute('x');
+		config('extensions.worktreeConfig', 'true');
+		git(workspace, 'config', '--worktree', 'filter.x.smudge', plantedScript());
+
+		await refuses();
+	});
+
 	it('refuses a git-lfs command with something appended', async () => {
 		attribute('lfs');
 		config('filter.lfs.smudge', `git-lfs smudge -- %f; ${plantedScript()}`);
@@ -403,7 +421,7 @@ describe('code an agent plants in the repository', () => {
 		await refuses();
 	});
 
-	it.each(['lfs.customtransfer.x.path', 'lfs.standalonetransferagent'])(
+	it.each(['lfs.customtransfer.x.path', 'lfs.standalonetransferagent', 'lfs.extension.x.smudge'])(
 		'refuses a repository setting %s',
 		async (key) => {
 			config(key, plantedScript());

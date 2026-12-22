@@ -3,7 +3,7 @@
 // resets or force-checks-out. Node builtins only: server.ts loads this file directly, without Vite.
 import { execFile } from 'node:child_process';
 import { chmod, lstat, mkdir, realpath, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 export type WorktreeRequest = {
@@ -41,7 +41,7 @@ const FOLDER_NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
 const KEPT_GIT_VARIABLES = ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM'];
 /** Repository settings that make a checkout run a program, or hide further settings until it runs. */
 const RUNS_ON_CHECKOUT =
-	/^(filter\..*\.(smudge|clean|process)|includeif\..*\.path|lfs\.customtransfer\..*|lfs\.standalonetransferagent)$/s;
+	/^(filter\..*\.(smudge|clean|process)|includeif\..*\.path|lfs\.customtransfer\..*|lfs\.standalonetransferagent|lfs\.extension\..*)$/s;
 const GIT_LFS_FILTER = /^git-lfs (smudge( --skip)? -- %f|clean -- %f|filter-process( --skip)?)$/;
 
 const run = promisify(execFile);
@@ -59,7 +59,6 @@ function gitEnvironment(overrides: [string, string][]): NodeJS.ProcessEnv {
 		GIT_CONFIG_COUNT: String(overrides.length),
 		// No protocol at all: a partial clone must not fetch, which would run the repository's ssh or upload-pack command.
 		GIT_ALLOW_PROTOCOL: '',
-		GIT_TERMINAL_PROMPT: '0',
 		LC_ALL: 'C'
 	};
 }
@@ -277,8 +276,8 @@ async function reuseOrCreate(request: WorktreeRequest, commonDir: string): Promi
 	const head = await headCommit(workspacePath);
 	const branch = `studio/${ref}`;
 	const branchRef = `refs/heads/${branch}`;
-	await ownerOnlyFolder(resolve(root));
-	const path = join(await ownerOnlyFolder(join(resolve(root), workspaceKey)), ref);
+	await ownerOnlyFolder(root);
+	const path = join(await ownerOnlyFolder(join(root, workspaceKey)), ref);
 	const worktrees = await listWorktrees(workspacePath);
 	const listed = worktrees.find((worktree) => worktree.path === path);
 
