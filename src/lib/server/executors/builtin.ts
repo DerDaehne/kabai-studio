@@ -29,13 +29,13 @@ import {
 	resumeHistoryOf,
 	type AssembledPrompt
 } from '../agents/prompt';
-import { callTarget, deriveTrace, summarizeResult, type ToolCall } from '../agents/trace';
+import { callTarget, type ToolCall } from '../agents/trace';
 import { mcpEndpoint } from '../mcp';
 import { inactiveProviderFailure, providerFailure } from '../provider-error';
 import type { Executor, ExecutorFacts, ExecutorIo, PhaseName, RunContext } from './contract';
-import { mask } from '../secrets';
 import { localProviderFetch } from './local-fetch';
 import { modelFor, requestSettings, stepCostFor, type StepCost } from './provider';
+import { messageEvent, reasoningEvent, toolCallEvent, toolResultEvent } from './step-events';
 import { studioTools } from './studio-mcp-client';
 
 export type BuiltinOptions = {
@@ -57,8 +57,6 @@ type OpenStep = {
 
 // ponytail: fixed limits; make them configurable once practice asks for it.
 export const DEFAULT_MAX_STEPS = 24;
-const REASONING_LIMIT = 20_000;
-const RESULT_LIMIT = 8_000;
 // ponytail: the studio tools that only read; a read tool missing here counts as progress and only makes the guard more lenient
 const READING_TOOLS = new Set(['get_ticket', 'notes_search', 'notes_get']);
 
@@ -333,23 +331,11 @@ class StepLog {
 		const step = this.#step;
 		if (step.textsRecorded) return;
 		step.textsRecorded = true;
-		if (step.reasoning) {
-			// masked before cutting, so that a secret cut in half is still recognised; the end of the reasoning leads to the step's action
-			const text = mask(step.reasoning).slice(-REASONING_LIMIT);
-			this.#io.emit({
-				type: 'reasoning',
-				key: `step:${step.number}:reasoning`,
-				payload: { step: step.number, text, charsTotal: step.reasoning.length }
-			});
-		}
+		if (step.reasoning) this.#io.emit(reasoningEvent(step.number, step.reasoning));
 		const text = step.text.trim();
 		if (!text) return;
 		this.lastMessage = text;
-		this.#io.emit({
-			type: 'message',
-			key: `step:${step.number}:message`,
-			payload: { step: step.number, text }
-		});
+		this.#io.emit(messageEvent(step.number, text));
 	}
 
 	#recordToolCall(part: Extract<Part, { type: 'tool-call' }>) {
@@ -357,22 +343,11 @@ class StepLog {
 		this.#recordTexts();
 		const { number, text, reasoning } = this.#step;
 		const call = { tool: part.toolName, args: part.input };
-		this.#io.emit({
-			type: 'tool_call',
-			key: part.toolCallId,
-			payload: { step: number, ...call, ...deriveTrace(text, reasoning, call) }
-		});
+		this.#io.emit(toolCallEvent(part.toolCallId, number, call, { text, reasoning }));
 	}
 
 	#recordToolResult(callId: string, call: ToolCall, result: string, isError: boolean) {
-		const payload = {
-			step: this.#step.number,
-			tool: call.tool,
-			result: mask(result).slice(0, RESULT_LIMIT),
-			isError,
-			...summarizeResult(call, result, isError)
-		};
-		this.#io.emit({ type: 'tool_result', key: `${callId}:result`, payload });
+		this.#io.emit(toolResultEvent(callId, this.#step.number, call, result, isError));
 	}
 
 	#finishStep({ finishReason, usage }: Extract<Part, { type: 'finish-step' }>) {
