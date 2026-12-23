@@ -74,6 +74,8 @@ type LiveAgent = {
 	process?: AgentProcess;
 };
 
+type EndReason = 'exited' | 'killed';
+
 type Run = {
 	id: number;
 	/** Workspace and ticket: what has a worktree of its own. */
@@ -84,6 +86,8 @@ type Run = {
 	/** Settles once the start has been answered. */
 	started?: Promise<void>;
 	ending?: Promise<void>;
+	/** How it began to end; a later try or the exit the runner caused itself do not change it. */
+	reason?: EndReason;
 	retry?: { timer?: ReturnType<typeof setTimeout>; delayMs: number };
 	/** Why the run cannot go on; sent with its end. */
 	failure?: string;
@@ -380,7 +384,7 @@ class MachineRuns implements AgentRuns {
 	}
 
 	/** For the ends nobody waits for. */
-	private endQuietly(run: Run, reason: 'exited' | 'killed') {
+	private endQuietly(run: Run, reason: EndReason) {
 		this.finish(run, reason).catch((err) =>
 			this.context.log(
 				this.context.say('cli.runner.start.runFailed', { run: run.id, kind: errorKind(err) })
@@ -396,17 +400,18 @@ class MachineRuns implements AgentRuns {
 		run.reply({ type: 'ended', run: run.id, reason: 'killed', exitCode: null, stderrTail: '' });
 	}
 
-	private finish(run: Run, reason: 'exited' | 'killed'): Promise<void> {
-		run.ending ??= this.endAgent(run, reason).catch((err) => {
+	private finish(run: Run, reason: EndReason): Promise<void> {
+		const first = (run.reason ??= reason);
+		run.ending ??= this.endAgent(run, first).catch((err) => {
 			run.ending = undefined;
-			this.retryLater(run, reason);
+			this.retryLater(run, first);
 			throw err;
 		});
 		return run.ending;
 	}
 
 	/** A run keeps its slot until its agent is gone, so the end is tried until it succeeds. */
-	private retryLater(run: Run, reason: 'exited' | 'killed') {
+	private retryLater(run: Run, reason: EndReason) {
 		const retry = (run.retry ??= { delayMs: FIRST_RETRY_MS });
 		if (retry.timer) return;
 		retry.timer = setTimeout(() => {
@@ -417,7 +422,7 @@ class MachineRuns implements AgentRuns {
 		retry.delayMs = Math.min(retry.delayMs * 2, MAX_RETRY_MS);
 	}
 
-	private async endAgent(run: Run, reason: 'exited' | 'killed') {
+	private async endAgent(run: Run, reason: EndReason) {
 		await run.started?.catch(() => {});
 		if (this.runs.get(run.id) !== run) return;
 		const live = run.live!;
@@ -452,7 +457,7 @@ class MachineRuns implements AgentRuns {
 		}
 	}
 
-	private report(run: Run, { child, stderr, clean }: LiveAgent, reason: 'exited' | 'killed') {
+	private report(run: Run, { child, stderr, clean }: LiveAgent, reason: EndReason) {
 		const status = child.exitCode ?? child.signalCode ?? '?';
 		const key = run.failure
 			? 'cli.runner.start.agentFailed'

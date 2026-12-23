@@ -495,6 +495,23 @@ describe('a run whose agent cannot be ended at once', () => {
 	});
 });
 
+describe('an agent the runner killed through its handle', () => {
+	it('is reported as killed, also when its own exit is what brings the next try', async () => {
+		let refusals = 1;
+		const refusedOnce = async (...[agent]: Parameters<typeof killTree>) => {
+			if (refusals-- > 0) throw new Error('refused');
+			return killTree(agent);
+		};
+		await startMachine({}, { processes: { processTable, killTree: refusedOnce } });
+		const run = openRun();
+		// a line too long makes the runner end the agent, without studio asking for it
+		await run.prompt(`flood ${17 * 1024 * 1024}`, 'hang');
+
+		expect(await run.ended).toMatchObject({ reason: 'killed' });
+		await expectGone(agentPids());
+	});
+});
+
 /** The runs of a machine without a channel: what they send to studio is collected here. */
 function directRuns(context: Partial<AgentRunsContext> = {}) {
 	const env = environment();
