@@ -588,6 +588,47 @@ describe('killTree and what it remembers, against a given process table', () => 
 		]);
 	});
 
+	it("never adopts the group of a stranger that got the agent's PID, also after that stranger is gone", async () => {
+		const agent = { pid: 630, started: STARTED };
+		const { signals, kill } = recorder();
+		const strangers = vi.fn(
+			psSequence([
+				[630, 1, LATER, 630],
+				[631, 630, LATER, 630]
+			])
+		);
+		watchTree(agent, { intervalMs: 5, ps: strangers });
+		await vi.waitFor(() => expect(strangers.mock.calls.length).toBeGreaterThan(1));
+
+		await killTree(agent, { ps: psSequence([[631, 1, LATER, 630]]), kill, graceMs: 0 });
+
+		expect(signals).toEqual([]);
+	});
+
+	it.each<[string, Row]>([
+		['has left it', [671, 1, CHILD, 671]],
+		['is gone and its PID reused in it', [671, 1, LATER, 670]]
+	])('leaves a group alone whose remembered member %s', async (_case, member) => {
+		const agent = { pid: 670, started: STARTED };
+		const { signals, kill } = recorder();
+		const seen = vi.fn(
+			psSequence(
+				[
+					[670, 1, STARTED],
+					[671, 670, CHILD, 671]
+				],
+				[[671, 1, CHILD, 671]]
+			)
+		);
+		watchTree(agent, { intervalMs: 5, ps: seen });
+		await vi.waitFor(() => expect(seen.mock.calls.length).toBeGreaterThan(3));
+		const ps = psSequence([member, [672, 1, LATER, 670]], [[1, 0, STARTED]]);
+
+		await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals.map(([pid]) => pid)).not.toContain(672);
+	});
+
 	it('reports what it cannot see as left when the list is unreadable after the SIGKILL', async () => {
 		const agent = { pid: 950, started: STARTED };
 		const { kill } = recorder();
