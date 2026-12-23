@@ -211,9 +211,9 @@ export function wayOutsOf(db: DatabaseSync, runIds: number[]): Map<number, strin
 			WHERE run_id IN (${marks}) AND author_kind = 'system' AND instr(body, ?) > 0 ORDER BY id`
 		)
 		.all(...runIds, WAY_OUT) as { runId: number; body: string }[];
-	return new Map(
-		rows.map((row) => [row.runId, row.body.slice(row.body.indexOf(WAY_OUT) + WAY_OUT.length)])
-	);
+	// the last one: the error in front of it can quote an agent, who must not put its own way out there
+	const wayOut = (body: string) => body.slice(body.lastIndexOf(WAY_OUT) + WAY_OUT.length);
+	return new Map(rows.map((row) => [row.runId, wayOut(row.body)]));
 }
 
 export function failureOf(db: DatabaseSync, runId: number, error: string): RunTrace['failure'] {
