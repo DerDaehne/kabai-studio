@@ -55,13 +55,23 @@ the following third-party material under its own licence.
    Copyright (c) 2011 Einar Otto Stangvik
    Copyright (c) 2013 Arnout Kazemier and contributors
    Copyright (c) 2016 Luigi Pinca and contributors
-   Source: https://github.com/websockets/ws (version 8.22.0), unmodified.
+   Source: https://github.com/websockets/ws (version 8.23.4), unmodified.
 
    Licensed under the MIT License, the same text as the Rekta Design notice above.
    The Docker image ships it as node_modules/ws together with its LICENSE file.
 
 
-4. What is not included
+4. Agent Client Protocol TypeScript SDK — node_modules/@agentclientprotocol/sdk, the types of the
+   messages coding agents send
+
+   Source: https://github.com/agentclientprotocol/typescript-sdk (version 2.15.0), unmodified.
+
+   Licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0); the package
+   carries the licence text and no NOTICE file. Only its types are used so far; once the server
+   imports code of it, the server build contains that code.
+
+
+5. What is not included
 
    No Porsche fonts, icons, logos, marks or other Porsche assets. kabai studio is
    independent of, and not endorsed by, Dr. Ing. h.c. F. Porsche AG or the Porsche

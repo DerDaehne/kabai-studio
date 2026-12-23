@@ -23,6 +23,7 @@
 		"test:browser": "playwright test"
 	},
 	"devDependencies": {
+		"@agentclientprotocol/sdk": "2.15.0",
 		"@ai-sdk/anthropic": "4.0.127",
 		"@ai-sdk/mcp": "2.0.121",
 		"@ai-sdk/openai": "4.0.143",
