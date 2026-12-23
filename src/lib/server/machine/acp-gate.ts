@@ -192,7 +192,7 @@ function classify(message: unknown): Envelope | null {
 	return { kind: 'response', id, answer: has('result') ? { result } : { error } };
 }
 
-function tooDeep(value: unknown): boolean {
+export function tooDeep(value: unknown): boolean {
 	const open: [unknown, number][] = [[value, 1]];
 	while (open.length > 0) {
 		const [entry, depth] = open.pop()!;
