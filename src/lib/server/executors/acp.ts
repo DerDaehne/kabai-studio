@@ -75,15 +75,16 @@ function openWire(
 const reportedEnd = (end: RunEnd) =>
 	end.type === 'refused' ? runFailure(end.code) : endedFailure(end);
 
-const ENDINGS: Partial<Record<acp.StopReason, 'end_turn' | 'turn_limit'>> = {
-	end_turn: 'end_turn',
-	max_turn_requests: 'turn_limit'
-};
+// maps, since the stop reason is whatever the agent sends
+const ENDINGS = new Map<string, 'end_turn' | 'turn_limit'>([
+	['end_turn', 'end_turn'],
+	['max_turn_requests', 'turn_limit']
+]);
 // studio did not cancel, so `cancelled` is an error of the agent
-const FAILED_STOPS: Partial<Record<acp.StopReason, string>> = {
-	refusal: 'agent_refusal',
-	max_tokens: 'agent_output_limit'
-};
+const FAILED_STOPS = new Map([
+	['refusal', 'agent_refusal'],
+	['max_tokens', 'agent_output_limit']
+]);
 
 const textBlock = (text: string): acp.ContentBlock => ({ type: 'text', text });
 
@@ -314,9 +315,9 @@ class AcpRun {
 		const report = this.#turn.end(response);
 		if (response.stopReason === 'cancelled' && this.#parking)
 			return { ending: 'parked', ...report };
-		const ending = ENDINGS[response.stopReason];
+		const ending = ENDINGS.get(response.stopReason);
 		if (ending) return { ending, ...report };
-		throw runFailure(FAILED_STOPS[response.stopReason] ?? 'agent_error');
+		throw runFailure(FAILED_STOPS.get(response.stopReason) ?? 'agent_error');
 	}
 
 	#logPrompt({ estimate, blocks }: AssembledPrompt) {

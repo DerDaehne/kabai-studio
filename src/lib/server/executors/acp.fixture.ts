@@ -39,6 +39,7 @@ export type AgentScript = {
 	prompt?: (turn: AgentTurn) => Promise<object> | object;
 	modes?: acp.SessionModeState;
 	initialize?: () => Promise<object> | object;
+	setMode?: () => Promise<object> | object;
 };
 /** What the machine does with a spawn instead of starting the agent. */
 export type SpawnReply = (
@@ -150,7 +151,7 @@ export class FakeMachine {
 				token = server.headers[0].value.replace('Bearer ', '');
 				return { sessionId: 'session-1', modes: this.script.modes };
 			})
-			.onRequest('session/set_mode', () => ({}))
+			.onRequest('session/set_mode', async () => ({ ...(await this.script.setMode?.()) }))
 			.onNotification('session/cancel', () => cancelled.resolve())
 			.onRequest('session/prompt', async ({ params, client }) => {
 				const sessionId = params.sessionId;

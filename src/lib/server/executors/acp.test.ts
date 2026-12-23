@@ -426,7 +426,8 @@ describe('a run that ends without a result', () => {
 	it.each([
 		['refusal', 'agent_refusal'],
 		['max_tokens', 'agent_output_limit'],
-		['cancelled', 'agent_error']
+		['cancelled', 'agent_error'],
+		['toString', 'agent_error']
 	])('fails on the stop reason %s', async (stopReason, code) => {
 		world = await acpWorld();
 		world.machine.script.prompt = () => ({ stopReason });
@@ -583,6 +584,25 @@ describe('stopping a run', () => {
 		world.runner.cancel(id);
 
 		await vi.waitFor(() => expect(sentTypes()).toContain('end'));
+	});
+});
+
+describe('a run stopped while its session is set up', () => {
+	it('is cancelled and never prompted', async () => {
+		world = await acpWorld();
+		const asked = Promise.withResolvers<void>();
+		const answer = Promise.withResolvers<object>();
+		world.machine.script.modes = { currentModeId: 'auto', availableModes: [] };
+		world.machine.script.setMode = () => (asked.resolve(), answer.promise);
+		const id = world.start();
+		await asked.promise;
+
+		world.runner.cancel(id);
+		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
+		answer.resolve({});
+
+		await vi.waitFor(() => expect(sentTypes()).toContain('end'));
+		expect(sentTypes()).not.toContain('session/prompt');
 	});
 });
 
