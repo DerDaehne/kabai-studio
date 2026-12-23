@@ -20,7 +20,8 @@
 		/** Whether this form's button is the view's main action. */
 		leads?: boolean;
 	};
-	let { name, updatedAt, error, replacing = false, onreplace, leads = true }: Props = $props();
+	// a stored secret with an error shows its input even where no page says which one is open
+	let { name, updatedAt, error, replacing = !!error, onreplace, leads = true }: Props = $props();
 
 	const id = $props.id();
 	const nameInvalid = $derived(
