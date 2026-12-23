@@ -361,7 +361,7 @@ export const de: Catalogue = {
 	'cli.runner.start.connected': 'Verbunden mit {origin} als „{name}“.',
 	'cli.runner.start.lost': 'Verbindung verloren ({reason}); neuer Versuch in {seconds} s.',
 	'cli.runner.start.deadMan':
-		'[dead_man] Seit {seconds} s keine Verbindung zu Studio: {count} Agent(s) hier beendet; Studio lässt ihre Runs scheitern.',
+		'[dead_man] Seit {seconds} s keine Verbindung zu Studio: {count} Agent(s) hier beendet; Studio lässt ihre Durchläufe scheitern.',
 	'cli.runner.start.treeKillDegraded':
 		'[tree_kill_degraded] ps scheiterte, nachdem Agent {pid} SIGTERM bekam: mehr wurde nicht signalisiert, er und von ihm Gestartetes laufen womöglich weiter. Prüfe, was läuft, beende es selbst und starte dann den Runner neu.',
 	'cli.runner.start.treeKillRefused':
@@ -375,7 +375,7 @@ export const de: Catalogue = {
 	'cli.runner.start.childrenUnknown':
 		'[children_unknown] Ohne ps ist unbekannt, was die Agents gestartet haben. Keine Verbindung: übrige Prozesse beenden, dann den Runner neu starten.',
 	'cli.runner.start.runFailed':
-		'[run_failed] Run {run} ist auf diesem Rechner gescheitert ({kind}); er wird beendet.',
+		'[run_failed] Durchlauf {run} ist auf diesem Rechner gescheitert ({kind}); er wird beendet.',
 	'cli.runner.start.floorUnsafe':
 		'Andere dürfen {file} ändern, die Datei bestimmt, was auf diesem Rechner läuft.',
 	'cli.runner.start.floorUnsafe.hint': 'Ausführen: chmod 600 {file}',

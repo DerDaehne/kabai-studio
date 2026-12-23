@@ -20,16 +20,6 @@ const EXCEPTIONS: Record<string, Exception> = {
 		phrase: 'does not accept',
 		reason: 'technical: this version does not accept the frame'
 	},
-	'de cli.runner.start.deadMan': {
-		word: 'Run',
-		phrase: 'Runs',
-		reason: 'renamed with the runner start rework'
-	},
-	'de cli.runner.start.runFailed': {
-		word: 'Run',
-		phrase: '] Run ',
-		reason: 'renamed with the runner start rework'
-	},
 	'src/lib/server/restore.ts': {
 		word: 'Run',
 		phrase: 'npm run restore',
