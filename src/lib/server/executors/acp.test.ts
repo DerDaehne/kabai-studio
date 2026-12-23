@@ -858,6 +858,24 @@ describe('parking a run', () => {
 		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
 	});
 
+	it('parks once the call it asked about is refused, though the agent never closes it', async () => {
+		const decision = Promise.withResolvers<{ decision: 'reject'; by: string }>();
+		world = await acpWorld({ approve: () => () => decision.promise });
+		world.machine.script.prompt = async (turn) => {
+			await turn.update(calls('pending'));
+			await turn.ask(ask('a', file('read', 'a')));
+			return new Promise(() => {});
+		};
+		const id = world.start();
+		await vi.waitFor(() => expect(world.run(id).state).toBe('waiting_approval'));
+
+		world.runner.park(id, 'quota');
+		expect(sentTypes()).not.toContain('session/cancel');
+		decision.resolve({ decision: 'reject', by: 'test' });
+
+		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
+	});
+
 	it('fails a run whose policy fails while it is being parked', async () => {
 		const policy = Promise.withResolvers<never>();
 		world = await acpWorld({ approve: () => () => policy.promise });
@@ -1010,7 +1028,8 @@ describe('a silence limit', () => {
 		const turn = await atWork;
 
 		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS - 1);
-		await roundTrip(turn);
+		await turn.update(chunk('Still testing.'));
+		await turnOfEvents();
 		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS - 1);
 
 		expect(world.run(id).state).toBe('running');
