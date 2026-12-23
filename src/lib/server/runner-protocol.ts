@@ -66,10 +66,11 @@ export const errorKind = (err: unknown): string =>
 
 const MAX_NAME_LENGTH = 256;
 /**
- * Control characters, line separators and characters without width (bidi marks and overrides among them): never in a
- * name or key, since these reach terminals, the database and the UI, where two names must not look alike.
+ * Control characters, line separators, characters without width (bidi marks and overrides among them) and lone
+ * surrogates: never in a name or key, since these reach terminals, the database and the UI, where two names must not look
+ * alike.
  */
-export const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034F]/u;
+export const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\u034F]/u;
 const COMMIT_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const MAX_STDERR_TAIL = 4096;
 const REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;

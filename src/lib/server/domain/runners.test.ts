@@ -135,7 +135,17 @@ describe('pairing a runner', () => {
 
 	it('refuses an empty, overlong or unprintable name before using up the code', () => {
 		const { code } = issuePairingCode();
-		const invisible = ['\u200B', '\u200D', '\u2060', '\u00AD', '\u034F', '\u2028', '\u200E'];
+		const invisible = [
+			'\u200B',
+			'\u200D',
+			'\u2060',
+			'\u00AD',
+			'\u034F',
+			'\u2028',
+			'\u2029',
+			'\u200E',
+			'\ud800'
+		];
 		const lookalikes = invisible.map((mark) => `work${mark}station`);
 		for (const name of ['  ', 'x'.repeat(65), 'evil\nname', 'evil\u202Ename', ...lookalikes])
 			expect(refusal(() => pairRunner(db, { code, name })).code).toBe('invalid_runner_name');

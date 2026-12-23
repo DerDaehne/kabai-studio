@@ -1,11 +1,18 @@
 // Translates what a coding agent reports over ACP into run events and live phases, shaped like `builtin`'s. The agent
 // is a program studio does not control: every field may be missing or of another type, updates repeat and overtake.
-import type { ContentBlock, SessionUpdate, ToolCallUpdate } from '@agentclientprotocol/sdk';
+import type {
+	ContentBlock,
+	SessionUpdate,
+	ToolCallUpdate,
+	ToolKind
+} from '@agentclientprotocol/sdk';
 // only the unstable schema knows the token usage of a turn
 import type { PromptResponse } from '@agentclientprotocol/sdk/unstable';
+import { createHash } from 'node:crypto';
 import type { ToolCall } from '../agents/trace';
 import type { Usage } from '../domain/runs';
 import { tooDeep } from '../machine/acp-gate';
+import { UNPRINTABLE } from '../runner-protocol';
 import { mask } from '../secrets';
 import type { ApprovalRequest, ExecutorFacts, ExecutorIo } from './contract';
 import { messageEvent, reasoningEvent, toolCallEvent, toolResultEvent } from './step-events';
@@ -20,7 +27,21 @@ const TOO_LARGE = '[output too large to transfer]';
 const MAX_TOKENS = 1e12;
 // keys that the run end and the runner write themselves
 const RESERVED_KEYS = new Set(['handoff', 'model_loading']);
-const STUDIO_TOOL = /^(?:mcp__studio__|studio_)(\w+)$/;
+const STUDIO_TOOL = /^(?:mcp__studio__|studio_)(\w{1,64})$/;
+const MAX_CALL_ID = 128;
+// the only kinds that may name a tool: any other word could pose as a studio tool
+const TOOL_KINDS: ReadonlySet<string> = new Set<ToolKind>([
+	'read',
+	'edit',
+	'delete',
+	'move',
+	'search',
+	'execute',
+	'think',
+	'fetch',
+	'switch_mode',
+	'other'
+]);
 
 type Spoken = { text: string; reasoning: string };
 type Step = Spoken & {
@@ -111,7 +132,7 @@ class Turn {
 			// `eventKey` never ends a key like this
 			key: call.questions === 1 ? call.key : `${call.key}%r${call.questions}`,
 			kind: now.kind ?? 'other',
-			title: now.title ?? '',
+			title: printable(now.title ?? ''),
 			input: asked.rawInput ?? now.input ?? {}
 		};
 	}
@@ -155,19 +176,19 @@ class Turn {
 	#callOf(update: ToolCallUpdate): Call | undefined {
 		const id: unknown = update?.toolCallId;
 		if (typeof id !== 'string' || !id) return undefined;
-		const call = this.#calls.get(id) ?? this.#openCall(id);
+		const key = eventKey(id);
+		const call = this.#calls.get(key) ?? this.#openCall(key);
 		if (!call.done) merge(call, update);
 		return call;
 	}
 
-	#openCall(id: string): Call {
+	#openCall(key: string): Call {
 		this.#recordTexts();
 		const step = this.#step;
 		step.hasCall = true;
 		const spoken = { text: step.text, reasoning: step.reasoning };
-		const key = eventKey(id);
 		const call: Call = { key, step: step.number, spoken, questions: 0, done: false };
-		this.#calls.set(id, call);
+		this.#calls.set(key, call);
 		return call;
 	}
 
@@ -224,10 +245,16 @@ const keptEnd = (text: string) =>
 
 /** The event key of a call: its id, which must never take a key studio writes itself, such as `step:1` or `handoff`. */
 function eventKey(id: string): string {
+	// an id that cannot be stored as it is goes by a digest of its escaped form, which keeps lone surrogates apart
+	if (id.length > MAX_CALL_ID || UNPRINTABLE.test(id))
+		return `%#${createHash('sha256').update(JSON.stringify(id)).digest('hex')}`;
 	const masked = mask(id);
 	if (RESERVED_KEYS.has(masked)) return `%${masked}`;
 	return masked.replaceAll('%', '%25').replaceAll(':', '%3A');
 }
+
+/** A title is the agent's text and reaches the UI: what would hide or reorder it shows as a replacement character. */
+const printable = (text: string) => text.replace(new RegExp(UNPRINTABLE, 'gu'), '\uFFFD');
 
 /** Agents announce a call with `{}` and send its input later. */
 const hasInput = (input: unknown) =>
@@ -242,7 +269,7 @@ function merge(call: CallFields, update: ToolCallUpdate & { truncated?: unknown 
 		call.title = title;
 		call.studioTool ??= STUDIO_TOOL.exec(title)?.[1];
 	}
-	if (typeof kind === 'string') call.kind = kind;
+	if (typeof kind === 'string') call.kind = TOOL_KINDS.has(kind) ? kind : 'other';
 	if (hasInput(rawInput)) call.input = rawInput;
 	if (Array.isArray(content)) call.content = content;
 	if (rawOutput !== undefined && rawOutput !== null) call.rawOutput = rawOutput;

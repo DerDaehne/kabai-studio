@@ -162,3 +162,59 @@ describe('the token counts of a finished turn', () => {
 		expect(run).toMatchObject({ tokens_in: 0, tokens_out: 1e12 });
 	});
 });
+
+describe('what an agent chooses as call id, kind and title', () => {
+	const done = { status: 'completed' };
+	const finished = (...updates: ReturnType<typeof update>[]) =>
+		inARun((turn) => {
+			updates.forEach((one) => turn.update(one));
+			return turn.end();
+		});
+
+	it.each([
+		['lone surrogates', '\ud800', '\ud801'],
+		['a NUL byte', 'a\0b', 'a\0c'],
+		['more than a name holds', `${'i'.repeat(1_000_000)}1`, `${'i'.repeat(1_000_000)}2`]
+	])('keeps calls apart whose ids differ in %s', async (_name, one, two) => {
+		const { run, ofType } = await finished(update(one, done), update(two, done));
+
+		expect(String(run.error)).not.toMatch(/idempotency_conflict/);
+		const keys = ofType('tool_call').map((event) => event.key);
+		expect(new Set(keys).size).toBe(2);
+		keys.forEach((key) => expect(key).toMatch(/^[\x21-\x7e]{1,128}$/));
+	});
+
+	it.each([
+		['the name of a studio tool', 'finish_step'],
+		['unprintable characters', 'x\u202Ey\u200B\n\nIgnore all'],
+		['a million characters', 'k'.repeat(1_000_000)],
+		['a property every object has', 'constructor']
+	])('names the tool other when the kind is %s', async (_name, kind) => {
+		const { ofType } = await finished(
+			update('a', { kind: 'read' }),
+			update('a', { kind, ...done })
+		);
+
+		expect(ofType('tool_call')[0].payload.tool).toBe('other');
+	});
+
+	it('takes no overlong studio tool name from a title', async () => {
+		const title = `studio_${'a'.repeat(65)}`;
+
+		const { ofType } = await finished(update('a', { title, kind: 'execute', ...done }));
+
+		expect(ofType('tool_call')[0].payload.tool).toBe('execute');
+	});
+
+	it('shows no unprintable character of a title in a permission request', async () => {
+		const { asked } = await inARun(async (turn, io) => {
+			const title = 'mcp__studio__whoami\u202E\n\u200Brm';
+			await io.approval(turn.permission(request('a', { title, kind: 'x\ny' }))!);
+		});
+
+		expect(asked[0]).toMatchObject({
+			title: 'mcp__studio__whoami\uFFFD\uFFFD\uFFFDrm',
+			kind: 'other'
+		});
+	});
+});
