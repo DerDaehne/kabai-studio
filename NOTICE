@@ -41,12 +41,13 @@ the following third-party material under its own licence.
    Only numeric and colour values were taken; no code or files of that project.
 
 
-2. Barlow typeface — static/fonts/barlow/
+2. Figtree typeface — static/fonts/figtree/
 
-   Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+   Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
    Licensed under the SIL Open Font License, Version 1.1; the full licence text is
-   static/fonts/barlow/OFL.txt. The woff2 files are the Fontsource build of
-   Barlow (latin subset, weights 300 to 700), unmodified.
+   static/fonts/figtree/OFL.txt. The two variable woff2 files (latin and
+   latin-ext subsets, weights 300 to 700) are those Rekta Design ships, taken
+   unchanged from its v0.7.0.
 
 
 3. ws — node_modules/ws, used by the runner channel (server) and `kabai-studio runner start`

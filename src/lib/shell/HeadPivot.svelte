@@ -55,7 +55,7 @@
 		reveal(!placed);
 		placed = true;
 	});
-	// Barlow arrives after the first layout (font-display: swap) and changes every width
+	// The web font arrives after the first layout (font-display: swap) and changes every width
 	onMount(() => void document.fonts?.ready.then(() => reveal(true)));
 </script>
 

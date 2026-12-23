@@ -9,17 +9,17 @@ async function setTheme(page: Page, theme: 'light' | 'dark') {
 	await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
 }
 
-/** The weights of the Barlow faces the page has actually loaded. */
-function loadedBarlowWeights(page: Page): Promise<string[]> {
+/** The weight ranges of the Figtree faces the page has actually loaded. */
+function loadedFigtreeWeights(page: Page): Promise<string[]> {
 	return page.evaluate(async () => {
 		await document.fonts.ready;
 		return [...document.fonts]
-			.filter((face) => face.family.replaceAll('"', '') === 'Barlow' && face.status === 'loaded')
+			.filter((face) => face.family.replaceAll('"', '') === 'Figtree' && face.status === 'loaded')
 			.map((face) => face.weight);
 	});
 }
 
-test('the start page and /dev/ui render in the bundled Barlow and ask no other origin for anything', async ({
+test('the start page and /dev/ui render in the bundled Figtree and ask no other origin for anything', async ({
 	page,
 	baseURL
 }) => {
@@ -29,13 +29,13 @@ test('the start page and /dev/ui render in the bundled Barlow and ask no other o
 	for (const path of ['/', '/dev/ui']) {
 		await open(page, path);
 		const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-		expect(bodyFont, path).toMatch(/^"?Barlow"?,/);
-		expect(await loadedBarlowWeights(page), path).toContain('400');
+		expect(bodyFont, path).toMatch(/^"?Figtree"?,/);
+		expect(await loadedFigtreeWeights(page), path).toContain('300 700');
 	}
 
 	const web = requests.filter((url) => /^https?:/.test(url));
 	expect(web.filter((url) => new URL(url).origin !== new URL(baseURL!).origin)).toEqual([]);
-	expect(web.some((url) => url.endsWith('/fonts/barlow/barlow-latin-400-normal.woff2'))).toBe(true);
+	expect(web.some((url) => url.endsWith('/fonts/figtree/figtree-latin-wght.woff2'))).toBe(true);
 });
 
 for (const width of [375, 1440, 2560]) {
