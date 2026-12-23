@@ -262,11 +262,12 @@ describe('an answer continues the paused run', () => {
 		const { agent_profile_id: profileId } = s.db
 			.prepare('SELECT agent_profile_id FROM runs WHERE id = ?')
 			.get(s.pausedRun)!;
-		runs.updateProfile(s.db, user, Number(profileId), {
-			executor: 'acp',
-			agent: 'coder',
-			pool: 'runner:box'
-		});
+		// written directly: updateProfile refuses to move a profile whose run still waits for this answer
+		s.db
+			.prepare(
+				"UPDATE agent_profiles SET executor = 'acp', agent = 'coder', pool = 'runner:box' WHERE id = ?"
+			)
+			.run(profileId);
 
 		questions.answerQuestion(s.db, user, s.id, { option: 2 });
 
