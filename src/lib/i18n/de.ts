@@ -69,7 +69,7 @@ export const de: Catalogue = {
 	'shell.resume.which':
 		'Welchen Durchlauf? :fortsetzen N setzt einen angehaltenen fort, :fortsetzen all alle.',
 	'shell.resume.none':
-		'Gerade ist kein Durchlauf angehalten; Nach „Alles stoppen“ geht es mit :fortsetzen all weiter.',
+		'Gerade ist kein Durchlauf angehalten. Nach „Alles stoppen“ geht es mit :fortsetzen all weiter.',
 	'shell.confirm.stop.title': 'Alles stoppen?',
 	'shell.confirm.stop.action': 'Alles stoppen (y)',
 	'shell.confirm.pause.title': 'Alle Durchläufe anhalten?',
