@@ -2,6 +2,7 @@ import type { WaitCause } from '#lib/lage.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { StudioEvent } from '../events';
+import { UNPRINTABLE } from '../runner-protocol';
 import { mask } from '../secrets';
 import { appendComment, ticket, type Ticket } from './board';
 import { actorLabel, DomainError, OPEN_QUESTION, stepName, tx, type Actor } from './core';
@@ -750,7 +751,7 @@ export const MACHINE_KEY_MAX = 128;
 export type Workspace = { machine: string; workspace: string };
 
 export const isMachineKey = (value: string | null | undefined) =>
-	!!value && value.length <= MACHINE_KEY_MAX && !/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(value);
+	!!value && value.length <= MACHINE_KEY_MAX && !UNPRINTABLE.test(value);
 
 function checkMachineKey(value: string | null | undefined, label: string) {
 	if (isMachineKey(value)) return;
