@@ -216,6 +216,7 @@
 	.count {
 		font-size: var(--type-label);
 		font-weight: var(--weight-medium);
+		line-height: 0;
 		vertical-align: super;
 	}
 	section {

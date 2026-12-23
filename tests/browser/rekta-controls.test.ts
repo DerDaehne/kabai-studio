@@ -1,6 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, open, test } from './fixtures.ts';
 
+const errorSquareOf = (button: Locator) =>
+	button.evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+
 const sheet = (page: Page) => page.locator('dialog.rk-sheet[open]');
 const discardQuestion = (page: Page) =>
 	sheet(page).getByRole('group', { name: 'Änderungen verwerfen?' });
@@ -42,18 +45,19 @@ test.describe('buttons', () => {
 		await expect(running.locator('svg')).toHaveCount(0);
 	});
 
-	test('a danger button draws frame and words in the error colour and is never filled', async ({
+	test('a danger button is its word behind the error square, with no frame and no fill', async ({
 		page
 	}) => {
 		await open(page, '/dev/ui');
 		const error = await colourOf(page, '--rk-status-error-full');
 		const danger = page.getByRole('button', { name: 'Ticket löschen' });
-		await expect(danger).toHaveCSS('border-top-color', error);
-		await expect(danger).toHaveCSS('color', error);
+		expect(await errorSquareOf(danger)).toBe(error);
+		await expect(danger).toHaveCSS('color', await colourOf(page, '--rk-text-primary'));
+		await expect(danger).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
 		await expect(danger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	});
 
-	test('a running action keeps its colours whatever its variant, and a running danger stays red', async ({
+	test('a running action keeps its colours whatever its variant, and a running danger keeps its square', async ({
 		page
 	}) => {
 		await open(page, '/dev/ui');
@@ -62,11 +66,11 @@ test.describe('buttons', () => {
 		const text = await secondary.evaluate((el) => getComputedStyle(el.parentElement!).color);
 		await expect(secondary).toHaveAttribute('data-rk-pending', 'true');
 		await expect(secondary).toHaveCSS('color', text);
-		await expect(secondary).toHaveCSS('border-top-color', text);
+		await expect(secondary).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
 		await expect(secondary).toHaveCSS('opacity', '1');
 		const danger = page.getByRole('button', { name: 'Löscht' });
-		await expect(danger).toHaveCSS('color', error);
-		await expect(danger).toHaveCSS('border-top-color', error);
+		await expect(danger).toHaveCSS('color', text);
+		expect(await errorSquareOf(danger)).toBe(error);
 	});
 
 	test.describe('an icon button', () => {
