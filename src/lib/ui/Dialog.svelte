@@ -159,7 +159,8 @@
 		width: min(520px, calc(100vw - 2 * var(--space-4)));
 		max-height: min(80dvh, 720px);
 		padding: 0;
-		border: 0;
+		/* drawn by forced colours alone */
+		border: 1px solid transparent;
 		background: var(--surface);
 		color: var(--text);
 		box-shadow: var(--shadow-overlay);
