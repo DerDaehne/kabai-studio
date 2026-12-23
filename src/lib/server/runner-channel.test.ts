@@ -192,7 +192,8 @@ describe('hello and welcome', () => {
 		['text that is not JSON', 'hello'],
 		['another frame type', JSON.stringify({ type: 'spawn', command: 'rm -rf /' })],
 		['a hello with a path in it', JSON.stringify({ ...HELLO, workspaces: [{ path: '/home' }] })],
-		['a hello with zero slots', JSON.stringify({ ...HELLO, slots: 0 })]
+		['a hello with zero slots', JSON.stringify({ ...HELLO, slots: 0 })],
+		['a hello with an empty key', JSON.stringify({ ...HELLO, agents: ['claude', ''] })]
 	])('closes the connection on %s', async (_label, frame) => {
 		const result = await attempt({ headers: bearer(pair().credential) });
 		const end = closed(result.socket);
