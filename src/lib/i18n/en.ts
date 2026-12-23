@@ -240,6 +240,70 @@ export const en = {
 	'runs.pauseDialog.title': 'Pause run {id}?',
 	'runs.pauseDialog.text':
 		'The agent pauses at once and the step in progress is discarded. :fortsetzen resumes it; other runs keep working.',
+	'runs.end.agent_exited':
+		'The agent process ended without an answer (exit code {exit}). Its last output:\n{tail}',
+	'runs.end.agent_exited.wayOut':
+		'Check on the machine that the agent is signed in to its model and that its command in runner.json is right, then start the run again.',
+	'runs.end.agent_exited_quietly': 'The agent process ended without an answer (exit code {exit}).',
+	'runs.end.agent_exited_quietly.wayOut':
+		'Start the agent on the machine by hand to see why it stops, then start the run again.',
+	'runs.end.agent_refusal': 'The model refused to continue.',
+	'runs.end.agent_refusal.wayOut':
+		'Rephrase the ticket or pick another model for the agent, then start a new run.',
+	'runs.end.agent_output_limit': 'The answer of the model reached its length limit.',
+	'runs.end.agent_output_limit.wayOut':
+		'Split the ticket into smaller ones or raise the output limit in the agent’s settings, then start a new run.',
+	'runs.end.agent_error': 'The agent reported an error.',
+	'runs.end.agent_error.wayOut':
+		'Check on the machine that the agent reaches its model and is signed in, then start the run again.',
+	'runs.end.agent_inactive': 'The agent sent nothing for {minutes} minutes.',
+	'runs.end.agent_inactive.wayOut':
+		'Check that the model server runs and that the agent is signed in on the machine, then start the run again.',
+	'runs.end.machine_error': 'The machine ended the run for a reason this studio does not know.',
+	'runs.end.machine_error.wayOut':
+		'Bring studio and runner to the same version; the output of the runner on the machine names the reason.',
+	'runs.end.gate_failed': 'The machine could not check a message of the agent and ended the run.',
+	'runs.end.gate_failed.wayOut':
+		'Bring the runner and the agent up to date and start the run again; the output of the runner names details.',
+	'runs.end.acp_message_too_large': 'A message of the agent was too large to transfer.',
+	'runs.end.acp_message_too_large.wayOut':
+		'Ask for smaller steps in the ticket, then start a new run.',
+	'runs.end.acp_message_too_deep': 'A message of the agent was nested too deeply to check.',
+	'runs.end.acp_message_too_deep.wayOut': 'Bring the agent up to date and start the run again.',
+	'runs.end.agent_not_reading': 'The agent stopped reading what studio sends.',
+	'runs.end.agent_not_reading.wayOut':
+		'Check on the machine whether the agent hangs, then start the run again.',
+	'runs.end.studio_not_reading': 'Studio did not take the agent’s messages fast enough.',
+	'runs.end.studio_not_reading.wayOut':
+		'Check the network between the machine and studio, then start the run again.',
+	'runs.end.agent_may_still_run': 'The machine could not end all processes of the agent.',
+	'runs.end.agent_may_still_run.wayOut':
+		'End the remaining processes on the machine and restart the runner, then start the run again.',
+	'runs.end.workspace_unknown': 'The machine does not know the workspace.',
+	'runs.end.agent_not_allowed': 'The machine does not allow this agent.',
+	'runs.end.unattended_not_allowed':
+		'The machine does not allow unattended runs in this workspace.',
+	'runs.end.run_already_open': 'The machine still has this run open.',
+	'runs.end.ticket_already_running': 'Another run is working on this ticket on the machine.',
+	'runs.end.no_free_slot': 'The machine has no free slot.',
+	'runs.end.studio_mcp_unreachable': 'The machine does not reach the tools of studio.',
+	'runs.end.agent_start_failed': 'The agent did not start on the machine.',
+	'runs.end.process_list_unreadable': 'The machine cannot read its process list.',
+	'runs.end.spawn_failed': 'The machine could not prepare the run.',
+	'runs.end.invalid_ticket_ref': 'The machine does not accept the ticket number.',
+	'runs.end.invalid_workspace_key': 'The machine does not accept the name of the workspace.',
+	'runs.end.workspace_not_a_repo': 'The workspace is not a Git checkout.',
+	'runs.end.workspace_without_commit': 'The repository of the workspace has no commit yet.',
+	'runs.end.worktree_conflict': 'The folder or branch of the ticket is taken on the machine.',
+	'runs.end.worktree_conflict.wayOut':
+		'Delete or move the folder the runner’s output names, run “git worktree prune” in the workspace, then start the run again.',
+	'runs.end.repository_runs_programs':
+		'The Git configuration of the repository would run programs on checkout.',
+	'runs.end.repository_runs_programs.wayOut':
+		'The runner’s output names the setting; if you trust it, move it into your global Git configuration.',
+	'runs.end.git_failed': 'Git failed on the machine.',
+	'runs.end.git_failed.wayOut':
+		'Fix what the runner’s output says about git, then start the run again.',
 
 	'toast.error': 'Error:',
 	'toast.undoWindow': ', {seconds} seconds to undo',

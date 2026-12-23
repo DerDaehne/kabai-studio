@@ -244,6 +244,76 @@ export const de: Catalogue = {
 	'runs.pauseDialog.title': 'Durchlauf {id} anhalten?',
 	'runs.pauseDialog.text':
 		'Der Agent hält sofort an, sein angefangener Schritt wird verworfen. :fortsetzen setzt ihn fort; andere Durchläufe laufen weiter.',
+	'runs.end.agent_exited':
+		'Der Agent-Prozess hat sich ohne Antwort beendet (Exit-Code {exit}). Seine letzte Ausgabe:\n{tail}',
+	'runs.end.agent_exited.wayOut':
+		'Prüfe auf dem Rechner, ob der Agent bei seinem Modell angemeldet ist und sein Kommando in runner.json stimmt, und starte den Durchlauf erneut.',
+	'runs.end.agent_exited_quietly':
+		'Der Agent-Prozess hat sich ohne Antwort beendet (Exit-Code {exit}).',
+	'runs.end.agent_exited_quietly.wayOut':
+		'Starte den Agent auf dem Rechner von Hand, um zu sehen, warum er abbricht, und starte den Durchlauf erneut.',
+	'runs.end.agent_refusal': 'Das Modell hat die Fortsetzung verweigert.',
+	'runs.end.agent_refusal.wayOut':
+		'Formuliere das Ticket um oder wähle ein anderes Modell für den Agent und starte einen neuen Durchlauf.',
+	'runs.end.agent_output_limit': 'Die Antwort des Modells hat die Längengrenze erreicht.',
+	'runs.end.agent_output_limit.wayOut':
+		'Teile das Ticket in kleinere oder erhöhe die Ausgabegrenze in den Einstellungen des Agents und starte einen neuen Durchlauf.',
+	'runs.end.agent_error': 'Der Agent hat einen Fehler gemeldet.',
+	'runs.end.agent_error.wayOut':
+		'Prüfe auf dem Rechner, ob der Agent sein Modell erreicht und angemeldet ist, und starte den Durchlauf erneut.',
+	'runs.end.agent_inactive': 'Vom Agent kam {minutes} Minuten lang nichts.',
+	'runs.end.agent_inactive.wayOut':
+		'Prüfe, ob der Modell-Server läuft und der Agent auf dem Rechner angemeldet ist, und starte den Durchlauf erneut.',
+	'runs.end.machine_error':
+		'Der Rechner hat den Durchlauf aus einem Grund beendet, den dieses Studio nicht kennt.',
+	'runs.end.machine_error.wayOut':
+		'Bringe Studio und Runner auf dieselbe Version; die Ausgabe des Runners auf dem Rechner nennt den Grund.',
+	'runs.end.gate_failed':
+		'Der Rechner konnte eine Nachricht des Agents nicht prüfen und hat den Durchlauf beendet.',
+	'runs.end.gate_failed.wayOut':
+		'Bringe Runner und Agent auf den aktuellen Stand und starte den Durchlauf erneut; die Ausgabe des Runners nennt Einzelheiten.',
+	'runs.end.acp_message_too_large': 'Eine Nachricht des Agents war zu groß für die Übertragung.',
+	'runs.end.acp_message_too_large.wayOut':
+		'Verlange im Ticket kleinere Schritte und starte einen neuen Durchlauf.',
+	'runs.end.acp_message_too_deep':
+		'Eine Nachricht des Agents war zu tief verschachtelt, um sie zu prüfen.',
+	'runs.end.acp_message_too_deep.wayOut': 'Aktualisiere den Agent und starte den Durchlauf erneut.',
+	'runs.end.agent_not_reading': 'Der Agent hat nicht mehr gelesen, was Studio sendet.',
+	'runs.end.agent_not_reading.wayOut':
+		'Prüfe auf dem Rechner, ob der Agent hängt, und starte den Durchlauf erneut.',
+	'runs.end.studio_not_reading':
+		'Studio hat die Nachrichten des Agents nicht schnell genug angenommen.',
+	'runs.end.studio_not_reading.wayOut':
+		'Prüfe das Netz zwischen Rechner und Studio und starte den Durchlauf erneut.',
+	'runs.end.agent_may_still_run': 'Der Rechner konnte nicht alle Prozesse des Agents beenden.',
+	'runs.end.agent_may_still_run.wayOut':
+		'Beende die übrigen Prozesse auf dem Rechner, starte den Runner neu und dann den Durchlauf erneut.',
+	'runs.end.workspace_unknown': 'Der Rechner kennt den Workspace nicht.',
+	'runs.end.agent_not_allowed': 'Der Rechner lässt diesen Agent nicht zu.',
+	'runs.end.unattended_not_allowed':
+		'Der Rechner lässt in diesem Workspace keine unbeaufsichtigten Durchläufe zu.',
+	'runs.end.run_already_open': 'Auf dem Rechner ist dieser Durchlauf noch offen.',
+	'runs.end.ticket_already_running':
+		'Auf dem Rechner arbeitet schon ein Durchlauf an diesem Ticket.',
+	'runs.end.no_free_slot': 'Der Rechner hat keinen freien Platz.',
+	'runs.end.studio_mcp_unreachable': 'Der Rechner erreicht die Werkzeuge von Studio nicht.',
+	'runs.end.agent_start_failed': 'Der Agent ist auf dem Rechner nicht gestartet.',
+	'runs.end.process_list_unreadable': 'Der Rechner kann seine Prozessliste nicht lesen.',
+	'runs.end.spawn_failed': 'Der Rechner konnte den Durchlauf nicht vorbereiten.',
+	'runs.end.invalid_ticket_ref': 'Der Rechner nimmt die Ticketnummer nicht an.',
+	'runs.end.invalid_workspace_key': 'Der Rechner nimmt den Namen des Workspaces nicht an.',
+	'runs.end.workspace_not_a_repo': 'Der Workspace ist kein Git-Checkout.',
+	'runs.end.workspace_without_commit': 'Das Repo des Workspaces hat noch keinen Commit.',
+	'runs.end.worktree_conflict': 'Ordner oder Branch des Tickets sind auf dem Rechner belegt.',
+	'runs.end.worktree_conflict.wayOut':
+		'Lösche oder verschiebe den Ordner, den die Ausgabe des Runners nennt, führe im Workspace „git worktree prune“ aus und starte den Durchlauf erneut.',
+	'runs.end.repository_runs_programs':
+		'Die Git-Konfiguration des Repos würde beim Auschecken Programme starten.',
+	'runs.end.repository_runs_programs.wayOut':
+		'Die Ausgabe des Runners nennt die Einstellung; wenn du ihr vertraust, verschiebe sie in deine globale Git-Konfiguration.',
+	'runs.end.git_failed': 'Git ist auf dem Rechner gescheitert.',
+	'runs.end.git_failed.wayOut':
+		'Behebe, was die Ausgabe des Runners über git meldet, und starte den Durchlauf erneut.',
 
 	'toast.error': 'Fehler:',
 	'toast.undoWindow': ', {seconds} Sekunden zum Rückgängigmachen',

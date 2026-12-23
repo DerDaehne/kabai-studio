@@ -99,6 +99,12 @@ function remember(value: string, label: string): string {
 	return value;
 }
 
+/** Masks a run token like a secret until the returned function is called, so the map does not grow with every run. */
+export function maskRunToken(token: string): () => void {
+	remember(token, '[run token]');
+	return () => void known.delete(token);
+}
+
 function maskText(text: string): string {
 	// longest first: if one secret contains another, no rest of the longer one is left
 	for (const [value, label] of [...known].sort(([a], [b]) => b.length - a.length))

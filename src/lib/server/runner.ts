@@ -29,7 +29,7 @@ import type {
 } from './executors/contract';
 import { runnerChannel } from './runner-channel';
 import { DEAD_MAN_GRACE_MS, DEAD_MAN_MS } from './runner-protocol';
-import { mask } from './secrets';
+import { mask, maskRunToken } from './secrets';
 
 /**
  * The one source of the run limits. The claim and every wait reason call it again each time, so a change takes effect on the
@@ -519,6 +519,7 @@ class Runner {
 		const endColdStart = isLocalProvider(run.profile.provider)
 			? watchColdStart(this.db, run, controls.cancel, this.coldStart)
 			: () => {}; // a cloud model has no "loading" phase; its own first-chunk timeout covers a silent provider
+		const unmask = maskRunToken(run.token); // an agent can repeat its token in anything it sends
 		try {
 			const io = ioFor(this.db, run, controls, endColdStart, this.approve);
 			const facts = await executorFor(this.executors, run.profile).execute(run, io);
@@ -529,6 +530,7 @@ class Runner {
 			if (!controls.cancel.signal.aborted) failRun(this.db, run.id, run.ticketId, err);
 		} finally {
 			endColdStart();
+			unmask();
 			this.active.delete(run.id);
 			this.wake(); // deleting the ticket removes the run without any event, so the executor's end has to free the slot
 		}

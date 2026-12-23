@@ -8,7 +8,9 @@ import * as board from '../domain/board';
 import { getWorkspace, RUNNER_POOL_PREFIX, setRunBranch } from '../domain/runs';
 import type { ApprovalPolicy } from '../runner';
 import { runnerChannel } from '../runner-channel';
+import { endedFailure, runFailure } from './acp-failures';
 import type { MachineRun, RunHooks } from '../runner-channel-runs';
+import type { RunEnd } from '../runner-channel-runs';
 import type { SpawnOrder } from '../runner-protocol';
 import { acpEvents } from './acp-events';
 import type {
@@ -127,6 +129,19 @@ function openWire(
 	return { machine: run, stream: { readable, writable } };
 }
 
+const reportedEnd = (end: RunEnd) =>
+	end.type === 'refused' ? runFailure(end.code) : endedFailure(end);
+
+const ENDINGS: Partial<Record<acp.StopReason, 'end_turn' | 'turn_limit'>> = {
+	end_turn: 'end_turn',
+	max_turn_requests: 'turn_limit'
+};
+// studio did not cancel, so `cancelled` is an error of the agent
+const FAILED_STOPS: Partial<Record<acp.StopReason, string>> = {
+	refusal: 'agent_refusal',
+	max_tokens: 'agent_output_limit'
+};
+
 const textBlock = (text: string): acp.ContentBlock => ({ type: 'text', text });
 
 class AcpRun {
@@ -139,6 +154,8 @@ class AcpRun {
 	readonly #questions = new Set<Question>();
 	#failure?: unknown;
 	#machine!: MachineRun;
+	/** How the machine ended the run by itself; unset while the agent is still there. */
+	#end?: RunEnd | { lost: unknown };
 
 	constructor(db: DatabaseSync, run: RunContext, io: ExecutorIo) {
 		this.#db = db;
@@ -151,6 +168,10 @@ class AcpRun {
 		const prompt = assemblePrompt(this.#db, this.#run);
 		const { machine, stream } = this.#open();
 		this.#machine = machine;
+		machine.ended.then(
+			(end) => (this.#end = end),
+			(lost) => (this.#end = { lost })
+		);
 		try {
 			await this.#start(machine);
 			const session = (agent: acp.ClientContext) => this.#session(agent, prompt);
@@ -158,11 +179,18 @@ class AcpRun {
 			if (this.#failure) throw this.#failure;
 			return facts;
 		} catch (err) {
-			throw this.#failure ?? err;
+			throw this.#failure ?? this.#reasonFor(err);
 		} finally {
 			machine.end();
 			await machine.ended.catch(() => {});
 		}
+	}
+
+	/** What broke the session: the end of the machine's run if it came first, else what the agent answered. */
+	#reasonFor(err: unknown) {
+		const end = this.#end;
+		if (end) return 'lost' in end ? end.lost : reportedEnd(end);
+		return err instanceof acp.RequestError ? runFailure('agent_error') : err;
 	}
 
 	/** The run cannot go on: its agent is ended, which closes the stream and rejects what waits for an answer. */
@@ -189,8 +217,7 @@ class AcpRun {
 
 	async #start(machine: MachineRun) {
 		const first = await machine.spawned;
-		if (first.type !== 'spawned')
-			throw new Error(`the machine did not start the run: ${first.type}`);
+		if (first.type !== 'spawned') throw reportedEnd(first);
 		setRunBranch(this.#db, this.#run.id, first.branch);
 	}
 
@@ -271,7 +298,10 @@ class AcpRun {
 			sessionId,
 			prompt: [textBlock(prompt.system), textBlock(prompt.user)]
 		});
-		return { ending: 'end_turn', ...this.#turn.end(response) };
+		const report = this.#turn.end(response);
+		const ending = ENDINGS[response.stopReason];
+		if (ending) return { ending, ...report };
+		throw runFailure(FAILED_STOPS[response.stopReason] ?? 'agent_error');
 	}
 
 	#logPrompt({ estimate, blocks }: AssembledPrompt) {

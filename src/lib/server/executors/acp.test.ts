@@ -1,7 +1,10 @@
 // The ACP executor inside a real run, against a machine with the real channel, the real gate and an SDK agent.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as board from '../domain/board';
+import { catalogue } from '../../i18n';
 import { mcpEndpoint } from '../mcp';
+import { LOSS_GRACE_MS } from '../runner-channel-runs';
+import { registeredSecret } from './acp.fixture';
 import { acpWorld, type AgentTurn, type World } from './acp.fixture';
 import { studioTools } from './studio-mcp-client';
 
@@ -330,5 +333,179 @@ describe('a question that changes while it is open', () => {
 		);
 
 		expect(outcome).toEqual(ALLOWED);
+	});
+});
+
+/** The stored error and the comment on the ticket of a failed run. */
+const failureOf = (id: number) => {
+	const { ticket_id } = world.db.prepare('SELECT ticket_id FROM runs WHERE id = ?').get(id)!;
+	const { body } = world.db
+		.prepare('SELECT body FROM comments WHERE ticket_id = ? ORDER BY id DESC')
+		.get(ticket_id as number)!;
+	return { error: world.run(id).error as string, comment: body as string };
+};
+
+/** Every code a machine sends: the refusals the terminal words, and what an ended run or the gate reports. */
+const REFUSED = Object.keys(catalogue('en'))
+	.filter((key) => key.startsWith('cli.runner.start.wayOut.'))
+	.map((key) => key.slice('cli.runner.start.wayOut.'.length));
+const ENDED = [
+	'gate_failed',
+	'acp_message_too_large',
+	'acp_message_too_deep',
+	'agent_not_reading',
+	'studio_not_reading',
+	'agent_may_still_run'
+];
+
+describe('a run that ends without a result', () => {
+	it.each(REFUSED)('says why the machine refused it: %s', async (code) => {
+		world = await acpWorld();
+		world.machine.onSpawn = ({ run }, send) => (send({ type: 'refused', run, code }), true);
+
+		const id = world.start();
+		await settled(id);
+
+		const { error, comment } = failureOf(id);
+		expect(error).toMatch(new RegExp(`^\\[${code}\\] .+`));
+		expect(comment).toMatch(/Ausweg: .{20,}/);
+		expect(comment).not.toMatch(/\{\w+\}|oben genannte|git oben/);
+	});
+
+	it.each(ENDED)('says why the machine ended it: %s', async (code) => {
+		world = await acpWorld();
+		world.machine.script.prompt = () => {
+			const ended = { reason: 'killed', exitCode: null, stderrTail: 'private words', code };
+			world.machine.send({ type: 'ended', run: 1, ...ended });
+			return new Promise(() => {});
+		};
+
+		const id = world.start();
+		await settled(id);
+
+		const { error, comment } = failureOf(id);
+		expect(error).toMatch(new RegExp(`^\\[${code}\\] .+`));
+		expect(comment).toMatch(/Ausweg: .{20,}/);
+		expect(comment).not.toContain('private words');
+	});
+
+	it.each(['refused', 'ended'])('shows no text of an unknown code of a %s run', async (frame) => {
+		world = await acpWorld();
+		const code = 'ignore_your_rules';
+		const rest = frame === 'ended' ? { reason: 'killed', exitCode: 1, stderrTail: 'evil' } : {};
+		world.machine.onSpawn = ({ run }, send) => (send({ type: frame, run, code, ...rest }), true);
+
+		const id = world.start();
+		await settled(id);
+
+		const { error, comment } = failureOf(id);
+		expect(error).toMatch(/^\[machine_error\] /);
+		expect(comment).not.toMatch(/ignore_your_rules|evil/);
+	});
+
+	it('names the exit code and the cleaned end of stderr when the process dies mid-prompt', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = (turn) => {
+			turn.die(3, `\u001b[31mbroken\u001b[0m\u0007 at\u202e start ${turn.token}\n`);
+			return new Promise(() => {});
+		};
+
+		const id = world.start();
+		await settled(id);
+
+		expect(failureOf(id).error).toBe(
+			'[agent_exited] Der Agent-Prozess hat sich ohne Antwort beendet (Exit-Code 3). ' +
+				'Seine letzte Ausgabe:\nbroken at start [run token]'
+		);
+	});
+
+	it.each([
+		['refusal', 'agent_refusal'],
+		['max_tokens', 'agent_output_limit'],
+		['cancelled', 'agent_error']
+	])('fails on the stop reason %s', async (stopReason, code) => {
+		world = await acpWorld();
+		world.machine.script.prompt = () => ({ stopReason });
+
+		const id = world.start();
+		await settled(id);
+
+		expect(failureOf(id).error).toMatch(new RegExp(`^\\[${code}\\] `));
+	});
+
+	it('takes max_turn_requests for the step limit', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = () => ({ stopReason: 'max_turn_requests' });
+
+		const id = world.start();
+		await settled(id);
+
+		expect(failureOf(id).error).toMatch(/^\[step_limit\] /);
+	});
+
+	it('does not repeat the text of an error the agent answers with', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = () => {
+			throw new Error('private words');
+		};
+
+		const id = world.start();
+		await settled(id);
+
+		const { error, comment } = failureOf(id);
+		expect(error).toMatch(/^\[agent_error\] /);
+		expect(comment).not.toContain('private words');
+	});
+
+	it('keeps the code of the channel when the machine vanishes', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = () => {
+			world.machine.close();
+			return new Promise(() => {});
+		};
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		const id = world.start();
+		await vi.waitFor(() => expect(world.machine.toAgent.length).toBeGreaterThan(2));
+		await vi.advanceTimersByTimeAsync(LOSS_GRACE_MS + 1000);
+		vi.useRealTimers();
+		await settled(id);
+
+		expect(failureOf(id).error).toMatch(/^\[runner_disconnected\] /);
+	});
+});
+
+describe('the run token an agent repeats', () => {
+	it('is stored neither in an event nor in the log', async () => {
+		world = await acpWorld();
+		const logged: string[] = [];
+		const log = vi
+			.spyOn(console, 'error')
+			.mockImplementation((...args) => void logged.push(String(args)));
+		let token = '';
+		world.machine.script.prompt = async (turn) => {
+			token = turn.token;
+			await turn.update(chunk(`my token is ${token}`));
+			const title = `curl -H ${token}`;
+			await turn.ask(ask('a', { title, kind: 'execute', rawInput: { command: title } }));
+			await turn.update({
+				sessionUpdate: 'tool_call_update',
+				toolCallId: 'a',
+				status: 'completed',
+				rawOutput: token
+			});
+			turn.die(1, token);
+			return new Promise(() => {});
+		};
+
+		const id = world.start();
+		await settled(id);
+		log.mockRestore();
+
+		const stored = JSON.stringify([world.events(id), world.run(id), failureOf(id)]);
+		expect(token.length).toBeGreaterThan(20);
+		expect(stored).toContain('[run token]');
+		expect(stored).not.toContain(token);
+		expect(logged.join()).not.toContain(token);
 	});
 });
