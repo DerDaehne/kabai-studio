@@ -17,7 +17,7 @@ import { createAcpGate, type AcpGate, type Verdict } from '../machine/acp-gate';
 import { startRunner, type ApprovalPolicy } from '../runner';
 import { installRunnerChannel } from '../runner-channel';
 import { PROTOCOL_VERSION, type ServerFrame, type SpawnFrame } from '../runner-protocol';
-import { acpExecutor, type AcpOptions } from './acp';
+import { acpApproval, acpExecutor, type AcpOptions } from './acp';
 
 export const MACHINE = 'workstation';
 export const user: Actor = { kind: 'user' };
@@ -172,44 +172,38 @@ export class FakeMachine {
 }
 
 export type World = Awaited<ReturnType<typeof acpWorld>>;
+type Db = ReturnType<typeof openDb>;
 
-/** A software project with a coding agent profile, the runner and a connected machine. */
-export async function acpWorld({
-	step = 'implement' as Step,
-	approve = undefined as ApprovalPolicy | ((db: ReturnType<typeof openDb>) => ApprovalPolicy),
-	options = {} as AcpOptions,
-	slots = 2
-} = {}) {
-	const db = openDb(':memory:');
-	migrate(db);
+async function serveMachines(db: Db) {
 	const channel = installRunnerChannel(db);
 	const server: Server = createServer().on('upgrade', channel.handleUpgrade);
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const close = async () => {
+		channel.close();
+		await new Promise((resolve) => server.close(resolve));
+	};
+	return { port: (server.address() as AddressInfo).port, close };
+}
+
+/** A software project with a workspace on the machine and a coding agent profile. */
+function seed(db: Db, step: Step) {
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	runs.setWorkspace(db, user, projectId, { machine: MACHINE, workspace: 'app' });
-	const column = board.columns(db, projectId).find((c) => c.step === step)!.id;
+	const column_id = board.columns(db, projectId).find((c) => c.step === step)!.id;
 	const profileId = runs.createProfile(db, user, {
 		name: 'coder',
 		executor: 'acp',
 		agent: 'coder',
 		pool: `${runs.RUNNER_POOL_PREFIX}${MACHINE}`
 	}).id;
-	const policy =
-		approve?.length === 1 ? (approve as (d: typeof db) => ApprovalPolicy)(db) : approve;
-	const runner = startRunner(db, { acp: acpExecutor(db, options) }, undefined, undefined, {
-		approve: policy as ApprovalPolicy | undefined
-	});
-	const machine = new FakeMachine();
-	const port = (server.address() as AddressInfo).port;
-	await machine.connect(
-		port,
-		pairRunner(db, { code: issuePairingCode().code, name: MACHINE }).credential,
-		slots
-	);
-
 	const newTicket = () =>
-		board.createTicket(db, user, projectId, { title: 'Export the list', column_id: column }).id;
+		board.createTicket(db, user, projectId, { title: 'Export the list', column_id }).id;
 	const start = (ticketId = newTicket()) => runs.createRun(db, user, { ticketId, profileId }).id;
+	return { projectId, profileId, newTicket, start };
+}
+
+/** What a test reads of a run. */
+function readers(db: Db) {
 	const run = (id: number) =>
 		db
 			.prepare('SELECT state, error, branch, tokens_in, tokens_out FROM runs WHERE id = ?')
@@ -225,12 +219,31 @@ export async function acpWorld({
 				key: event.key as string,
 				payload: JSON.parse(event.payload as string)
 			}));
+	return { run, events };
+}
+
+/** The runner with the ACP executor and its policy, and a connected machine. */
+export async function acpWorld({
+	step = 'implement' as Step,
+	approve = acpApproval as (db: Db) => ApprovalPolicy,
+	options = {} as AcpOptions,
+	slots = 2
+} = {}) {
+	const db = openDb(':memory:');
+	migrate(db);
+	const channel = await serveMachines(db);
+	const world = seed(db, step);
+	const runner = startRunner(db, { acp: acpExecutor(db, options) }, undefined, undefined, {
+		approve: approve(db)
+	});
+	const machine = new FakeMachine();
+	const { code } = issuePairingCode();
+	await machine.connect(channel.port, pairRunner(db, { code, name: MACHINE }).credential, slots);
 	const close = async () => {
 		runner.stop();
 		machine.close();
-		channel.close();
-		await new Promise((resolve) => server.close(resolve));
+		await channel.close();
 		db.close();
 	};
-	return { db, runner, machine, projectId, profileId, newTicket, start, run, events, close };
+	return { db, runner, machine, close, ...world, ...readers(db) };
 }

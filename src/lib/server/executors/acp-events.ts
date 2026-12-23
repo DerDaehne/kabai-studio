@@ -120,8 +120,10 @@ class Turn {
 	}
 
 	permission(toolCall: ToolCallUpdate): ApprovalRequest | undefined {
-		// a request's content explains the question; it is not output of the tool
-		const asked = tooDeep(toolCall) ? undefined : { ...toolCall, content: undefined };
+		// a request's content and output explain the question; they are not output of the tool
+		const asked = tooDeep(toolCall)
+			? undefined
+			: { ...toolCall, content: undefined, rawOutput: undefined };
 		const key = asked && keyOf(asked);
 		if (!key) return undefined;
 		const call = this.#runningCall(key);

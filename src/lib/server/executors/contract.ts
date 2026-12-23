@@ -25,7 +25,14 @@ export type PhaseReport = {
 	tokens?: number;
 };
 /** A request to run a tool call; `key` is the tool call id, so the same request again records no second event. */
-export type ApprovalRequest = { key: string; kind: string; title: string; input?: unknown };
+export type ApprovalRequest = {
+	key: string;
+	kind: string;
+	title: string;
+	input?: unknown;
+	/** The request names files in the run's worktree and nowhere else; only the policy reads it. */
+	inWorktree?: boolean;
+};
 /** `cancelled`: the run ended while the request waited, by cancel or pause; the run has no further state change. */
 export type ApprovalDecision = 'allow_once' | 'allow_always' | 'reject' | 'cancelled';
 export type ExecutorIo = {

@@ -546,3 +546,14 @@ function nested(depth: number): unknown {
 	for (let i = 0; i < depth; i++) value = [value];
 	return value;
 }
+
+describe('a permission request that reports output', () => {
+	it('does not put it into the result of the call', () => {
+		const { turn, ofType } = recorder();
+
+		turn.permission({ toolCallId: 'a', title: 'ls', rawOutput: 'asked, not run' });
+		turn.update({ sessionUpdate: 'tool_call_update', toolCallId: 'a', status: 'completed' });
+
+		expect(ofType('tool_result')[0].payload.result).toBe('');
+	});
+});
