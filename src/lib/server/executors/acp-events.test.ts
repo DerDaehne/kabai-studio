@@ -218,6 +218,16 @@ describe('when a tool call is written', () => {
 		expect(ofType('tool_call').map((event) => event.payload.tool)).toEqual(['whoami']);
 	});
 
+	it('does not take the explanation of a permission request for output', () => {
+		const { turn, send, ofType } = recorder();
+		const request = { toolCallId: 'a', content: output('I create a file.') };
+
+		turn.permission(request as ToolCallUpdate);
+		send(updated('a', { status: 'failed' }));
+
+		expect(ofType('tool_result')[0].payload.result).toBe('');
+	});
+
 	it('is written for a result that comes without input', () => {
 		const { send, ofType } = recorder();
 
