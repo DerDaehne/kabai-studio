@@ -242,6 +242,41 @@ describe('when a tool call is written', () => {
 		});
 	});
 
+	it('refuses a permission request nested without end', () => {
+		const { turn, events } = recorder();
+
+		const request = turn.permission({ toolCallId: 'a', rawInput: nested(100_000) });
+
+		expect(request).toBeUndefined();
+		expect(events).toEqual([]);
+	});
+
+	it('takes the result from the raw output when there is no content', () => {
+		const { send, ofType } = recorder();
+
+		send(announced('a', { status: 'completed', rawOutput: { exit: 0 } }));
+
+		expect(ofType('tool_result')[0].payload.result).toBe('{"exit":0}');
+	});
+
+	it('keeps the name of a studio tool when the title changes', () => {
+		const { send, ofType } = recorder();
+
+		send(announced('a', { title: 'mcp__studio__whoami' }));
+		send(updated('a', { title: 'Who am I', status: 'completed' }));
+
+		expect(ofType('tool_call')[0].payload.tool).toBe('whoami');
+	});
+
+	it('counts all the thought of a step, the cut part included', () => {
+		const { turn, send, ofType } = recorder();
+
+		send(thought('a'.repeat(REASONING_LIMIT)), thought('b'.repeat(7)));
+		turn.end();
+
+		expect(ofType('reasoning')[0].payload.charsTotal).toBe(REASONING_LIMIT + 7);
+	});
+
 	it('writes no second event for repeated or late updates', () => {
 		const { turn, send, events } = recorder();
 		const done = updated('a', { status: 'completed', content: output('ok') });
