@@ -241,12 +241,14 @@ export const en = {
 	'runs.pauseDialog.text':
 		'The agent pauses at once and the step in progress is discarded. :fortsetzen resumes it; other runs keep working.',
 	'runs.end.agent_exited':
-		'The agent process ended without an answer (exit code {exit}). Its last output:\n{tail}',
+		'The agent process ended without an answer ({exit}). Its last output:\n{tail}',
 	'runs.end.agent_exited.wayOut':
 		'Check on the machine that the agent is signed in to its model and that its command in runner.json is right, then start the run again.',
-	'runs.end.agent_exited_quietly': 'The agent process ended without an answer (exit code {exit}).',
+	'runs.end.agent_exited_quietly': 'The agent process ended without an answer ({exit}).',
 	'runs.end.agent_exited_quietly.wayOut':
 		'Start the agent on the machine by hand to see why it stops, then start the run again.',
+	'runs.end.exitCode': 'exit code {code}',
+	'runs.end.endedBySignal': 'by a signal',
 	'runs.end.agent_refusal': 'The model refused to continue.',
 	'runs.end.agent_refusal.wayOut':
 		'Rephrase the ticket or pick another model for the agent, then start a new run.',
@@ -259,6 +261,10 @@ export const en = {
 	'runs.end.agent_inactive': 'The agent sent nothing for {minutes} minutes.',
 	'runs.end.agent_inactive.wayOut':
 		'Check that the model server runs and that the agent is signed in on the machine, then start the run again.',
+	'runs.end.agent_tool_inactive':
+		'A tool was running and the agent sent nothing for {minutes} minutes.',
+	'runs.end.agent_tool_inactive.wayOut':
+		'Check that the tool ever ends (a test server, for example, keeps running), say in the ticket how the agent ends it, then start the run again.',
 	'runs.end.machine_error': 'The machine ended the run for a reason this studio does not know.',
 	'runs.end.machine_error.wayOut':
 		'Bring studio and runner to the same version; the output of the runner on the machine names the reason.',
@@ -272,13 +278,10 @@ export const en = {
 	'runs.end.acp_message_too_deep.wayOut': 'Bring the agent up to date and start the run again.',
 	'runs.end.agent_not_reading': 'The agent stopped reading what studio sends.',
 	'runs.end.agent_not_reading.wayOut':
-		'Check on the machine whether the agent hangs, then start the run again.',
+		'Check on the machine whether the agent still responds, then start the run again.',
 	'runs.end.studio_not_reading': 'Studio did not take the agent’s messages fast enough.',
 	'runs.end.studio_not_reading.wayOut':
 		'Check the network between the machine and studio, then start the run again.',
-	'runs.end.agent_may_still_run': 'The machine could not end all processes of the agent.',
-	'runs.end.agent_may_still_run.wayOut':
-		'End the remaining processes on the machine and restart the runner, then start the run again.',
 	'runs.end.workspace_unknown': 'The machine does not know the workspace.',
 	'runs.end.agent_not_allowed': 'The machine does not allow this agent.',
 	'runs.end.unattended_not_allowed':
@@ -287,6 +290,8 @@ export const en = {
 	'runs.end.ticket_already_running': 'Another run is working on this ticket on the machine.',
 	'runs.end.no_free_slot': 'The machine has no free slot.',
 	'runs.end.studio_mcp_unreachable': 'The machine does not reach the tools of studio.',
+	'runs.end.studio_mcp_unreachable.wayOut':
+		'Check that the machine reaches the address under which it was paired with studio, then start the run again.',
 	'runs.end.agent_start_failed': 'The agent did not start on the machine.',
 	'runs.end.process_list_unreadable': 'The machine cannot read its process list.',
 	'runs.end.spawn_failed': 'The machine could not prepare the run.',

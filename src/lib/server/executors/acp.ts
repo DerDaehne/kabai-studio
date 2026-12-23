@@ -13,11 +13,11 @@ import {
 	answerWith,
 	CANCELLED,
 	changes,
-	hasOwnInput,
+	namesEveryPath,
 	questionAbout,
 	type Question
 } from './acp-approval';
-import { acpEvents } from './acp-events';
+import { acpEvents, type TurnFacts } from './acp-events';
 import { endedFailure, runFailure } from './acp-failures';
 import type {
 	ApprovalDecision,
@@ -30,6 +30,8 @@ import type {
 
 /** How long an agent gets to stop after `session/cancel` before the machine ends it. */
 export const CANCEL_GRACE_MS = 2000;
+/** How long a tool may run without a message; one that never ends would keep its slot and hold up parking. */
+export const TOOL_SILENCE_LIMIT_MS = 60 * 60_000;
 
 export function acpExecutor(db: DatabaseSync): Executor {
 	return { execute: (run, io) => new AcpRun(db, run, io).work() };
@@ -104,7 +106,13 @@ class AcpRun {
 	/** Tool calls the agent has not finished: silence is normal while one runs. */
 	readonly #openCalls = new Set<string>();
 	#session?: { agent: acp.ClientContext; sessionId: string };
+	/** Calls studio did not allow: they do not run, whatever the agent still says about them. */
+	readonly #refused = new Set<string>();
 	#parking = false;
+	/** The run is over: nothing starts a timer anymore. */
+	#over = false;
+	/** What the answered turn reported. */
+	#report?: TurnFacts;
 	#silence?: ReturnType<typeof setTimeout>;
 	#grace?: ReturnType<typeof setTimeout>;
 
@@ -128,7 +136,9 @@ class AcpRun {
 			return facts;
 		} catch (err) {
 			// an agent that does not answer the cancel is ended, and the run is parked all the same
-			if (this.#parking && !this.#failure) return { ending: 'parked', ...this.#turn.end() };
+			if (this.#parking && !this.#failure)
+				return { ending: 'parked', ...(this.#report ?? this.#turn.end()) };
+			this.#keepFailedTurn();
 			throw this.#failure ?? this.#reasonFor(err);
 		} finally {
 			unwatch();
@@ -149,6 +159,7 @@ class AcpRun {
 		this.#io.park.addEventListener('abort', park, { once: true });
 		this.#awaitSignOfLife();
 		return () => {
+			this.#over = true;
 			this.#io.signal.removeEventListener('abort', abort);
 			this.#io.park.removeEventListener('abort', park);
 			clearTimeout(this.#silence);
@@ -170,6 +181,7 @@ class AcpRun {
 	}
 
 	#cancelSession() {
+		if (this.#over) return;
 		const { agent, sessionId } = this.#session!;
 		// the machine may be gone already; `end` follows either way
 		void agent.notify('session/cancel', { sessionId }).catch(() => {});
@@ -178,12 +190,12 @@ class AcpRun {
 
 	#awaitSignOfLife() {
 		clearTimeout(this.#silence);
-		if (this.#openCalls.size || this.#questions.size) return;
-		const minutes = INACTIVITY_LIMIT_MS / 60_000;
-		this.#silence = setTimeout(
-			() => this.#fail(runFailure('agent_inactive', { minutes })),
-			INACTIVITY_LIMIT_MS
-		);
+		if (this.#over || this.#questions.size) return;
+		const [code, limit] = this.#openCalls.size
+			? ['agent_tool_inactive', TOOL_SILENCE_LIMIT_MS]
+			: ['agent_inactive', INACTIVITY_LIMIT_MS];
+		const fail = () => this.#fail(runFailure(code, { minutes: limit / 60_000 }));
+		this.#silence = setTimeout(fail, limit);
 	}
 
 	/** What broke the session: the end of the machine's run if it came first, else what the agent answered. */
@@ -254,7 +266,8 @@ class AcpRun {
 	#followCall(update: Extract<acp.SessionUpdate, { toolCallId: string }>) {
 		const { toolCallId, status, sessionUpdate } = update;
 		if (status === 'completed' || status === 'failed') this.#openCalls.delete(toolCallId);
-		else if (status || sessionUpdate === 'tool_call') this.#openCalls.add(toolCallId);
+		else if ((status || sessionUpdate === 'tool_call') && !this.#refused.has(toolCallId))
+			this.#openCalls.add(toolCallId);
 		this.#awaitSignOfLife();
 		this.#cancelForPark();
 	}
@@ -271,13 +284,24 @@ class AcpRun {
 			const asked = this.#turn.permission(toolCall);
 			if (!asked) return CANCELLED;
 			this.#noteChange(toolCall);
-			const inWorktree = this.#inWorktree.has(requestId) && hasOwnInput(toolCall);
+			const inWorktree = this.#inWorktree.has(requestId) && namesEveryPath(toolCall);
 			const decision = await this.#decide(toolCall, { ...asked, inWorktree });
-			return answerWith(decision, params.options);
+			const answer = answerWith(decision, params.options);
+			this.#noteAnswer(toolCall.toolCallId, decision.startsWith('allow') && answer !== CANCELLED);
+			return answer;
 		} catch (err) {
 			this.#fail(err);
 			return CANCELLED;
 		}
+	}
+
+	/** A call that does not run keeps neither the silence limit nor parking waiting. */
+	#noteAnswer(toolCallId: string, runs: boolean) {
+		if (runs) return void this.#refused.delete(toolCallId);
+		this.#refused.add(toolCallId);
+		this.#openCalls.delete(toolCallId);
+		this.#awaitSignOfLife();
+		this.#cancelForPark();
 	}
 
 	/** `cancelled` when the call changes or ends while the decision is open: it would be about something else. */
@@ -312,12 +336,19 @@ class AcpRun {
 	}
 
 	#facts(response: acp.PromptResponse): ExecutorFacts {
-		const report = this.#turn.end(response);
+		const report = (this.#report = this.#turn.end(response));
 		if (response.stopReason === 'cancelled' && this.#parking)
 			return { ending: 'parked', ...report };
 		const ending = ENDINGS.get(response.stopReason);
 		if (ending) return { ending, ...report };
 		throw runFailure(FAILED_STOPS.get(response.stopReason) ?? 'agent_error');
+	}
+
+	/** A failed turn still shows what the agent said last and what it used. */
+	#keepFailedTurn() {
+		if (this.#io.signal.aborted) return; // the run has ended: `emit` throws
+		const { usage } = this.#report ?? this.#turn.end();
+		if (usage) this.#io.emit({ type: 'log', payload: { kind: 'usage' }, usage });
 	}
 
 	#logPrompt({ estimate, blocks }: AssembledPrompt) {

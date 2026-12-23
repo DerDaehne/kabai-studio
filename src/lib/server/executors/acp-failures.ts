@@ -5,13 +5,12 @@ import { catalogue, translate, type MessageKey, type MessageParams } from '../..
 import { DomainError } from '../domain/error';
 import { UNPRINTABLE, type EndedFrame } from '../runner-protocol';
 
-const CODE = /^[a-z][a-z0-9_]{0,63}$/;
 const unprintable = new RegExp(UNPRINTABLE.source, 'gu');
 
 const isMessage = (key: string): key is MessageKey => Object.hasOwn(catalogue('de'), key);
 
 export function runFailure(code: string, params: MessageParams = {}): DomainError {
-	const known = CODE.test(code) && isMessage(`runs.end.${code}`) ? code : 'machine_error';
+	const known = isMessage(`runs.end.${code}`) ? code : 'machine_error';
 	const own = `runs.end.${known}.wayOut`;
 	// a refusal the terminal words well enough shares its way out with it
 	const wayOut = isMessage(own) ? own : (`cli.runner.start.wayOut.${known}` as MessageKey);
@@ -29,7 +28,10 @@ export function endedFailure({ code, exitCode, stderrTail }: EndedFrame): Domain
 	if (code !== undefined) return runFailure(code);
 	const tail = readable(stderrTail);
 	return runFailure(tail ? 'agent_exited' : 'agent_exited_quietly', {
-		exit: exitCode ?? '–',
+		exit:
+			exitCode === null
+				? translate('de', 'runs.end.endedBySignal')
+				: translate('de', 'runs.end.exitCode', { code: exitCode }),
 		tail
 	});
 }

@@ -245,13 +245,14 @@ export const de: Catalogue = {
 	'runs.pauseDialog.text':
 		'Der Agent hält sofort an, sein angefangener Schritt wird verworfen. :fortsetzen setzt ihn fort; andere Durchläufe laufen weiter.',
 	'runs.end.agent_exited':
-		'Der Agent-Prozess hat sich ohne Antwort beendet (Exit-Code {exit}). Seine letzte Ausgabe:\n{tail}',
+		'Der Agent-Prozess hat sich ohne Antwort beendet ({exit}). Seine letzte Ausgabe:\n{tail}',
 	'runs.end.agent_exited.wayOut':
 		'Prüfe auf dem Rechner, ob der Agent bei seinem Modell angemeldet ist und sein Kommando in runner.json stimmt, und starte den Durchlauf erneut.',
-	'runs.end.agent_exited_quietly':
-		'Der Agent-Prozess hat sich ohne Antwort beendet (Exit-Code {exit}).',
+	'runs.end.agent_exited_quietly': 'Der Agent-Prozess hat sich ohne Antwort beendet ({exit}).',
 	'runs.end.agent_exited_quietly.wayOut':
 		'Starte den Agent auf dem Rechner von Hand, um zu sehen, warum er abbricht, und starte den Durchlauf erneut.',
+	'runs.end.exitCode': 'Exit-Code {code}',
+	'runs.end.endedBySignal': 'durch ein Signal',
 	'runs.end.agent_refusal': 'Das Modell hat die Fortsetzung verweigert.',
 	'runs.end.agent_refusal.wayOut':
 		'Formuliere das Ticket um oder wähle ein anderes Modell für den Agent und starte einen neuen Durchlauf.',
@@ -264,6 +265,10 @@ export const de: Catalogue = {
 	'runs.end.agent_inactive': 'Vom Agent kam {minutes} Minuten lang nichts.',
 	'runs.end.agent_inactive.wayOut':
 		'Prüfe, ob der Modell-Server läuft und der Agent auf dem Rechner angemeldet ist, und starte den Durchlauf erneut.',
+	'runs.end.agent_tool_inactive':
+		'Ein Werkzeug lief, und vom Agent kam {minutes} Minuten lang nichts.',
+	'runs.end.agent_tool_inactive.wayOut':
+		'Prüfe, ob das Werkzeug je endet (ein Testserver zum Beispiel läuft weiter), schreibe ins Ticket, wie der Agent es beendet, und starte den Durchlauf erneut.',
 	'runs.end.machine_error':
 		'Der Rechner hat den Durchlauf aus einem Grund beendet, den dieses Studio nicht kennt.',
 	'runs.end.machine_error.wayOut':
@@ -280,14 +285,11 @@ export const de: Catalogue = {
 	'runs.end.acp_message_too_deep.wayOut': 'Aktualisiere den Agent und starte den Durchlauf erneut.',
 	'runs.end.agent_not_reading': 'Der Agent hat nicht mehr gelesen, was Studio sendet.',
 	'runs.end.agent_not_reading.wayOut':
-		'Prüfe auf dem Rechner, ob der Agent hängt, und starte den Durchlauf erneut.',
+		'Prüfe auf dem Rechner, ob der Agent noch reagiert, und starte den Durchlauf erneut.',
 	'runs.end.studio_not_reading':
 		'Studio hat die Nachrichten des Agents nicht schnell genug angenommen.',
 	'runs.end.studio_not_reading.wayOut':
 		'Prüfe das Netz zwischen Rechner und Studio und starte den Durchlauf erneut.',
-	'runs.end.agent_may_still_run': 'Der Rechner konnte nicht alle Prozesse des Agents beenden.',
-	'runs.end.agent_may_still_run.wayOut':
-		'Beende die übrigen Prozesse auf dem Rechner, starte den Runner neu und dann den Durchlauf erneut.',
 	'runs.end.workspace_unknown': 'Der Rechner kennt den Workspace nicht.',
 	'runs.end.agent_not_allowed': 'Der Rechner lässt diesen Agent nicht zu.',
 	'runs.end.unattended_not_allowed':
@@ -297,6 +299,8 @@ export const de: Catalogue = {
 		'Auf dem Rechner arbeitet schon ein Durchlauf an diesem Ticket.',
 	'runs.end.no_free_slot': 'Der Rechner hat keinen freien Platz.',
 	'runs.end.studio_mcp_unreachable': 'Der Rechner erreicht die Werkzeuge von Studio nicht.',
+	'runs.end.studio_mcp_unreachable.wayOut':
+		'Prüfe, ob der Rechner die Adresse erreicht, unter der er mit Studio gekoppelt ist, und starte den Durchlauf erneut.',
 	'runs.end.agent_start_failed': 'Der Agent ist auf dem Rechner nicht gestartet.',
 	'runs.end.process_list_unreadable': 'Der Rechner kann seine Prozessliste nicht lesen.',
 	'runs.end.spawn_failed': 'Der Rechner konnte den Durchlauf nicht vorbereiten.',

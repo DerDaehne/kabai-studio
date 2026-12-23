@@ -298,7 +298,13 @@ function overlap(value: string, secret: string): number {
 
 // ---- inWorktree
 
-const PATH_KEYS = ['filepath', 'filePath', 'path', 'file_path'];
+export const PATH_KEYS: readonly string[] = [
+	'filepath',
+	'filePath',
+	'path',
+	'file_path',
+	'notebook_path'
+];
 
 const isWithin = (root: string, path: string) => path === root || path.startsWith(root + sep);
 const namesGit = (path: string) => path.toLowerCase().split(sep).includes('.git');
