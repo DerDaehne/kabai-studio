@@ -459,8 +459,6 @@
 	}
 	.option :global(kbd) {
 		grid-row: span 2;
-		width: 28px;
-		height: 28px;
 	}
 	.label {
 		font-weight: var(--weight-semibold);
