@@ -6,6 +6,11 @@
 	let { data, form }: PageProps = $props();
 	const errorFor = (field: string) =>
 		form?.code !== undefined && form.field === field ? form : undefined;
+
+	// An error opens its secret's replace form (also without JS after the reload); replace/cancel override that.
+	const failedField = $derived(form?.code !== undefined ? form.field : undefined);
+	let replacing = $derived(failedField);
+	const replaceOpen = $derived(data.secrets.some((secret) => secret.name === replacing));
 </script>
 
 <Crumb href="/settings" label="Einstellungen" />
@@ -19,11 +24,17 @@
 <ul>
 	{#each data.secrets as secret (secret.name)}
 		<li>
-			<SecretField name={secret.name} updatedAt={secret.updated_at} error={errorFor(secret.name)} />
+			<SecretField
+				name={secret.name}
+				updatedAt={secret.updated_at}
+				error={errorFor(secret.name)}
+				replacing={replacing === secret.name}
+				onreplace={(open) => (replacing = open ? secret.name : undefined)}
+			/>
 		</li>
 	{:else}
 		<li>Noch keine Secrets gespeichert.</li>
 	{/each}
 </ul>
 <h2>Neues Secret</h2>
-<SecretField error={errorFor('')} />
+<SecretField error={errorFor('')} leads={!replaceOpen} />

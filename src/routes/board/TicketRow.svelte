@@ -13,7 +13,14 @@
 	import type { RowEditor } from './row-flows.svelte';
 	import { canAccept, canGiveBack, canStart, type BoardTicket } from './list';
 
-	let { row, flow, editor }: { row: BoardTicket; flow: boolean; editor: RowEditor } = $props();
+	type Props = {
+		row: BoardTicket;
+		flow: boolean;
+		editor: RowEditor;
+		/** The kind of inline form that holds the board's fill. */
+		leadingForm?: 'draft' | 'giveBack' | 'rename';
+	};
+	let { row, flow, editor, leadingForm }: Props = $props();
 
 	const renaming = $derived(editor.renaming === row.id);
 	const givingBack = $derived(editor.givingBack === row.id);
@@ -47,7 +54,9 @@
 			onkeydown={escapeTo(() => editor.cancelRenaming(row))}
 			{@attach focusField}
 		/>
-		<Button type="submit" size="sm" variant="primary">{t('board.rename.save')}</Button>
+		<Button type="submit" size="sm" variant={leadingForm === 'rename' ? 'primary' : 'secondary'}>
+			{t('board.rename.save')}
+		</Button>
 	</form>
 {/snippet}
 
@@ -67,7 +76,9 @@
 			onkeydown={escapeTo(() => editor.cancelGivingBack(row))}
 			{@attach focusField}
 		/>
-		<Button type="submit" size="sm" variant="primary">{t('board.giveBack.send')}</Button>
+		<Button type="submit" size="sm" variant={leadingForm === 'giveBack' ? 'primary' : 'secondary'}>
+			{t('board.giveBack.send')}
+		</Button>
 		<span class="hint">
 			<Kbd key="Enter" />
 			{t('board.giveBack.hintSend')} · <Kbd key="Escape" />

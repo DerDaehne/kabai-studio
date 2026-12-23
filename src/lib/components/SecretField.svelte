@@ -14,13 +14,15 @@
 		updatedAt?: string;
 		/** Error of the last action, if it concerned this field. */
 		error?: { code: string; message: string; hint: string };
+		/** Whether the replace form of a stored secret is open; the page allows one at a time. */
+		replacing?: boolean;
+		onreplace?: (open: boolean) => void;
+		/** Whether this form's button is the view's main action. */
+		leads?: boolean;
 	};
-	let { name, updatedAt, error }: Props = $props();
+	let { name, updatedAt, error, replacing = false, onreplace, leads = true }: Props = $props();
 
 	const id = $props.id();
-	// An error for a stored secret opens its input (also without JS after the reload); replace/cancel override that.
-	// Only relevant with `name` — the form for a new secret is always open.
-	let replacing = $derived(!!error);
 	const nameInvalid = $derived(
 		['secret_name_invalid', 'secret_name_is_value', 'secret_exists'].includes(error?.code ?? '')
 	);
@@ -28,7 +30,7 @@
 
 	/** Closes the replace form; focus would be lost with it, so it returns to the replace button. */
 	async function closeReplace() {
-		replacing = false;
+		onreplace?.(false);
 		await tick();
 		replaceButton?.focus();
 	}
@@ -43,7 +45,7 @@
 		<button
 			class="rk-btn"
 			type="button"
-			onclick={() => (replacing = true)}
+			onclick={() => onreplace?.(true)}
 			bind:this={replaceButton}
 		>
 			Ersetzen
@@ -110,7 +112,7 @@
 				{@attach focusIf(() => (!!name || !!error) && !nameInvalid)}
 			/>
 		</label>
-		<button class="rk-btn rk-btn--primary">Speichern</button>
+		<button class={['rk-btn', leads && 'rk-btn--primary']}>Speichern</button>
 		{#if name}<button class="rk-btn" type="button" onclick={closeReplace}>Abbrechen</button>{/if}
 		{#if error}<p id="{id}-error" role="alert">{error.message} {error.hint}</p>{/if}
 	</form>

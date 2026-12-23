@@ -198,7 +198,9 @@
 		>
 			<input type="hidden" name="runId" value={stopping.id} />
 			{@render formError('stop')}
-			<Button type="button" variant="primary" onclick={() => (stopping = undefined)}>
+			<!-- autofocus is intended: the first focus of this loss question is its safe answer -->
+			<!-- svelte-ignore a11y_autofocus -->
+			<Button type="button" variant="primary" autofocus onclick={() => (stopping = undefined)}>
 				{t('start.stop.keep')}
 			</Button>
 			<Button type="submit" variant="danger">{t('runs.stop.confirm')}</Button>

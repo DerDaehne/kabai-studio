@@ -110,10 +110,15 @@
 	let draftTitle = $state('');
 	/** Why creating the ticket failed; it shows at the field and goes with the next try or the draft. */
 	let draftError = $state<string>();
-	// an open form in a row takes the fill over, and an empty board offers its own button
-	const newTicketLeads = $derived(
-		rows.length > 0 && !draft && editor.renaming === null && editor.givingBack === null
-	);
+	const shown = (id: number | null) => rows.some((row) => row.id === id);
+	/** The one inline form that holds the fill; a form whose row is filtered away holds nothing. */
+	const leadingForm = $derived.by(() => {
+		if (draft) return 'draft';
+		if (shown(editor.givingBack)) return 'giveBack';
+		if (shown(editor.renaming)) return 'rename';
+	});
+	// an empty board offers its own button
+	const newTicketLeads = $derived(rows.length > 0 && !leadingForm);
 
 	const glide = () => (motionMode() === 'reduced' ? 0 : duration.moderate);
 	const [send, receive] = crossfade({ duration: glide, easing: easing.base });
@@ -383,7 +388,7 @@
 									animate:flip={{ duration: glide }}
 								>
 									{#if draft?.anchor === row.id && !draft.below}{@render draftForm(draft)}{/if}
-									<TicketRow {row} {flow} {editor} />
+									<TicketRow {row} {flow} {editor} {leadingForm} />
 									{#if draft?.anchor === row.id && draft.below}{@render draftForm(draft)}{/if}
 								</li>
 							{/each}
@@ -423,6 +428,7 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
+		justify-content: space-between;
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
 	}

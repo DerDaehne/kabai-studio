@@ -495,8 +495,11 @@
 				{#snippet children(a)}<input {...a} name="reason" required />{/snippet}
 			</FormField>
 			{@render formError('taskDialog')}
+			<!-- autofocus is intended: the first focus of a loss question is its safe answer -->
+			<!-- svelte-ignore a11y_autofocus -->
 			<Button
 				type="button"
+				autofocus={taskDialog.mode === 'delete'}
 				variant={taskDialog.mode === 'delete' ? 'primary' : 'ghost'}
 				onclick={() => (taskDialog = null)}
 			>
@@ -512,7 +515,9 @@
 <Dialog bind:open={deleteOpen} title={t('ticket.delete')}>
 	<p>{t('ticket.delete.body', { ref: ticket.ref, title: ticket.title })}</p>
 	<form method="POST" action="?/delete" use:enhance>
-		<Button type="button" variant="primary" onclick={() => (deleteOpen = false)}>
+		<!-- autofocus is intended: the first focus of this loss question is its safe answer -->
+		<!-- svelte-ignore a11y_autofocus -->
+		<Button type="button" variant="primary" autofocus onclick={() => (deleteOpen = false)}>
 			{t('ticket.cancel')}
 		</Button>
 		<Button type="submit" variant="danger">{t('ticket.delete.confirm')}</Button>

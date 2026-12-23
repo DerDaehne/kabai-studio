@@ -59,7 +59,11 @@
 <Dialog bind:open={confirmOpen} title={t('profiles.delete.title', { name: deleting.name })}>
 	<p>{t('profiles.delete.body')}</p>
 	{#snippet footer()}
-		<Button variant="primary" onclick={() => (confirmOpen = false)}>{t('profiles.cancel')}</Button>
+		<!-- autofocus is intended: the first focus of this loss question is its safe answer -->
+		<!-- svelte-ignore a11y_autofocus -->
+		<Button variant="primary" autofocus onclick={() => (confirmOpen = false)}>
+			{t('profiles.cancel')}
+		</Button>
 		<form
 			method="POST"
 			action="?/delete"
