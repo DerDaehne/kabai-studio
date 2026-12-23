@@ -206,6 +206,7 @@ describe('when a tool call is written', () => {
 		send(announced('a', { title: 'mcp__studio__whoami', kind: 'other' }));
 
 		const request = turn.permission(whoami as ToolCallUpdate);
+		expect(ofType('tool_call')).toHaveLength(1);
 		send(updated('a', { rawInput: { late: true } }), updated('a', { status: 'completed' }));
 
 		expect(request).toEqual({
@@ -458,10 +459,12 @@ describe('the usage of a turn', () => {
 		['no response', undefined],
 		['no usage', answered(undefined as unknown as Usage)],
 		['only zeros, as after a cancel', answered({ inputTokens: 0, outputTokens: 0 })],
-		['cached input only', answered({ cachedReadTokens: 5 })]
+		['cached input only', answered({ cachedReadTokens: 5 })],
+		['null as input', answered({ inputTokens: null as unknown as number, cachedReadTokens: 5 })],
+		['negative numbers', answered({ inputTokens: -5, outputTokens: -1 })]
 	])('stays absent with %s', (_name, response) => {
 		const { turn, send } = recorder();
-		send(costs(1, 'EUR'), costs('1' as unknown as number));
+		send(costs(1, 'EUR'), costs('1' as unknown as number), costs(-1));
 
 		expect(turn.end(response)).toStrictEqual({});
 	});
