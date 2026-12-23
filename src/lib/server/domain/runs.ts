@@ -702,6 +702,11 @@ function assertAcceptsEvents(r: Run) {
 	);
 }
 
+/** The branch a coding agent's machine works on for the run; the name is the machine's. */
+export function setRunBranch(db: DatabaseSync, runId: number, branch: string) {
+	db.prepare('UPDATE runs SET branch = ? WHERE id = ?').run(mask(branch), runId);
+}
+
 /** The running run of a run token (studio MCP); undefined if the token is unknown or the run has ended. */
 export function runForToken(db: DatabaseSync, token: string) {
 	return db
