@@ -376,7 +376,7 @@
 		border: 0;
 	}
 	legend {
-		padding-inline: var(--space-1);
+		padding: 0;
 		font-weight: var(--weight-semibold);
 	}
 	.group {
