@@ -39,6 +39,7 @@ import {
 	checkPairing,
 	runnerStartCommand,
 	type AgentRuns,
+	type Reply,
 	type Processes,
 	type StartContext
 } from './runner-start';
@@ -754,7 +755,7 @@ describe('the runs seam', () => {
 
 	function recordingRuns(endAll: () => Promise<void> = async () => {}) {
 		const calls: unknown[] = [];
-		const replies: ((reply: RunnerFrame) => void)[] = [];
+		const replies: Reply[] = [];
 		const runs: AgentRuns = {
 			spawn: (order, reply) => void (calls.push(order), replies.push(reply)),
 			acp: (message) => void calls.push(message),
@@ -787,6 +788,18 @@ describe('the runs seam', () => {
 
 		expect(calls).toEqual([spawn, acp, { type: 'end', run: 1 }]);
 		expect(JSON.parse(socket.sent[1])).toEqual(refused);
+		stop.abort();
+		await running;
+	});
+
+	it('tells the runs how many bytes a reply has queued', async () => {
+		const { replies, socket, running } = await connectedRunner();
+		socket.emit('message', frame(spawn));
+
+		const queued = replies[0]({ type: 'refused', run: 1, code: 'ä€' });
+
+		expect(queued).toBe(Buffer.byteLength(socket.sent[1]));
+		expect(queued).toBeGreaterThan(socket.sent[1].length);
 		stop.abort();
 		await running;
 	});

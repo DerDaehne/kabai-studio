@@ -629,6 +629,18 @@ describe('killTree and what it remembers, against a given process table', () => 
 		expect(signals.map(([pid]) => pid)).not.toContain(672);
 	});
 
+	it('stops looking at a tree once all of it has ended', async () => {
+		const agent = { pid: 970, started: STARTED };
+		const seen = vi.fn(psSequence([[970, 1, STARTED]]));
+		watchTree(agent, { intervalMs: 5, ps: seen });
+
+		await killTree(agent, { ps: psSequence([[1, 0, STARTED]]), graceMs: 0 });
+		const looks = seen.mock.calls.length;
+		await sleep(100);
+
+		expect(seen.mock.calls.length).toBe(looks);
+	});
+
 	it('reports what it cannot see as left when the list is unreadable after the SIGKILL', async () => {
 		const agent = { pid: 950, started: STARTED };
 		const { kill } = recorder();

@@ -206,7 +206,9 @@ class MachineRuns implements AgentRuns {
 			// a folder below the home folder stays readable as ~/…
 			[env.HOME && dataDir.startsWith(env.HOME) ? '' : dataDir, '<data>']
 		];
-		return cleanOutput(err.message, (text) => text.replaceAll(token, '[run token]'), names);
+		// the message can quote the repository's git configuration, which may hold escape sequences
+		const message = err.message.replace(/[^\P{Cc}\n\t]/gu, '');
+		return cleanOutput(message, (text) => text.replaceAll(token, '[run token]'), names);
 	}
 
 	private async start(run: Run, frame: SpawnFrame, order: Order) {

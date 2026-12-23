@@ -36,13 +36,13 @@ export const MAX_BACKOFF_MS = 30_000;
 /** How long ending every agent may take; well under the server's time for our hello. */
 export const END_AGENTS_TIMEOUT_MS = 5_000;
 
-/** The agent runs of this machine, as the channel drives them. */
 /**
  * Reaches studio on the connection the run was spawned on, and nothing once that one is gone. Returns the bytes it has
  * queued; `sent` is called once they have left, and never when it returns 0.
  */
 export type Reply = (frame: RunnerFrame, sent?: () => void) => number;
 
+/** The agent runs of this machine, as the channel drives them. */
 export type AgentRuns = {
 	spawn: (frame: SpawnFrame, reply: Reply) => void | Promise<void>;
 	acp: (frame: ServerAcpFrame) => void | Promise<void>;

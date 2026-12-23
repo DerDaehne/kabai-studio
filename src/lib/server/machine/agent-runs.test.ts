@@ -117,7 +117,12 @@ afterEach(async () => {
 	rmSync(home, { recursive: true, force: true });
 });
 
-type FloorPatch = { slots?: number; envAllow?: string[]; agents?: Record<string, object> };
+type FloorPatch = {
+	slots?: number;
+	envAllow?: string[];
+	agents?: Record<string, object>;
+	workspaces?: Record<string, object>;
+};
 
 function writeConfig(patch: FloorPatch = {}) {
 	const dir = join(home, 'config', 'kabai-studio');
@@ -324,6 +329,20 @@ describe('what keeps an agent from starting', () => {
 		await openRun({ ticket: 'KS-5' }).spawned();
 	});
 
+	it('takes a ticket of the same number in another workspace', async () => {
+		const second = join(home, 'second-workspace');
+		execFileSync('git', ['clone', '-q', repo, second]);
+		await startMachine({
+			workspaces: {
+				app: { path: repo, unattended: true },
+				other: { path: second, unattended: true }
+			}
+		});
+		await openRun({ ticket: 'KS-5' }).spawned();
+
+		await openRun({ workspace: 'other', ticket: 'KS-5' }).spawned();
+	});
+
 	it.each<[string, typeof mcp]>([
 		['refuses the token', (response) => void response.writeHead(401).end()],
 		['sends it elsewhere', (response) => void response.writeHead(307, { location: '/x' }).end()],
@@ -352,6 +371,16 @@ describe('what keeps an agent from starting', () => {
 		expect(printed()).toContain('move it from');
 		expect(printed()).not.toContain(TOKEN);
 		expect(printed()).not.toContain(home);
+	});
+
+	it('keeps control characters of the git configuration out of the terminal', async () => {
+		gitIn(repo, 'config', 'filter.\x1b[2J\x07x.smudge', 'some-program');
+		await startMachine();
+
+		expect(await refused(openRun())).toBe('repository_runs_programs');
+
+		expect(printed()).toContain('sets filter.[2Jx.smudge');
+		expect(printed()).not.toMatch(/[^\P{Cc}\n]/u);
 	});
 
 	it('names the folder in the way, relative to the home folder', async () => {
@@ -476,6 +505,25 @@ describe('a run whose agent cannot be ended at once', () => {
 		expect(tree.kill.mock.calls.length).toBeLessThanOrEqual(3);
 		tree.release();
 		await run.ended;
+	});
+
+	it('never pauses longer than half a minute between two tries', async () => {
+		const degraded = { tree: [], sigkilled: [], left: [], degraded: true };
+		const kill = vi.fn<typeof killTree>(async () => degraded);
+		const { runs, order, collect } = directRuns({ processes: { processTable, killTree: kill } });
+		await runs.spawn(order(1), collect);
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			await expect(runs.end({ type: 'end', run: 1 })).rejects.toThrow();
+			await vi.advanceTimersByTimeAsync(600_000);
+
+			// six tries with a growing pause, then one every 30 s
+			expect(kill.mock.calls.length).toBeGreaterThan(20);
+		} finally {
+			vi.useRealTimers();
+			kill.mockImplementation(killTree);
+			await runs.endAll();
+		}
 	});
 
 	it('ends the agent itself through its handle when the tree kill is refused', async () => {
@@ -721,6 +769,17 @@ describe('the start and the end of a run crossing each other', () => {
 			await killTree(agent, { graceMs: 100 });
 		}
 	);
+
+	it('ends a run whose next message alone is more than the agent may be behind', async () => {
+		const { runs, order, collect, prompt, sent } = directRuns();
+		await runs.spawn(order(1), collect);
+
+		await prompt(1, 'x'.repeat(9 * 1024 * 1024));
+
+		await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ code: 'agent_not_reading' }), {
+			timeout: 8_000
+		});
+	});
 
 	it('ends a run that has more waiting for studio than it may hold', async () => {
 		const { runs, order, sent } = directRuns();
