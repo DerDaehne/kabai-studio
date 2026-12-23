@@ -191,11 +191,12 @@ function checkContrast(declarations: Declarations): PairResult[] {
 		};
 		// Selection fills appear in lists on plain cards; the raised decision card only carries buttons
 		const cards: Backdrops = {
-			...withFills(glassOver('--glass-card', underCards), ['--fill-sel', '--fill-soft']),
+			...withFills(glassOver('--glass-card', underCards), ['--fill-sel']),
 			...Object.fromEntries(
-				Object.entries(withFills(glassOver('--glass-raised', underCards), ['--fill-soft'])).map(
-					([name, rgba]) => [`raised over ${name}`, rgba]
-				)
+				Object.entries(glassOver('--glass-raised', underCards)).map(([name, rgba]) => [
+					`raised over ${name}`,
+					rgba
+				])
 			)
 		};
 		const docks = glassOver('--glass-float', underCards);
@@ -225,7 +226,7 @@ function checkContrast(declarations: Declarations): PairResult[] {
 			check(fg, overlays, 'overlay glass');
 			check(fg, opaque('--accent-tint'), 'accent tint');
 		}
-		check('--on-accent', opaque('--accent', '--accent-hover'), 'accent');
+		check('--on-accent', opaque('--accent'), 'accent');
 		for (const status of [...statuses, 'neutral']) {
 			check(
 				`--status-${status}`,

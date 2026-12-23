@@ -19,7 +19,6 @@ describe("Rekta's basic rules", () => {
 	it('takes the control heights from Rekta and has no media query of its own for touch', () => {
 		const tokens = styles('tokens.css');
 		expect(tokens).toMatch(/--control-h: var\(--rk-control-height\);/);
-		expect(tokens).toMatch(/--control-h-sm: var\(--rk-control-height\);/);
 		expect(tokens).not.toMatch(/pointer:\s*coarse/);
 	});
 

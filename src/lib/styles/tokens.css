@@ -52,13 +52,11 @@
 
 	/* Accent: selection, focus, the one primary action, "done" */
 	--accent: light-dark(var(--a-500), var(--a-400));
-	--accent-hover: light-dark(var(--a-400), var(--a-300));
 	--on-accent: light-dark(var(--rk-text-primary), var(--rk-bg));
 	--accent-text: light-dark(var(--a-800), var(--a-300));
 	--accent-tint: light-dark(var(--a-100), #17321f);
 	--focus: var(--rk-focus);
 	--fill-sel: light-dark(rgb(62 178 104 / 0.1), rgb(96 201 129 / 0.13));
-	--fill-soft: color-mix(in srgb, var(--rk-text-primary) 5%, transparent);
 
 	/* A status is its square and word. The Rekta full tones are tuned for marks, not for text on every backdrop in this
 	   app (glass, auras, the accent), so the word takes contrast-high and names the state. */
@@ -130,7 +128,6 @@
 	--text-base: 14px;
 	--text-lg: 16px;
 	--text-xl: 19px;
-	--text-display: 23px;
 	--leading: 1.43;
 	--leading-tight: 1.25;
 
@@ -143,11 +140,6 @@
 	--space-6: 24px;
 	--space-8: 32px;
 	--control-h: var(--rk-control-height);
-	--control-h-sm: var(--rk-control-height);
-	--sidebar-w: 200px;
-	--tabbar-h: 56px;
-
-	/* Motion */
 
 	/* Rekta tile language. Text on tiles stays in --text, which contrast.test.ts holds to AA on every fill. */
 	--tile-neutral: var(--rk-surface);
@@ -183,7 +175,6 @@
 
 	--motion-short: var(--rk-duration-short);
 	--motion-moderate: var(--rk-duration-moderate);
-	--motion-long: var(--rk-duration-long);
 	--motion-turnstile-out: var(--rk-turnstile-out-angle);
 	--motion-turnstile-in: var(--rk-turnstile-in-angle);
 	--motion-slide: var(--rk-slide-distance);

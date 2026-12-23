@@ -134,7 +134,7 @@ describe('tokens.css on top of rekta.tokens.css', () => {
 			)
 		);
 		expect(rektaBacked.length).toBeGreaterThan(25);
-		// Since 0.7.0 an inactive title has no size of its own: it is the active size times the pivot scale.
+		// An inactive title has no size of its own: it is the active size times the pivot scale.
 		const inactive = /^calc\(var\(--rk-font-size-(title|nav)\) \* var\(--rk-pivot-scale\)\)$/;
 		for (const [name, value] of rektaBacked)
 			expect(value.replace(inactive, 'var(--rk-pivot-scale)'), name).toMatch(

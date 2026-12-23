@@ -108,7 +108,7 @@
 
 {#if trace.failure}
 	<div class="failure">
-		<p><code class="mono">{trace.failure.code}</code> {trace.failure.message}</p>
+		<p class="refusal"><code class="mono">{trace.failure.code}</code> {trace.failure.message}</p>
 		{#if trace.failure.wayOut}<p>{t('trace.wayOut', { wayOut: trace.failure.wayOut })}</p>{/if}
 	</div>
 {/if}
@@ -174,14 +174,6 @@
 	.failure {
 		padding-inline: 0;
 		color: var(--status-failed);
-	}
-	.failure p:first-child::before {
-		content: '';
-		display: inline-block;
-		width: 8px;
-		height: 8px;
-		margin-right: var(--space-2);
-		background: var(--mark-error);
 	}
 	.report {
 		background: var(--accent-tint);

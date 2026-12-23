@@ -77,12 +77,4 @@
 		color: var(--text-muted);
 		font-size: var(--type-meta);
 	}
-	.refusal::before {
-		content: '';
-		display: inline-block;
-		width: 8px;
-		height: 8px;
-		margin-right: var(--space-2);
-		background: var(--mark-error);
-	}
 </style>
