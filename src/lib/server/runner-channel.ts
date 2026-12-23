@@ -69,7 +69,7 @@ const bearer = (request: IncomingMessage): string | null => {
 };
 
 /**
- * The machine's input is cleaned here and nowhere later: a key with control or bidi characters is left out, and a key
+ * The machine's input is cleaned here and nowhere later: a key with unprintable characters is left out, and a key
  * reported twice counts once, because the pages list machine keys as unique.
  */
 const keyList = (value: unknown): string[] | null =>

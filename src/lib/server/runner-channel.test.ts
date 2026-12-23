@@ -164,8 +164,8 @@ describe('hello and welcome', () => {
 		expect(row.last_seen_at).not.toBeNull();
 	});
 
-	it('keeps each key once, without those carrying control or bidi characters', async () => {
-		const keys = ['app', 'a\u202Eb', 'app', 'a\u0007b', 'web'];
+	it('keeps each key once, without those carrying control, bidi or zero-width characters', async () => {
+		const keys = ['app', 'a\u202Eb', 'app', 'a\u0007b', 'ap\u200Bp', 'web'];
 		await join(pair(), { ...HELLO, workspaces: keys, agents: keys });
 		expect(channel.connected().get('workstation')).toMatchObject({
 			workspaces: ['app', 'web'],

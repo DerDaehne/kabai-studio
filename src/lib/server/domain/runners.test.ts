@@ -133,9 +133,11 @@ describe('pairing a runner', () => {
 		expect(names).toEqual(['laptop', 'laptop-2', 'laptop-3']);
 	});
 
-	it('refuses an empty, overlong or control-character name before using up the code', () => {
+	it('refuses an empty, overlong or unprintable name before using up the code', () => {
 		const { code } = issuePairingCode();
-		for (const name of ['  ', 'x'.repeat(65), 'evil\nname', 'evil\u202Ename'])
+		const invisible = ['\u200B', '\u200D', '\u2060', '\u00AD', '\u034F', '\u2028', '\u200E'];
+		const lookalikes = invisible.map((mark) => `work${mark}station`);
+		for (const name of ['  ', 'x'.repeat(65), 'evil\nname', 'evil\u202Ename', ...lookalikes])
 			expect(refusal(() => pairRunner(db, { code, name })).code).toBe('invalid_runner_name');
 
 		expect(pairRunner(db, { code, name: 'x'.repeat(64) }).name).toHaveLength(64);
