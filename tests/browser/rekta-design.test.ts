@@ -198,7 +198,11 @@ test('the focus ring shows for the keyboard and goes with a pointer press', asyn
 			return { outlineStyle, boxShadow };
 		});
 	const radio = page.getByRole('radio', { checked: true });
+	await radio.click();
+	// the radio itself has to have had the keyboard's ring, or the press would have nothing to take away
+	await page.keyboard.press('Shift+Tab');
 	await page.keyboard.press('Tab');
+	await expect(radio).toBeFocused();
 	expect((await ring()).outlineStyle).toBe('solid');
 	await radio.click();
 	await expect(page.locator('html')).toHaveAttribute('data-rk-pointer', '');
