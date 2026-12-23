@@ -16,6 +16,7 @@ import { isDomainError } from '#lib/server/domain/error.ts';
 import {
 	createProfile,
 	getProfile,
+	openRunsOfProfile,
 	RUNNER_POOL_PREFIX,
 	updateProfile,
 	type Profile
@@ -74,7 +75,12 @@ export const actions: Actions = {
 		} catch (err) {
 			return domainFail(err, (e) => ({
 				field: FIELD_OF[e.code] ?? '',
-				message: wayOut(e.message, e.hint),
+				message:
+					e.code === 'profile_in_use'
+						? translate(locals.locale, 'profiles.openRuns', {
+								runs: openRunsOfProfile(db(), stored!.id).join(', ')
+							})
+						: wayOut(e.message, e.hint),
 				kind
 			}));
 		}

@@ -768,18 +768,27 @@ export function getWorkspace(db: DatabaseSync, projectId: number): Workspace | n
 	return row?.machine && row.workspace ? { machine: row.machine, workspace: row.workspace } : null;
 }
 
-/**
- * Coding agent runs of the project that may still come back to their worktree: active or queued, paused by the human,
- * or paused on an open question.
- */
+/** A run that may still use its place again: active or queued, paused by the human, or paused on an open question. */
+const stillOpen = (alias: string) =>
+	`(${alias}.state IN ('queued', 'running', 'waiting_approval') OR (${awaitsResume(alias)})
+		OR (${alias}.state = 'paused' AND EXISTS (SELECT 1 FROM questions q WHERE q.run_id = ${alias}.id AND ${OPEN_QUESTION})))`;
+
+export function openRunsOfProfile(db: DatabaseSync, profileId: number): number[] {
+	return db
+		.prepare(
+			`SELECT r.id FROM runs r WHERE r.agent_profile_id = ? AND ${stillOpen('r')} ORDER BY r.id`
+		)
+		.all(profileId)
+		.map((row) => row.id as number);
+}
+
+/** Coding agent runs of the project that may still come back to their worktree. */
 function openAgentRuns(db: DatabaseSync, projectId: number): number[] {
 	return db
 		.prepare(
 			`SELECT r.id FROM runs r
 			JOIN tickets t ON t.id = r.ticket_id JOIN agent_profiles p ON p.id = r.agent_profile_id
-			WHERE t.project_id = ? AND p.executor = 'acp' AND (
-				r.state IN ('queued', 'running', 'waiting_approval') OR (${awaitsResume('r')})
-				OR (r.state = 'paused' AND EXISTS (SELECT 1 FROM questions q WHERE q.run_id = r.id AND ${OPEN_QUESTION})))
+			WHERE t.project_id = ? AND p.executor = 'acp' AND ${stillOpen('r')}
 			ORDER BY r.id`
 		)
 		.all(projectId)
@@ -944,11 +953,32 @@ export function createProfile(
 	});
 }
 
+const PLACE_FIELDS = ['executor', 'pool', 'agent'] as const;
+
+/**
+ * An open run of a coding agent is tied to its machine: the loss of the machine finds the run through the profile's pool,
+ * and its worktree and slot are there.
+ */
+function assertPlaceKept(db: DatabaseSync, stored: Profile & { id: number }, next: Profile) {
+	if (stored.executor !== 'acp' && next.executor !== 'acp') return;
+	if (PLACE_FIELDS.every((field) => next[field] === stored[field])) return;
+	const open = openRunsOfProfile(db, stored.id);
+	if (!open.length) return;
+	throw new DomainError(
+		'profile_in_use',
+		`Die Durchläufe dieses Profils sind noch offen: ${open.join(', ')}. Art, Rechner und Agent bleiben bis zu ihrem Ende.`,
+		'Warte, bis sie enden, brich sie ab, setze sie fort oder beantworte ihre Frage, dann erneut speichern — oder lege ein neues Profil an.'
+	);
+}
+
 export function updateProfile(db: DatabaseSync, actor: Actor, id: number, patch: Partial<Profile>) {
 	tx(db, () => {
 		requireNotAgent(actor);
 		const f = profileFields(patch);
-		checkProfile(db, { ...getProfile(db, id), ...patch }, id);
+		const stored = getProfile(db, id);
+		const next = { ...stored, ...patch };
+		checkProfile(db, next, id);
+		assertPlaceKept(db, stored, next);
 		if (f.length)
 			db.prepare(
 				`UPDATE agent_profiles SET ${f.map(([k]) => `${k} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`

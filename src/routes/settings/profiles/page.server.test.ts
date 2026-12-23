@@ -48,11 +48,17 @@ beforeEach(() => {
 });
 
 type Actions = Record<string, (event: never) => unknown>;
-async function post(actions: Actions, action: string, fields: Record<string, string>, id = 'new') {
+async function post(
+	actions: Actions,
+	action: string,
+	fields: Record<string, string>,
+	id = 'new',
+	locale = 'de'
+) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
 	const request = new Request('http://localhost/settings/profiles', { method: 'POST', body });
-	const event = { request, params: { id }, locals: { locale: 'de' } };
+	const event = { request, params: { id }, locals: { locale } };
 	return (await actions[action](event as never)) as Record<string, unknown>;
 }
 const save = (fields: Record<string, string>, id = 'new') =>
@@ -327,6 +333,30 @@ describe('coding agent profiles', () => {
 		await save(AGENT);
 		return `${listProfiles(db())[0].id}`;
 	}
+
+	it('refuses to move a profile with an open run, also by a hand-made POST, and says so in both languages', async () => {
+		pairMachine();
+		machines.set('box', { agents: ['opencode'], workspaces: [] });
+		await save({ ...LOCAL, model: 'm' });
+		const [{ id }] = listProfiles(db());
+		const project = board.createProject(db(), { kind: 'user' }, { key: 'STU', name: 'Studio' });
+		const ticketId = board.createTicket(db(), { kind: 'user' }, project.id, {
+			title: 'T',
+			column_id: board.columns(db(), project.id).find((c) => c.step === 'implement')!.id
+		}).id;
+		const run = createRun(db(), { kind: 'system' }, { ticketId, profileId: id }).id;
+
+		for (const [locale, text] of [
+			['de', `dieses Profils sind noch offen: ${run}. Art, Rechner`],
+			['en', `still open: ${run}. Its kind, machine`]
+		]) {
+			expect(await post(editorActions, 'save', AGENT, `${id}`, locale)).toMatchObject({
+				status: 400,
+				data: { field: '', kind: 'agent', message: expect.stringContaining(text) }
+			});
+		}
+		expect(getProfile(db(), id)).toMatchObject({ executor: 'builtin', pool: 'local' });
+	});
 
 	it('says so when the connected machine no longer offers the saved agent', async () => {
 		const id = await savedAgent();

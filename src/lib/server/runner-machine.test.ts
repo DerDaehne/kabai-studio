@@ -510,6 +510,78 @@ describe('the server dead-man for a lost machine', () => {
 	});
 });
 
+describe('a profile whose run is working on a machine', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	});
+
+	/** One run working on the machine's only slot, on a profile someone is about to change. */
+	async function workingRun() {
+		const s = setup();
+		const { credential } = pair();
+		const fake = hangingExecutor();
+		start(fake.executor);
+		const run = s.queue(s.machinePool);
+		const socket = await connect(credential, 1);
+		await vi.waitFor(() => expect(s.state(run)).toBe('running'));
+		const change = (patch: Partial<runs.Profile>) => () =>
+			runs.updateProfile(db, user, s.machinePool, patch);
+		return { s, fake, socket, run, change };
+	}
+
+	const PLACE_CHANGES: [string, Partial<runs.Profile>][] = [
+		['machine', { pool: 'runner:other' }],
+		['agent', { agent: 'reviewer' }],
+		['kind', { executor: 'builtin', provider: 'anthropic', model: 'm', pool: 'cloud' }]
+	];
+
+	it.each(PLACE_CHANGES)(
+		'refuses to change its %s, so the loss of the machine still ends the run',
+		async (_, patch) => {
+			const m = await workingRun();
+
+			expect.soft(m.change(patch)).toThrow(`dieses Profils sind noch offen: ${m.run}.`);
+			await lose(m.socket);
+			vi.advanceTimersByTime(DEADLINE_MS);
+			await flush();
+
+			expect(m.s.state(m.run)).toBe('failed');
+			expect(m.s.error(m.run)).toContain(`[runner_disconnected] Rechner „${MACHINE}“`);
+		}
+	);
+
+	it('still counts the run on the machine it works on after a refused move', async () => {
+		const m = await workingRun();
+		const sameMachine = runs.createProfile(db, user, {
+			name: 'second',
+			executor: 'acp',
+			agent: 'coder',
+			pool: `runner:${MACHINE}`
+		}).id;
+
+		expect.soft(m.change({ pool: 'runner:other' })).toThrow();
+		const next = m.s.queue(sameMachine);
+		await flush();
+
+		expect(m.s.state(next)).toBe('queued');
+		expect(causeCodes(next)).toEqual(['pool_full']);
+	});
+
+	it('takes a new name and the change once the run has ended', async () => {
+		const m = await workingRun();
+
+		m.change({ name: 'renamed', pool: `runner:${MACHINE}`, agent: 'coder' })();
+		m.fake.call(m.run).done();
+		await vi.waitFor(() => expect(m.s.state(m.run)).not.toBe('running'));
+		m.change({ pool: 'runner:other' })();
+
+		expect(runs.getProfile(db, m.s.machinePool)).toMatchObject({
+			name: 'renamed',
+			pool: 'runner:other'
+		});
+	});
+});
+
 describe('a run that talks to its machine', () => {
 	it('takes no frame from another machine, neither in the executor nor in run_events', async () => {
 		const s = setup();

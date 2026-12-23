@@ -680,6 +680,8 @@ export const de: Catalogue = {
 		'Beendete Durchläufe behalten ihren Verlauf. Solange Durchläufe mit diesem Profil warten oder laufen, lässt es sich nicht löschen.',
 	'profiles.save': 'Speichern',
 	'profiles.cancel': 'Abbrechen',
+	'profiles.openRuns':
+		'Die Durchläufe dieses Profils sind noch offen: {runs}. Art, Rechner und Agent bleiben bis zu ihrem Ende. Ausweg: Warte, bis sie enden, brich sie ab, setze sie fort oder beantworte ihre Frage, dann erneut speichern. Oder lege ein neues Profil an.',
 	'profiles.agent.notRunnableYet':
 		'Diese Version kann Coding-Agents noch nicht ausführen: Ein Durchlauf mit diesem Profil schlägt fehl. Nimm bis dahin ein Modell-Profil.',
 	'profiles.agent.name': 'Name',

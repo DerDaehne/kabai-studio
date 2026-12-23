@@ -722,6 +722,45 @@ describe('coding agent profiles and workspaces', () => {
 		}
 	);
 
+	it.each(['queued', 'running', 'waiting_approval', 'halted', 'asking'])(
+		'keeps the place of a coding agent profile while its run is %s',
+		(state) => {
+			const { db, ticketId, agentProfile, agentRun, workspace } = withAgent();
+			workspace(HOME);
+			const id = agentRun(ticketId);
+			if (state !== 'queued') runs.startRun(db, system, id);
+			if (state === 'waiting_approval') runs.setRunState(db, system, id, 'waiting_approval');
+			if (state === 'halted') pauseRun(db, user, id);
+			if (state === 'asking') {
+				runs.finishRun(db, system, id, { state: 'paused' });
+				db.prepare("INSERT INTO questions (ticket_id, run_id, question) VALUES (?, ?, 'A?')").run(
+					ticketId,
+					id
+				);
+			}
+			const err = caught(() =>
+				runs.updateProfile(db, user, agentProfile, { pool: 'runner:laptop' })
+			);
+			expect(err.code).toBe('profile_in_use');
+			expect(err.message).toContain(`${id}.`);
+			expect(err.hint).toContain('neues Profil');
+			expect(runs.getProfile(db, agentProfile).pool).toBe('runner:box');
+		}
+	);
+
+	it('keeps a model profile from becoming a coding agent while its run works, but lets it change pools', () => {
+		const { db, profileId, queued } = setup();
+		const id = queued();
+		runs.startRun(db, system, id);
+		const toAgent = { executor: 'acp', agent: 'opencode', pool: 'runner:box' } as const;
+		expect(caught(() => runs.updateProfile(db, user, profileId, toAgent)).code).toBe(
+			'profile_in_use'
+		);
+		runs.updateProfile(db, user, profileId, { pool: 'cloud' }); // no machine involved
+		runs.finishRun(db, system, id, { state: 'succeeded' });
+		runs.updateProfile(db, user, profileId, toAgent);
+	});
+
 	it('keeps no workspace for a run whose question was answered', () => {
 		const { db, ticketId, agentRun, workspace } = withAgent();
 		workspace(HOME);
