@@ -24,10 +24,10 @@ const hooks = new Set([
 	'--rk-split-w',
 	'--rk-banner-h',
 	'--rk-pivot-h',
-	'--rk-pivot-scale',
 	'--rk-toast-left',
 	'--rk-stage-top',
 	'--rk-scrollbar',
+	'--rk-opener-h',
 	// the product slots for domain colours (docs/data.md)
 	...Array.from({ length: 8 }, (_, index) => `--rk-series-${index + 1}`)
 ]);

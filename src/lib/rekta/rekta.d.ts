@@ -1,11 +1,11 @@
 /*!
  * Rekta Design, vendored unchanged. Regenerate with scripts/sync-rekta.ts; never edit by hand.
  * Source: https://github.com/DerDaehne/Rekta-Design
- * Commit: 1116956c67ed9d34a90a0bed18e1046ebdb3366e
- * Tag: v0.6.0
+ * Commit: 40ccca119f58944f428042578fee19bfabfe60ae
+ * Tag: v0.7.0
  * Generator: scripts/build.mjs of Rekta Design
  * Output: dist/rekta.d.ts
- * SHA-256 of everything below this header: 375b28397199af2d6c1132d5d92d0bb93a0d8c6cc9288edec326ebb0808353ea
+ * SHA-256 of everything below this header: a5765e1aa3b113097196c98f8d51d31f7e1cc2506990450d99c7018101a02e75
  * License: MIT, Copyright (c) 2026 DerDaehne; full text in NOTICE.
  * Notice: some token values derive from the Porsche Design System source code (Apache License 2.0).
  * No Porsche fonts, icons, assets or marks are included.
@@ -48,20 +48,24 @@ export declare const tokens: {
   px(name: string, el?: Element): number;
 };
 
-type PrefName = 'theme' | 'density' | 'motion' | 'contrast' | 'transparency' | 'accent';
+type PrefName = 'theme' | 'ground' | 'density' | 'motion' | 'contrast' | 'transparency' | 'accent';
 /** A named accent of tokens/rekta.accents.json, or `product`: the product's own `--rk-accent` (ink when it sets none). */
 type AccentName = 'product' | 'ink' | 'teal' | 'steel' | 'violet' | 'mauve' | 'pink' | 'magenta';
 export declare const prefs: {
   key: string;
   read(): Partial<Record<PrefName, string>>;
   write(all: Partial<Record<PrefName, string>>): void;
-  get(name: 'theme'): 'system' | 'light' | 'dark';
+  get(name: 'theme'): 'system' | 'light' | 'dark' | 'dusk';
+  get(name: 'ground'): 'normal' | 'black';
   get(name: 'density'): 'auto' | 'comfortable' | 'compact';
   get(name: 'motion'): 'system' | 'on' | 'off';
   get(name: 'contrast'): 'system' | 'more' | 'normal';
   get(name: 'transparency'): 'system' | 'reduce' | 'normal';
   get(name: 'accent'): AccentName | (string & {});
-  set(name: 'theme', value: 'system' | 'light' | 'dark', options?: { remember?: boolean }): void;
+  /** dusk: a theme of its own, made from a picture; its light or its dark variant as the system's setting says. */
+  set(name: 'theme', value: 'system' | 'light' | 'dark' | 'dusk', options?: { remember?: boolean }): void;
+  /** black: a dark theme (dark, or dusk's dark variant) on a black ground (for OLED screens), its glass the ground; a light one keeps its own. */
+  set(name: 'ground', value: 'normal' | 'black', options?: { remember?: boolean }): void;
   set(name: 'density', value: 'auto' | 'comfortable' | 'compact', options?: { remember?: boolean }): void;
   set(name: 'motion', value: 'system' | 'on' | 'off', options?: { remember?: boolean }): void;
   /** more: every text pair at 7:1 and a frame on status tiles; normal: as designed, whatever the system asks. */
@@ -228,6 +232,8 @@ export interface BannerState {
   until?: string;
   on?: string;
   off?: string;
+  /** The person may hide it with a quiet × until it ends (never an alert; only with `liveWord`). */
+  hideable?: boolean;
 }
 export declare function banner(el: HTMLElement, options: {
   states: Record<string, BannerState>;
@@ -243,6 +249,8 @@ export declare function banner(el: HTMLElement, options: {
   update(name: string, text: string): void;
   toggle(name: string, options?: { from?: HTMLElement | null; since?: Date | string | number | false | null }): void;
   is(name: string): boolean;
+  /** The person hid this state; it shows again once it ends and starts anew. */
+  hidden(name: string): boolean;
   readonly shown: string | null;
 };
 
@@ -398,12 +406,20 @@ export declare function sortable(list: HTMLElement, options?: {
   onMove?: ((from: number, to: number, item: HTMLElement) => void) | null;
 }): Destroyable & { move(item: HTMLElement, to: number): boolean; refresh(): void };
 
+/** A statement block of values to copy: one focus stop, Ctrl/Cmd+C copies it whole as lines (`text`, else the lines it
+ * shows) and the toaster says "copied"; a refusal is said in the block's hint. */
+export declare function copyable(el: HTMLElement, options?: {
+  toaster?: Toaster | null;
+  text?: string | (() => string) | null;
+}): Destroyable;
+
 /** Entries a person may remove: a `data-rk-remove` button, Delete, or a drag towards the trailing edge. `left`: the
- * entry has already gone from sight (a drag), so remove it at once. */
+ * entry has already gone from sight (a drag), so remove it at once. When no entry is left, focus goes to the control
+ * before the list, else to the place's focus fallback; `focusBefore()` does that for a control that empties the list. */
 export declare function removable(list: HTMLElement, options?: {
   items?: string;
   onRemove?: (item: HTMLElement, how: { left: boolean }) => void;
-}): Destroyable & { remove(item: HTMLElement): void };
+}): Destroyable & { remove(item: HTMLElement): void; focusBefore(): void };
 
 export declare function virtual(el: HTMLElement, options: {
   count?: number;
@@ -424,7 +440,8 @@ export declare function virtual(el: HTMLElement, options: {
   readonly count: number;
 };
 
-export interface UndoAction { label: string; run: () => unknown; undo: () => unknown; redo?: () => unknown; }
+/** by: the name of the program that took the step; the person's own steps leave it out. */
+export interface UndoAction { label: string; run: () => unknown; undo: () => unknown; redo?: () => unknown; by?: string; }
 export declare function undoStack(options?: { toaster?: Toaster | null; limit?: number }): Destroyable & {
   do(action: UndoAction): Promise<void>;
   /** Resolves false when there was nothing to undo. */
@@ -432,7 +449,7 @@ export declare function undoStack(options?: { toaster?: Toaster | null; limit?: 
   redo(): Promise<boolean>;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  entries(): { label: string; at: number; done: boolean }[];
+  entries(): { label: string; by: string; at: number; done: boolean }[];
   clear(): void;
 };
 
@@ -487,6 +504,12 @@ export declare function presence(scope: Element, options: { items?: (() => Eleme
 export declare function tileUpdate(tile: HTMLElement, change: () => void, options?: { kind?: 'peek' | 'flip' }): Promise<void>;
 /** A short indicator stands in place of an app-bar control and turns back `timing.level` after the last call. */
 export declare function indicate(control: HTMLElement, content: Element): void;
+/** A clock's or countdown's figures change: only the characters that changed roll. */
+export declare function roll(el: Element, text: string): Promise<void>;
+/** Gaps between items stretch while someone scrolls fast, and the content gives at the end. start() calls it. */
+export declare function elastic(root?: ParentNode): { destroy(): void };
+/** The keyboard's focus ring travels from one control of a group to the next. start() calls it. */
+export declare function ringTravels(root?: ParentNode): { destroy(): void };
 /** A part that answers a gesture nobody can see hints at it when tapped: the gesture's way and back. */
 export declare function nudge(el: Element, direction: 'left' | 'right' | 'up' | 'down'): Promise<void>;
 /** `points` as in the polyline's attribute ("0,4 10,2 20,6"). */
