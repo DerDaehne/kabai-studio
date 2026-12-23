@@ -65,11 +65,8 @@ type Call = CallFields & {
 	key: string;
 	step: number;
 	spoken: Spoken;
-	/** Permission requests about the call so far; the runner stores each under a key of its own. */
-	questions: number;
 	/** Set once the `tool_call` event is written. */
 	written?: ToolCall;
-	done: boolean;
 };
 
 /** The translation of one prompt turn. */
@@ -93,7 +90,11 @@ export function acpEvents(io: AcpIo) {
 
 class Turn {
 	readonly #io: AcpIo;
+	/** The calls still running; of a finished one only its key stays, so that its input and output are freed. */
 	readonly #calls = new Map<string, Call>();
+	readonly #finished = new Set<string>();
+	/** Permission requests per call; the runner stores each under a key of its own. */
+	readonly #questions = new Map<string, number>();
 	#step = openStep(1);
 	#lastMessage?: string;
 	#cost?: number;
@@ -121,16 +122,18 @@ class Turn {
 	permission(toolCall: ToolCallUpdate): ApprovalRequest | undefined {
 		// a request's content explains the question; it is not output of the tool
 		const asked = tooDeep(toolCall) ? undefined : { ...toolCall, content: undefined };
-		const call = asked && this.#callOf(asked);
-		if (!call) return undefined;
+		const key = asked && keyOf(asked);
+		if (!key) return undefined;
+		const call = this.#runningCall(key);
 		// nothing of a finished call carries over to a new question about it
-		const now: CallFields = call.done ? {} : call;
-		if (call.done) merge(now, asked);
-		else this.#writeCall(call);
-		call.questions += 1;
+		const now: CallFields = call ?? {};
+		merge(now, asked);
+		if (call) this.#writeCall(call);
+		const question = (this.#questions.get(key) ?? 0) + 1;
+		this.#questions.set(key, question);
 		return {
 			// `eventKey` never ends a key like this
-			key: call.questions === 1 ? call.key : `${call.key}%r${call.questions}`,
+			key: question === 1 ? key : `${key}%r${question}`,
 			kind: now.kind ?? 'other',
 			title: printable(now.title ?? ''),
 			input: asked.rawInput ?? now.input ?? {}
@@ -163,8 +166,10 @@ class Turn {
 	}
 
 	#toolCall(update: ToolCallUpdate) {
-		const call = this.#callOf(update);
-		if (!call || call.done) return;
+		const key = keyOf(update);
+		const call = key && this.#runningCall(key);
+		if (!call) return;
+		merge(call, update);
 		if (update.status === 'completed' || update.status === 'failed')
 			return this.#writeResult(call, update.status === 'failed');
 		if (hasInput(call.input)) this.#writeCall(call);
@@ -172,14 +177,10 @@ class Turn {
 		if (output) this.#io.phase({ name: 'tool', step: call.step, text: output, tokens: 0 });
 	}
 
-	/** What is known of the call the update names, the update included; a call starts with the first one naming it. */
-	#callOf(update: ToolCallUpdate): Call | undefined {
-		const id: unknown = update?.toolCallId;
-		if (typeof id !== 'string' || !id) return undefined;
-		const key = eventKey(id);
-		const call = this.#calls.get(key) ?? this.#openCall(key);
-		if (!call.done) merge(call, update);
-		return call;
+	/** A call starts with the first update naming it; undefined once it has finished. */
+	#runningCall(key: string): Call | undefined {
+		if (this.#finished.has(key)) return undefined;
+		return this.#calls.get(key) ?? this.#openCall(key);
 	}
 
 	#openCall(key: string): Call {
@@ -187,7 +188,7 @@ class Turn {
 		const step = this.#step;
 		step.hasCall = true;
 		const spoken = { text: step.text, reasoning: step.reasoning };
-		const call: Call = { key, step: step.number, spoken, questions: 0, done: false };
+		const call: Call = { key, step: step.number, spoken };
 		this.#calls.set(key, call);
 		return call;
 	}
@@ -205,8 +206,8 @@ class Turn {
 		const result =
 			textOf(call.content) || jsonText(call.rawOutput) || (call.truncated ? TOO_LARGE : '');
 		this.#io.emit(toolResultEvent(call.key, call.step, written, result, isError));
-		call.done = true;
-		call.content = call.rawOutput = undefined;
+		this.#calls.delete(call.key);
+		this.#finished.add(call.key);
 	}
 
 	#recordTexts() {
@@ -242,6 +243,11 @@ const openStep = (number: number): Step => ({
 /** Masked before cutting, so that a secret at the cut is still recognised. */
 const keptEnd = (text: string) =>
 	text.length > 2 * TEXT_LIMIT ? mask(text).slice(-TEXT_LIMIT) : text;
+
+function keyOf(update: ToolCallUpdate): string | undefined {
+	const id: unknown = update?.toolCallId;
+	return typeof id === 'string' && id ? eventKey(id) : undefined;
+}
 
 /** The event key of a call: its id, which must never take a key studio writes itself, such as `step:1` or `handoff`. */
 function eventKey(id: string): string {

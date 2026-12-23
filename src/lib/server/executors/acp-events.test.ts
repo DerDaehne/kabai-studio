@@ -1,5 +1,7 @@
 // The message sequences follow what opencode and claude-agent-acp send, shortened to the fields that matter.
 import { randomBytes } from 'node:crypto';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import type { SessionUpdate, ToolCallUpdate } from '@agentclientprotocol/sdk';
 import type { PromptResponse, Usage } from '@agentclientprotocol/sdk/unstable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -293,6 +295,30 @@ describe('when a tool call is written', () => {
 		send(announced('a'), said('Meanwhile.'), updated('a', { status: 'completed' }));
 
 		expect(ofType('tool_result')[0].payload.step).toBe(1);
+	});
+});
+
+describe('the memory of a turn', () => {
+	setFlagsFromString('--expose-gc');
+	const collect = runInNewContext('gc') as () => void;
+
+	it('holds nothing of what a finished call carried', async () => {
+		const { send, ofType } = recorder();
+		const finishACall = () => {
+			const carried = [{ command: 'ls' }, output('out'), { exit: 0 }];
+			const [rawInput, content, rawOutput] = carried;
+			send(updated('a', { rawInput }), updated('a', { status: 'completed', content, rawOutput }));
+			return carried.map((value) => new WeakRef(value));
+		};
+
+		const refs = finishACall();
+		await new Promise((resolve) => setTimeout(resolve));
+		collect();
+
+		expect(refs.map((ref) => ref.deref() === undefined)).toEqual([true, true, true]);
+		// the turn must still be alive for this to say anything
+		send(updated('a', { status: 'completed' }));
+		expect(ofType('tool_result')).toHaveLength(1);
 	});
 });
 
