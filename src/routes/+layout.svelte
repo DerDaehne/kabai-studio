@@ -42,6 +42,7 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { transitionPage } from '#lib/ui/motion.ts';
+	import { ringTravels } from '#lib/rekta/rekta.js';
 	import ProjectTag from '#lib/ui/ProjectTag.svelte';
 	import Toaster from '#lib/ui/Toaster.svelte';
 	import { toast } from '#lib/ui/toast.svelte.ts';
@@ -96,6 +97,8 @@
 	}
 
 	onMount(restoreSingleKeys);
+	// Marks the root after a pointer press, which hides focus rings until a key moves the focus again
+	onMount(() => ringTravels().destroy);
 	$effect(() => {
 		if (bare) return;
 		return bindKeys({

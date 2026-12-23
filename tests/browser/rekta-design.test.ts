@@ -189,3 +189,21 @@ test('the tile showcase passes axe WCAG 2.1 A/AA in light and dark, on a phone a
 		}
 	}
 });
+
+test('the focus ring shows for the keyboard and goes with a pointer press', async ({ page }) => {
+	await open(page, '/projects');
+	const ring = () =>
+		page.evaluate(() => {
+			const { outlineStyle, boxShadow } = getComputedStyle(document.activeElement!);
+			return { outlineStyle, boxShadow };
+		});
+	const radio = page.getByRole('radio', { checked: true });
+	await page.keyboard.press('Tab');
+	expect((await ring()).outlineStyle).toBe('solid');
+	await radio.click();
+	await expect(page.locator('html')).toHaveAttribute('data-rk-pointer', '');
+	expect(await ring()).toEqual({ outlineStyle: 'none', boxShadow: 'none' });
+	await page.keyboard.press('Tab');
+	await expect(page.locator('html')).not.toHaveAttribute('data-rk-pointer');
+	expect((await ring()).outlineStyle).toBe('solid');
+});

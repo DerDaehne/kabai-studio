@@ -81,6 +81,11 @@ kbd,
 ) {
 	box-shadow: 0 0 0 5px var(--bg);
 }
+/* The ring is the keyboard's (Rekta's data-rk-pointer); a text field keeps it */
+:root[data-rk-pointer] :focus-visible:not(:read-write) {
+	outline: none;
+	box-shadow: none;
+}
 
 .visually-hidden {
 	position: absolute;
@@ -120,7 +125,7 @@ textarea[aria-invalid='true'] {
 }
 input[type='checkbox'],
 input[type='radio'] {
-	accent-color: var(--accent);
+	accent-color: var(--text);
 }
 
 /* Buttons are Rekta's (Button.svelte: .rk-btn); a button without a class keeps the plain secondary look */
