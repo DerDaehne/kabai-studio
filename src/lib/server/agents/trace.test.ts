@@ -184,3 +184,18 @@ describe('summarizeResult', () => {
 		});
 	});
 });
+
+describe('the arguments of a coding agent', () => {
+	it.each(['filePath', 'filepath'])('names the file given as %s as target and anchor', (name) => {
+		const write = { tool: 'edit', args: { [name]: 'docs/export.md', content: 'a\n' } };
+
+		expect(deriveTrace('', '', write).target).toBe('docs/export.md');
+		expect(summarizeResult(write, 'done', false).diff_anchor?.file).toBe('docs/export.md');
+	});
+
+	it('takes only the strings of a command list', () => {
+		const call = { tool: 'execute', args: { command: ['ls', { toString: 1, valueOf: 1 }, '-a'] } };
+
+		expect(deriveTrace('', '', call).target).toBe('ls -a');
+	});
+});

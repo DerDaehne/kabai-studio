@@ -16,7 +16,9 @@ export type ResultTrace = { result_summary: string; diff_anchor?: DiffAnchor };
 const MAX_CHARS = 120;
 // ponytail: English and German plan words only; a model planning in other words leaves next_hint empty.
 const PLAN_MARKER = /\b(then|next|after that|afterwards|danach|dann)\b/i;
-const TARGET_ARGS = ['path', 'file_path', 'file', 'command', 'cmd', 'slug', 'ticket', 'query'];
+// coding agents differ in how they spell the path argument
+const FILE_ARGS = ['path', 'file_path', 'filePath', 'filepath'];
+const TARGET_ARGS = [...FILE_ARGS, 'file', 'command', 'cmd', 'slug', 'ticket', 'query'];
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 const NEW_FILE_HEADER = /^\+\+\+ (?:b\/)?([^\t\n]+)/m;
 
@@ -42,7 +44,7 @@ export const callTarget = (call: ToolCall): string => short(targetOf(call.args))
 export function summarizeResult(call: ToolCall, result: string, isError: boolean): ResultTrace {
 	if (isError) return { result_summary: short(`Fehler: ${errorOf(result)}`) };
 	const args = asRecord(call.args);
-	const file = stringArg(args, 'path') ?? stringArg(args, 'file_path');
+	const file = FILE_ARGS.map((name) => stringArg(args, name)).find((v) => v !== undefined);
 	const diff = diffOf(result, file);
 	if (diff) return diff;
 	const content = stringArg(args, 'content');
@@ -75,7 +77,8 @@ function targetOf(args: unknown): string {
 	const record = asRecord(args);
 	const value = TARGET_ARGS.map((name) => record[name]).find((v) => v !== undefined);
 	if (typeof value === 'string') return value;
-	return Array.isArray(value) ? value.join(' ') : '';
+	// only strings: joining an object with its own `toString` key would throw
+	return Array.isArray(value) ? value.filter((part) => typeof part === 'string').join(' ') : '';
 }
 
 const asRecord = (value: unknown) =>
