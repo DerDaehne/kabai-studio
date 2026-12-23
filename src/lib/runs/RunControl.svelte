@@ -234,7 +234,7 @@
 		width: min(19rem, 78vw);
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius);
-		background: var(--surface-sunken);
+		background: var(--surface);
 	}
 	.tabs li.selected {
 		background: var(--fill-sel);

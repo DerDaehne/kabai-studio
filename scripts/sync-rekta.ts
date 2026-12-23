@@ -1,5 +1,6 @@
-// Vendors Rekta Design: builds a Rekta commit once in a throwaway clone and writes its token stylesheet, its component
-// stylesheet, its script and the script's declarations, byte for byte, each below its own provenance header.
+// Vendors Rekta Design: builds a Rekta commit once in a throwaway clone and writes its token stylesheet, its resolved
+// tokens, its component stylesheet, its script and the script's declarations, byte for byte, each below its own
+// provenance header (so the JSON is read through splitVendored).
 //
 //   node scripts/sync-rekta.ts [source] [--ref <tag|commit>]  update the vendored files (default: upstream's newest v* tag)
 //   node scripts/sync-rekta.ts --check [source]                rebuild the pin and upstream's newest v* tag, report drift
@@ -25,6 +26,7 @@ export const GENERATOR = 'scripts/build.mjs';
 /** What the generator writes and where the app keeps it, below src/lib. */
 export const VENDORED_FILES = [
 	{ output: 'dist/rekta.tokens.css', target: 'rekta.tokens.css', directory: 'styles' },
+	{ output: 'dist/rekta.tokens.json', target: 'rekta.tokens.json', directory: 'styles' },
 	{ output: 'dist/rekta.css', target: 'rekta.css', directory: 'styles' },
 	{ output: 'dist/rekta.js', target: 'rekta.js', directory: 'rekta' },
 	{ output: 'dist/rekta.d.ts', target: 'rekta.d.ts', directory: 'rekta' }

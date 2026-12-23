@@ -173,8 +173,16 @@
 		overflow-wrap: anywhere;
 	}
 	.failure {
-		background: var(--status-failed-tint);
+		padding-inline: 0;
 		color: var(--status-failed);
+	}
+	.failure p:first-child::before {
+		content: '';
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: var(--space-2);
+		background: var(--mark-error);
 	}
 	.report {
 		background: var(--accent-tint);

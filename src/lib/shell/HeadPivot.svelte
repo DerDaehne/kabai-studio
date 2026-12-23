@@ -143,7 +143,6 @@
 		min-width: 1.4em;
 		margin-left: var(--space-1);
 		padding: 0 var(--space-1);
-		background: var(--status-waiting-tint);
 		color: var(--status-waiting);
 		font-size: var(--type-label);
 		font-weight: var(--weight-medium);
@@ -181,5 +180,13 @@
 	}
 	:global(::view-transition-group(head)) {
 		animation: none;
+	}
+	.count::before {
+		content: '';
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: var(--space-2);
+		background: var(--mark-warning);
 	}
 </style>

@@ -45,20 +45,9 @@
 	--a-900: #004b22;
 	--a-950: #003315;
 
-	/* Opaque surfaces: ground < surface < raised; sunken for tracks, code and the command line.
-	   Rekta has three opaque steps for these five roles, so raised and sunken sit halfway between two of
-	   them — every role stays its own colour in both themes (rekta-design.test.ts checks that). */
 	--bg: var(--rk-bg);
 	--surface: var(--rk-surface);
-	--surface-raised: light-dark(
-		color-mix(in srgb, var(--rk-surface) 50%, var(--rk-bg)),
-		color-mix(in srgb, var(--rk-surface) 50%, var(--rk-surface-2))
-	);
-	--surface-sunken: light-dark(
-		color-mix(in srgb, var(--rk-surface) 50%, var(--rk-surface-2)),
-		color-mix(in srgb, var(--rk-surface) 50%, var(--rk-bg))
-	);
-	--surface-hover: var(--rk-surface-2);
+	--surface-hover: var(--rk-hover);
 	--text: var(--rk-text-primary);
 
 	/* Borders only on input fields and diff tables; cards float without one */
@@ -91,23 +80,14 @@
 	--fill-sel: light-dark(rgb(62 178 104 / 0.1), rgb(96 201 129 / 0.13));
 	--fill-soft: light-dark(rgb(20 30 35 / 0.05), rgb(255 255 255 / 0.05));
 
-	/* Status: text and dot, plus a background tint. Always paired with a symbol and text, never colour alone.
-	   The Rekta full tones are tuned for marks and tiles, not for text on every backdrop in this app (glass,
-	   auras, the accent) — contrast.test.ts holds the word to contrast-high, so the state's colour lives in
-	   its tint, and the word always names the state. Tone: info = running, warning =
-	   waiting or paused, error = failed, success = done. */
+	/* A status is its square and word. The Rekta full tones are tuned for marks, not for text on every backdrop in this
+	   app (glass, auras, the accent), so the word takes contrast-high and names the state. */
 	--status-running: var(--rk-text-contrast-high);
-	--status-running-tint: var(--rk-status-info-soft);
 	--status-waiting: var(--rk-text-contrast-high);
-	--status-waiting-tint: var(--rk-status-warning-soft);
 	--status-failed: var(--rk-text-contrast-high);
-	--status-failed-tint: var(--rk-status-error-soft);
 	--status-succeeded: var(--rk-text-contrast-high);
-	--status-succeeded-tint: var(--rk-status-success-soft);
 	--status-paused: var(--rk-text-contrast-high);
-	--status-paused-tint: var(--rk-status-warning-soft);
 	--status-neutral: var(--text-muted);
-	--status-neutral-tint: var(--rk-surface-2);
 
 	/* Project palette: text / fill / dot per slot, hues at least 45 degrees away from the accent */
 	--project-1: light-dark(#00686a, #7edddf);
@@ -213,16 +193,16 @@
 
 	/* Type roles: UI words 12 and 13 px, body 15, items 18, nothing below 12 px.
 	   Headings light, figures medium, the main title semibold. */
-	--type-label: var(--rk-font-size-xxs);
-	--type-meta: var(--rk-font-size-xs);
-	--type-body: var(--rk-font-size-s);
-	--type-item: var(--rk-font-size-m);
-	--type-figure: var(--rk-font-size-l);
-	--type-group: var(--rk-font-size-group);
-	--type-pivot: var(--rk-font-size-pivot-inactive);
-	--type-pivot-active: var(--rk-font-size-pivot-active);
-	--type-nav: var(--rk-font-size-nav-inactive);
-	--type-nav-active: var(--rk-font-size-nav-active);
+	--type-label: var(--rk-font-size-meta);
+	--type-meta: var(--rk-font-size-small);
+	--type-body: var(--rk-font-size-body);
+	--type-item: var(--rk-font-size-sub);
+	--type-figure: var(--rk-font-size-lead);
+	--type-group: var(--rk-font-size-lead);
+	--type-pivot: calc(var(--rk-font-size-title) * var(--rk-pivot-scale));
+	--type-pivot-active: var(--rk-font-size-title);
+	--type-nav: calc(var(--rk-font-size-nav) * var(--rk-pivot-scale));
+	--type-nav-active: var(--rk-font-size-nav);
 	--type-title: var(--rk-font-size-title);
 	--weight-light: var(--rk-font-weight-light);
 	--weight-medium: var(--rk-font-weight-medium);
@@ -235,7 +215,7 @@
 	--motion-turnstile-in: var(--rk-turnstile-in-angle);
 	--motion-slide: var(--rk-slide-distance);
 	--motion-stagger: var(--rk-duration-stagger);
-	--motion-pivot-glide: var(--rk-duration-pivot-glide);
+	--motion-pivot-glide: var(--rk-duration-moderate);
 	--ease-pivot-glide: var(--rk-ease-pivot-glide);
 	--ease-turn-out: var(--rk-ease-turn-out);
 	--ease-turn-in: var(--rk-ease-turn-in);

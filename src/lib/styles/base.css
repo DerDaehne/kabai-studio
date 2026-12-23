@@ -136,7 +136,7 @@ input[type='radio'] {
 	cursor: pointer;
 }
 :where(button:not([class])):hover {
-	background: var(--surface-hover);
+	background-image: linear-gradient(var(--surface-hover), var(--surface-hover));
 }
 :where(button:not([class])):disabled {
 	opacity: 0.55;

@@ -18,60 +18,50 @@
 <style>
 	.badge {
 		--fg: var(--status-neutral);
-		--tint: var(--status-neutral-tint);
+		--square: var(--mark-neutral);
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
-		height: 20px;
-		padding: 0 var(--space-2) 0 7px;
-		border-radius: var(--radius-sm);
-		background: var(--tint);
+		gap: 6px;
 		color: var(--fg);
-		font-size: var(--text-sm);
-		font-weight: var(--weight-semibold);
-		line-height: 1;
+		font-size: var(--type-label);
+		font-weight: var(--weight-medium);
+		line-height: 1.5;
 		white-space: nowrap;
-	}
-	.badge[data-tone='neutral'],
-	.badge[data-tone='accent'] {
-		padding-left: var(--space-2);
 	}
 	.badge[data-tone='accent'] {
 		--fg: var(--accent-text);
-		--tint: var(--accent-tint);
 	}
 	.badge[data-tone='running'] {
 		--fg: var(--status-running);
-		--tint: var(--status-running-tint);
+		--square: var(--mark-info);
 	}
 	.badge[data-tone='waiting'] {
 		--fg: var(--status-waiting);
-		--tint: var(--status-waiting-tint);
+		--square: var(--mark-warning);
 	}
 	.badge[data-tone='failed'] {
 		--fg: var(--status-failed);
-		--tint: var(--status-failed-tint);
+		--square: var(--mark-error);
 	}
 	.badge[data-tone='succeeded'] {
 		--fg: var(--status-succeeded);
-		--tint: var(--status-succeeded-tint);
+		--square: var(--mark-success);
 	}
 	.badge[data-tone='paused'] {
 		--fg: var(--status-paused);
-		--tint: var(--status-paused-tint);
+		--square: var(--mark-warning);
 	}
 	.dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: currentColor;
+		width: 8px;
+		height: 8px;
+		background: var(--square);
 	}
 	.badge[data-tone='paused'] .dot {
 		background: transparent;
-		box-shadow: inset 0 0 0 1.5px currentColor;
+		box-shadow: inset 0 0 0 1.5px var(--square);
 	}
 	.badge[data-tone='running'] .dot {
-		animation: pulse 1.6s ease-in-out infinite;
+		animation: pulse var(--dur-pulse) ease-in-out infinite;
 	}
 	@keyframes pulse {
 		50% {

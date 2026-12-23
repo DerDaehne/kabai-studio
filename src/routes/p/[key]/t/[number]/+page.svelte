@@ -548,9 +548,6 @@
 		display: grid;
 		justify-items: start;
 		gap: var(--space-3);
-		padding: var(--space-3);
-		border-radius: var(--radius-lg);
-		background: var(--status-waiting-tint);
 	}
 	.question-lead {
 		display: flex;

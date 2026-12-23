@@ -85,6 +85,8 @@ function parseColor(value: string): Rgba {
 			Number(rgb[3]),
 			rgb[4] === undefined ? 1 : Number(rgb[4])
 		];
+	const rgba = value.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+	if (rgba) return [Number(rgba[1]), Number(rgba[2]), Number(rgba[3]), Number(rgba[4])];
 	throw new Error(`not a colour: ${value}`);
 }
 
@@ -202,11 +204,14 @@ function checkContrast(declarations: Declarations): PairResult[] {
 		const overlays = glassOver('--glass-overlay', {
 			'--bg': ground,
 			card: plainCard,
-			...opaque('--accent', '--accent-tint', '--status-waiting-tint'),
+			...opaque('--accent', '--accent-tint'),
 			'text beneath': textBeneath
 		});
-		const surfaces = opaque('--surface', '--surface-raised', '--surface-sunken', '--surface-hover');
-		const statusTints = opaque(...statuses.map((status) => `--status-${status}-tint`));
+		const surfaces: Backdrops = {
+			...opaque('--surface'),
+			'--surface-hover on ground': over(color('--surface-hover'), ground),
+			'--surface-hover on surface': over(color('--surface-hover'), color('--surface'))
+		};
 
 		for (const fg of ['--text', '--text-muted', '--accent-text']) {
 			check(fg, { '--bg': ground }, 'ground');
@@ -216,11 +221,8 @@ function checkContrast(declarations: Declarations): PairResult[] {
 			check(fg, overlays, 'overlay glass');
 			check(fg, opaque('--accent-tint'), 'accent tint');
 		}
-		check('--text', statusTints, 'status tints');
-		check('--text-muted', statusTints, 'status tints');
 		check('--on-accent', opaque('--accent', '--accent-hover'), 'accent');
 		for (const status of [...statuses, 'neutral']) {
-			check(`--status-${status}`, opaque(`--status-${status}-tint`), 'own tint');
 			check(
 				`--status-${status}`,
 				{ '--bg': ground, ...surfaces, ...cards },
@@ -234,7 +236,7 @@ function checkContrast(declarations: Declarations): PairResult[] {
 		// Input fields rest on the ground or a resting surface; the hover fill is a control's own background
 		check(
 			'--border-control',
-			{ '--bg': ground, ...opaque('--surface', '--surface-raised', '--surface-sunken') },
+			{ '--bg': ground, ...opaque('--surface') },
 			'input field',
 			3
 		);

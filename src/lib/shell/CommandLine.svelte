@@ -162,7 +162,7 @@
 		width: min(520px, calc(100vw - 2 * var(--space-4)));
 		margin: 0;
 		/* the dock is a backdrop root, so a nested backdrop-filter would only blur the dock itself */
-		background: var(--surface-raised);
+		background: var(--surface);
 		backdrop-filter: none;
 	}
 	.suggestions[hidden] {

@@ -71,12 +71,19 @@
 		flex-basis: 100%;
 		margin: 0;
 		padding: var(--space-1) var(--space-2);
-		background: var(--status-failed-tint);
 		color: var(--status-failed);
 		font-size: var(--type-meta);
 	}
 	.hint {
 		color: var(--text-muted);
 		font-size: var(--type-meta);
+	}
+	.refusal::before {
+		content: '';
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: var(--space-2);
+		background: var(--mark-error);
 	}
 </style>

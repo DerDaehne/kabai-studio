@@ -1,0 +1,2246 @@
+/*!
+ * Rekta Design, vendored unchanged. Regenerate with scripts/sync-rekta.ts; never edit by hand.
+ * Source: https://github.com/DerDaehne/Rekta-Design
+ * Commit: 40ccca119f58944f428042578fee19bfabfe60ae
+ * Tag: v0.7.0
+ * Generator: scripts/build.mjs of Rekta Design
+ * Output: dist/rekta.tokens.json
+ * SHA-256 of everything below this header: c5fbae6fc16a873976c0b073a618817cc3c5c88e9fcce0407498a25bffafeeeb
+ * License: MIT, Copyright (c) 2026 DerDaehne; full text in NOTICE.
+ * Notice: some token values derive from the Porsche Design System source code (Apache License 2.0).
+ * No Porsche fonts, icons, assets or marks are included.
+ */
+{
+  "name": "Rekta Design",
+  "version": "0.7.0",
+  "units": {
+    "length": "logical px (CSS px, Android dp, Apple pt)",
+    "duration": "ms",
+    "angle": "deg",
+    "easing": "cubic-bezier [x1, y1, x2, y2]",
+    "frequency": "Hz",
+    "fluid": "{min, max, viewport}: interpolate between min and max at viewport × hosting box width"
+  },
+  "themes": {
+    "light": {
+      "bg": "#faf8f4",
+      "surface": "#efeae1",
+      "surface-2": "#efeae1",
+      "text-primary": "#1f1a14",
+      "text-contrast-low": "#d8d0c3",
+      "text-contrast-medium": "#6a6258",
+      "text-contrast-high": "#554e45",
+      "accent": "#1f1a14",
+      "on-accent": "#faf8f4",
+      "status-info-full": "#2762ec",
+      "status-info-soft": "#faf8f4",
+      "status-info-tile": "#7da1f4",
+      "status-success-full": "#007b5d",
+      "status-success-soft": "#faf8f4",
+      "status-success-tile": "#61caa6",
+      "status-warning-full": "#a37e00",
+      "status-warning-soft": "#faf8f4",
+      "status-warning-tile": "#f8d866",
+      "status-error-full": "#aa0013",
+      "status-error-soft": "#faf8f4",
+      "status-error-tile": "#cb6267",
+      "content-teal": "#56a8a7",
+      "content-steel": "#89a2b5",
+      "content-violet": "#9177b8",
+      "content-plum": "#c897ca",
+      "content-rose": "#efb8d1",
+      "focus": "#1f1a14",
+      "hover": "#9495982e",
+      "disabled": "#949598",
+      "shading": "#1f1a14ab",
+      "glass": "#faf8f4d1"
+    },
+    "dark": {
+      "bg": "#1b1916",
+      "surface": "#2a2723",
+      "surface-2": "#2a2723",
+      "text-primary": "#f5f1ea",
+      "text-contrast-low": "#4b463e",
+      "text-contrast-medium": "#9a9285",
+      "text-contrast-high": "#b8b0a4",
+      "accent": "#f5f1ea",
+      "on-accent": "#1b1916",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#1b1916",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#1b1916",
+      "status-success-tile": "#337a62",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#1b1916",
+      "status-warning-tile": "#6e5900",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#1b1916",
+      "status-error-tile": "#76171f",
+      "content-teal": "#055959",
+      "content-steel": "#425565",
+      "content-violet": "#665283",
+      "content-plum": "#633d65",
+      "content-rose": "#7d415f",
+      "focus": "#f5f1ea",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#292622ab",
+      "glass": "#1b1916d1"
+    },
+    "light-contrast": {
+      "bg": "#faf8f4",
+      "surface": "#efeae1",
+      "surface-2": "#efeae1",
+      "text-primary": "#1f1a14",
+      "text-contrast-low": "#d8d0c3",
+      "text-contrast-medium": "#534c42",
+      "text-contrast-high": "#494239",
+      "accent": "#1f1a14",
+      "on-accent": "#faf8f4",
+      "status-info-full": "#2762ec",
+      "status-info-soft": "#faf8f4",
+      "status-info-tile": "#83a7fa",
+      "status-success-full": "#007b5d",
+      "status-success-soft": "#faf8f4",
+      "status-success-tile": "#7ce0b8",
+      "status-warning-full": "#a37e00",
+      "status-warning-soft": "#faf8f4",
+      "status-warning-tile": "#f8d866",
+      "status-error-full": "#aa0013",
+      "status-error-soft": "#faf8f4",
+      "status-error-tile": "#ed8a89",
+      "content-teal": "#efeae1",
+      "content-steel": "#efeae1",
+      "content-violet": "#efeae1",
+      "content-plum": "#efeae1",
+      "content-rose": "#efeae1",
+      "focus": "#1f1a14",
+      "hover": "#9495982e",
+      "disabled": "#949598",
+      "shading": "#1f1a14ab",
+      "glass": "#faf8f4"
+    },
+    "dark-contrast": {
+      "bg": "#1b1916",
+      "surface": "#2a2723",
+      "surface-2": "#2a2723",
+      "text-primary": "#f5f1ea",
+      "text-contrast-low": "#4b463e",
+      "text-contrast-medium": "#bab2a4",
+      "text-contrast-high": "#d1c9bc",
+      "accent": "#f5f1ea",
+      "on-accent": "#1b1916",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#1b1916",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#1b1916",
+      "status-success-tile": "#1e5a56",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#1b1916",
+      "status-warning-tile": "#664d06",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#1b1916",
+      "status-error-tile": "#690615",
+      "content-teal": "#2a2723",
+      "content-steel": "#2a2723",
+      "content-violet": "#2a2723",
+      "content-plum": "#2a2723",
+      "content-rose": "#2a2723",
+      "focus": "#f5f1ea",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#292622ab",
+      "glass": "#1b1916"
+    },
+    "black": {
+      "bg": "#000000",
+      "surface": "#2a2723",
+      "surface-2": "#2a2723",
+      "text-primary": "#f5f1ea",
+      "text-contrast-low": "#4b463e",
+      "text-contrast-medium": "#9a9285",
+      "text-contrast-high": "#b8b0a4",
+      "accent": "#f5f1ea",
+      "on-accent": "#000000",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#000000",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#000000",
+      "status-success-tile": "#337a62",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#000000",
+      "status-warning-tile": "#6e5900",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#000000",
+      "status-error-tile": "#76171f",
+      "content-teal": "#055959",
+      "content-steel": "#425565",
+      "content-violet": "#665283",
+      "content-plum": "#633d65",
+      "content-rose": "#7d415f",
+      "focus": "#f5f1ea",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#292622ab",
+      "glass": "#000000"
+    },
+    "black-contrast": {
+      "bg": "#000000",
+      "surface": "#2a2723",
+      "surface-2": "#2a2723",
+      "text-primary": "#f5f1ea",
+      "text-contrast-low": "#4b463e",
+      "text-contrast-medium": "#bab2a4",
+      "text-contrast-high": "#d1c9bc",
+      "accent": "#f5f1ea",
+      "on-accent": "#000000",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#000000",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#000000",
+      "status-success-tile": "#1e5a56",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#000000",
+      "status-warning-tile": "#664d06",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#000000",
+      "status-error-tile": "#690615",
+      "content-teal": "#2a2723",
+      "content-steel": "#2a2723",
+      "content-violet": "#2a2723",
+      "content-plum": "#2a2723",
+      "content-rose": "#2a2723",
+      "focus": "#f5f1ea",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#292622ab",
+      "glass": "#000000"
+    },
+    "dusk-light": {
+      "bg": "#f5f9fc",
+      "surface": "#e4ecf2",
+      "surface-2": "#e4ecf2",
+      "text-primary": "#10181c",
+      "text-contrast-low": "#c7d3dc",
+      "text-contrast-medium": "#5a666c",
+      "text-contrast-high": "#475157",
+      "accent": "#10181c",
+      "on-accent": "#f5f9fc",
+      "status-info-full": "#2762ec",
+      "status-info-soft": "#f5f9fc",
+      "status-info-tile": "#7da1f4",
+      "status-success-full": "#007b5d",
+      "status-success-soft": "#f5f9fc",
+      "status-success-tile": "#61caa6",
+      "status-warning-full": "#a37e00",
+      "status-warning-soft": "#f5f9fc",
+      "status-warning-tile": "#f8d866",
+      "status-error-full": "#aa0013",
+      "status-error-soft": "#f5f9fc",
+      "status-error-tile": "#cb6267",
+      "content-teal": "#56a8a7",
+      "content-steel": "#89a2b5",
+      "content-violet": "#9177b8",
+      "content-plum": "#c897ca",
+      "content-rose": "#efb8d1",
+      "focus": "#10181c",
+      "hover": "#9495982e",
+      "disabled": "#949598",
+      "shading": "#10181cab",
+      "glass": "#f5f9fcd1"
+    },
+    "dusk-dark": {
+      "bg": "#0e1a21",
+      "surface": "#1d292f",
+      "surface-2": "#1d292f",
+      "text-primary": "#faefef",
+      "text-contrast-low": "#3f484e",
+      "text-contrast-medium": "#a08e8e",
+      "text-contrast-high": "#bdadac",
+      "accent": "#faefef",
+      "on-accent": "#0e1a21",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#0e1a21",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#0e1a21",
+      "status-success-tile": "#337a62",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#0e1a21",
+      "status-warning-tile": "#6e5900",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#0e1a21",
+      "status-error-tile": "#76171f",
+      "content-teal": "#055959",
+      "content-steel": "#425565",
+      "content-violet": "#665283",
+      "content-plum": "#633d65",
+      "content-rose": "#7d415f",
+      "focus": "#faefef",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#20272bab",
+      "glass": "#0e1a21d1"
+    },
+    "dusk-light-contrast": {
+      "bg": "#f5f9fc",
+      "surface": "#e4ecf2",
+      "surface-2": "#e4ecf2",
+      "text-primary": "#10181c",
+      "text-contrast-low": "#c7d3dc",
+      "text-contrast-medium": "#444f56",
+      "text-contrast-high": "#3a444a",
+      "accent": "#10181c",
+      "on-accent": "#f5f9fc",
+      "status-info-full": "#2762ec",
+      "status-info-soft": "#f5f9fc",
+      "status-info-tile": "#83a7fa",
+      "status-success-full": "#007b5d",
+      "status-success-soft": "#f5f9fc",
+      "status-success-tile": "#7ce0b8",
+      "status-warning-full": "#a37e00",
+      "status-warning-soft": "#f5f9fc",
+      "status-warning-tile": "#f8d866",
+      "status-error-full": "#aa0013",
+      "status-error-soft": "#f5f9fc",
+      "status-error-tile": "#ed8a89",
+      "content-teal": "#e4ecf2",
+      "content-steel": "#e4ecf2",
+      "content-violet": "#e4ecf2",
+      "content-plum": "#e4ecf2",
+      "content-rose": "#e4ecf2",
+      "focus": "#10181c",
+      "hover": "#9495982e",
+      "disabled": "#949598",
+      "shading": "#10181cab",
+      "glass": "#f5f9fc"
+    },
+    "dusk-dark-contrast": {
+      "bg": "#0e1a21",
+      "surface": "#1d292f",
+      "surface-2": "#1d292f",
+      "text-primary": "#faefef",
+      "text-contrast-low": "#3f484e",
+      "text-contrast-medium": "#c0aead",
+      "text-contrast-high": "#d2c1c1",
+      "accent": "#faefef",
+      "on-accent": "#0e1a21",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#0e1a21",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#0e1a21",
+      "status-success-tile": "#1e5a56",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#0e1a21",
+      "status-warning-tile": "#664d06",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#0e1a21",
+      "status-error-tile": "#690615",
+      "content-teal": "#1d292f",
+      "content-steel": "#1d292f",
+      "content-violet": "#1d292f",
+      "content-plum": "#1d292f",
+      "content-rose": "#1d292f",
+      "focus": "#faefef",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#20272bab",
+      "glass": "#0e1a21"
+    },
+    "dusk-black": {
+      "bg": "#000000",
+      "surface": "#1d292f",
+      "surface-2": "#1d292f",
+      "text-primary": "#faefef",
+      "text-contrast-low": "#3f484e",
+      "text-contrast-medium": "#a08e8e",
+      "text-contrast-high": "#bdadac",
+      "accent": "#faefef",
+      "on-accent": "#000000",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#000000",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#000000",
+      "status-success-tile": "#337a62",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#000000",
+      "status-warning-tile": "#6e5900",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#000000",
+      "status-error-tile": "#76171f",
+      "content-teal": "#055959",
+      "content-steel": "#425565",
+      "content-violet": "#665283",
+      "content-plum": "#633d65",
+      "content-rose": "#7d415f",
+      "focus": "#faefef",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#20272bab",
+      "glass": "#000000"
+    },
+    "dusk-black-contrast": {
+      "bg": "#000000",
+      "surface": "#1d292f",
+      "surface-2": "#1d292f",
+      "text-primary": "#faefef",
+      "text-contrast-low": "#3f484e",
+      "text-contrast-medium": "#c0aead",
+      "text-contrast-high": "#d2c1c1",
+      "accent": "#faefef",
+      "on-accent": "#000000",
+      "status-info-full": "#178bff",
+      "status-info-soft": "#000000",
+      "status-info-tile": "#244592",
+      "status-success-full": "#00ce9d",
+      "status-success-soft": "#000000",
+      "status-success-tile": "#1e5a56",
+      "status-warning-full": "#f7cb47",
+      "status-warning-soft": "#000000",
+      "status-warning-tile": "#664d06",
+      "status-error-full": "#ff4d49",
+      "status-error-soft": "#000000",
+      "status-error-tile": "#690615",
+      "content-teal": "#1d292f",
+      "content-steel": "#1d292f",
+      "content-violet": "#1d292f",
+      "content-plum": "#1d292f",
+      "content-rose": "#1d292f",
+      "focus": "#faefef",
+      "hover": "#9495982e",
+      "disabled": "#7e7f82",
+      "shading": "#20272bab",
+      "glass": "#000000"
+    }
+  },
+  "densities": {
+    "comfortable": {
+      "control-height": 44,
+      "control-padding": 16,
+      "row-height": 44
+    },
+    "compact": {
+      "control-height": 32,
+      "control-padding": 12,
+      "row-height": 32
+    }
+  },
+  "typography": {
+    "font-sans": [
+      "Figtree",
+      "Arial",
+      "sans-serif"
+    ],
+    "font-mono": [
+      "ui-monospace",
+      "SFMono-Regular",
+      "Menlo",
+      "Consolas",
+      "monospace"
+    ],
+    "font-weight-light": 300,
+    "font-weight-regular": 400,
+    "font-weight-medium": 500,
+    "font-weight-semibold": 600,
+    "font-weight-bold": 600,
+    "font-size-meta": 12,
+    "font-size-small": 13,
+    "font-size-body": 15,
+    "font-size-sub": 18,
+    "font-size-lead": {
+      "min": 22,
+      "max": 28,
+      "viewport": 0.015
+    },
+    "font-size-title": {
+      "min": 30,
+      "max": 48,
+      "viewport": 0.028
+    },
+    "font-size-nav": {
+      "min": 40,
+      "max": 72,
+      "viewport": 0.042
+    },
+    "font-size-hero": {
+      "min": 60,
+      "max": 96,
+      "viewport": 0.056
+    },
+    "font-size-display": {
+      "min": 80,
+      "max": 144,
+      "viewport": 0.084
+    },
+    "font-size-xxs": 12,
+    "font-size-xs": 13,
+    "font-size-s": 15,
+    "font-size-m": 18,
+    "font-size-l": {
+      "min": 22,
+      "max": 28,
+      "viewport": 0.015
+    },
+    "font-size-xl": {
+      "min": 22,
+      "max": 28,
+      "viewport": 0.015
+    },
+    "font-size-group": {
+      "min": 22,
+      "max": 28,
+      "viewport": 0.015
+    },
+    "font-size-xxl": {
+      "min": 30,
+      "max": 48,
+      "viewport": 0.028
+    },
+    "font-size-pivot-active": {
+      "min": 30,
+      "max": 48,
+      "viewport": 0.028
+    },
+    "font-size-nav-active": {
+      "min": 40,
+      "max": 72,
+      "viewport": 0.042
+    },
+    "font-size-pivot-inactive": {
+      "min": 18,
+      "max": 28.8,
+      "viewport": 0.0168
+    },
+    "font-size-nav-inactive": {
+      "min": 24,
+      "max": 43.2,
+      "viewport": 0.0252
+    },
+    "pivot-scale": 0.6,
+    "font-ascent": 0.95,
+    "font-descent": 0.25,
+    "line-height-body": 1.5,
+    "line-height-compact": 1.35,
+    "line-height-tight": 1.15,
+    "line-height-title": 1.1,
+    "line-height-nav": 1.3
+  },
+  "spacing": {
+    "space-xs": 4,
+    "space-s": 8,
+    "space-m": 16,
+    "space-l": 32,
+    "space-xl": 48
+  },
+  "radius": {
+    "radius-tile": 2,
+    "radius-s": 0,
+    "radius-m": 0,
+    "radius-l": 0
+  },
+  "size": {
+    "tile-unit": 150,
+    "tile-unit-ultrawide": 170,
+    "appbar-height": 56,
+    "touch-target": 44,
+    "pane-min": 240,
+    "tip-gap": 6,
+    "scrollbar-thickness": 6,
+    "scrollbar-grip-min": 11,
+    "day-cell": 36,
+    "tile-icon": 48,
+    "tile-icon-large": 96,
+    "pivot-wide": 1300
+  },
+  "motion": {
+    "duration-press": 100,
+    "duration-quick": 150,
+    "duration-short": 250,
+    "duration-moderate": 400,
+    "duration-long": 600,
+    "duration-pivot-glide": 500,
+    "duration-pivot-size": 220,
+    "duration-stagger": 30,
+    "duration-greet": 75,
+    "duration-pulse": 1400,
+    "duration-busy": 1200,
+    "duration-float": 150,
+    "duration-dots": 2400,
+    "duration-beads": 3000,
+    "ease-base": [
+      0.25,
+      0.1,
+      0.25,
+      1
+    ],
+    "ease-in": [
+      0,
+      0,
+      0.2,
+      1
+    ],
+    "ease-out": [
+      0.4,
+      0,
+      0.5,
+      1
+    ],
+    "ease-in-out": [
+      0.42,
+      0,
+      0.58,
+      1
+    ],
+    "ease-pivot-glide": [
+      0.65,
+      0,
+      0.35,
+      1
+    ],
+    "ease-turn-out": [
+      0.35,
+      0,
+      0.65,
+      0.6
+    ],
+    "ease-turn-in": [
+      0.22,
+      0.9,
+      0.6,
+      0.98
+    ],
+    "ease-landing": [
+      0.1,
+      0.9,
+      0.2,
+      1
+    ],
+    "scroll-gap": 10,
+    "scroll-speed": 1.8,
+    "scroll-give": 16,
+    "scroll-settle": 70,
+    "turnstile-out-angle": 60,
+    "turnstile-in-angle": 70,
+    "turnstile-angle": 60,
+    "turnstile-perspective": 800,
+    "turnstile-reach": 1.2,
+    "turnstile-row": 8,
+    "turnstile-flush": 2,
+    "flick-speed": 0.5,
+    "float-reveal": 0.125,
+    "slide-distance": 24,
+    "arrive-distance": 32,
+    "nudge-distance": 16,
+    "tile-tilt": 8,
+    "tile-press-scale": 0.97,
+    "row-tilt": 2,
+    "row-press-scale": 0.99,
+    "peek-travel": 0.4,
+    "flip-angle": 90,
+    "step-back-scale": 0.86,
+    "step-back-brightness": 0.78,
+    "turn-out-whole": 0.4,
+    "turn-in-whole": 0.35,
+    "turn-overlap": 0.75,
+    "heft-tile": 0.8,
+    "heft-reference": 150,
+    "heft-exponent": 0.35,
+    "heft-min": 0.5,
+    "heft-max": 1.4,
+    "heft-spread": 6,
+    "busy-segment": 0.3,
+    "busy-from": -0.35,
+    "busy-to": 1.05,
+    "busy-large-track": 0.8,
+    "dots-stagger": 0.07,
+    "dots-from": -0.02,
+    "dots-middle-start": 0.44,
+    "dots-middle-start-at": 0.35,
+    "dots-middle-end": 0.56,
+    "dots-middle-end-at": 0.62,
+    "dots-to": 1.02,
+    "dots-whole-at": 0.06,
+    "dots-fade-at": 0.9,
+    "dots-ease-arrive": [
+      0.1,
+      0.7,
+      0.4,
+      1
+    ],
+    "dots-ease-leave": [
+      0.6,
+      0,
+      0.9,
+      0.3
+    ],
+    "beads-track": 0.8,
+    "beads-spacing": 0.16,
+    "beads-fade": 0.12
+  },
+  "timing": {
+    "duration-toast": 5000,
+    "duration-wheel-latch": 200,
+    "duration-tap-delay": 100,
+    "duration-busy-delay": 300,
+    "duration-busy-min": 500,
+    "duration-tip-delay": 500,
+    "duration-long-press": 500,
+    "duration-stale": 30000,
+    "duration-restore": 5000,
+    "duration-type-ahead": 1000,
+    "duration-level": 1500
+  },
+  "layer": {
+    "layer-sticky": 10,
+    "layer-appbar": 20,
+    "layer-banner": 30,
+    "layer-toast": 40,
+    "layer-float": 50
+  },
+  "window": {
+    "window-translucent-slight": 0.9,
+    "window-translucent-strong": 0.82
+  },
+  "breakpoint": {
+    "bp-mobile": 375,
+    "bp-sideways-scroll-min": 760,
+    "bp-short-height": 480,
+    "bp-desktop": 1440,
+    "bp-wide": 1920,
+    "bp-ultrawide": 2560
+  },
+  "descriptions": {
+    "bg": "Page ground. Everything sits directly on it; text-primary reads on it.",
+    "surface": "Neutral secondary ground: rows, inputs, tiles with no status. text-primary and text-contrast-high read on it.",
+    "surface-2": "Left the roles: an alias of surface for this release.",
+    "text-primary": "Primary text on bg, surface and on every status-*-tile fill (checked AA).",
+    "text-contrast-low": "Hairlines (1px) where they structure data: a table's rows, a menu's groups (docs/layout.md). A track's empty part and disabled borders. Decorative, never the only edge of a control, never text.",
+    "text-contrast-medium": "Secondary borders and placeholder text on bg.",
+    "text-contrast-high": "Secondary text on bg and surface (AA). Never on a status tile.",
+    "accent": "Optional product accent slot: primary button fill, the focus ring (focus), a selected item's fill, one accent surface per place, a link colour if the product wants one. Ink until a product sets it per theme or picks a named accent (tokens/rekta.accents.json). Never a tile, never a status, never a checked control (those are ink). Must hold 3:1 on bg and surface and stay apart from status: 0.09 (OKLab) from every status-*-full and -tile, 0.05 under protanopia and deuteranopia, and its hue 20° from each status hue unless its chroma is below 0.05 (docs/colour.md).",
+    "on-accent": "Text and icons on accent. Override together with accent so the pair holds 4.5:1.",
+    "status-info-full": "Info (active / in progress). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes.",
+    "status-info-soft": "Left the roles: an alias of bg for this release.",
+    "status-info-tile": "Info (active / in progress). The only large fill (a tile's whole background); text-primary on it at AA in both themes.",
+    "status-success-full": "Success (done). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. Jade (hue shifted from green toward blue) so it never reads as error under red–green colour blindness.",
+    "status-success-soft": "Left the roles: an alias of bg for this release.",
+    "status-success-tile": "Success (done). The only large fill (a tile's whole background); text-primary on it at AA in both themes. Lighter than status-error-tile in both themes.",
+    "status-warning-full": "Warning (waiting / paused). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. Light value darkened from the source #f3be00 (1.7:1) to pass 3:1.",
+    "status-warning-soft": "Left the roles: an alias of bg for this release.",
+    "status-warning-tile": "Warning (waiting / paused). The only large fill (a tile's whole background); text-primary on it at AA in both themes.",
+    "status-error-full": "Error (failed). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. In light it is the darkest status mark, so it parts from success by lightness too.",
+    "status-error-soft": "Left the roles: an alias of bg for this release.",
+    "status-error-tile": "Error (failed). The only large fill (a tile's whole background); text-primary on it at AA in both themes. Always the darkest status fill in both themes: failed reads apart from done without hue.",
+    "content-teal": "Content fill teal: a tile's fill in a set of tiles without a status, from the main colour of what each tile opens (docs/tiles.md, Content fills). Never beside a status tile, never a status, never text. text-primary on it at AA; apart from status (docs/colour.md).",
+    "content-steel": "Content fill steel: a tile's fill in a set of tiles without a status, from the main colour of what each tile opens (docs/tiles.md, Content fills). Never beside a status tile, never a status, never text. text-primary on it at AA; apart from status (docs/colour.md).",
+    "content-violet": "Content fill violet: a tile's fill in a set of tiles without a status, from the main colour of what each tile opens (docs/tiles.md, Content fills). Never beside a status tile, never a status, never text. text-primary on it at AA; apart from status (docs/colour.md).",
+    "content-plum": "Content fill plum: a tile's fill in a set of tiles without a status, from the main colour of what each tile opens (docs/tiles.md, Content fills). Never beside a status tile, never a status, never text. text-primary on it at AA; apart from status (docs/colour.md).",
+    "content-rose": "Content fill rose: a tile's fill in a set of tiles without a status, from the main colour of what each tile opens (docs/tiles.md, Content fills). Never beside a status tile, never a status, never text. text-primary on it at AA; apart from status (docs/colour.md).",
+    "focus": "Focus ring: the accent, ink until a product sets one or a named accent is picked. It holds 3:1 or better on bg and surface in every theme by the accent's rule. On a fill of the accent itself (a selected item, the accent surface) and on a status tile, the fill's own text colour as an inset ring instead.",
+    "hover": "Translucent neutral overlay laid on top of any fill for pointer hover.",
+    "disabled": "Flat grey for disabled text and borders. Never a fill.",
+    "shading": "Backdrop behind a sheet or dialog.",
+    "glass": "Frosted surfaces (nav bar, app bar); use with a backdrop blur. Only text-primary and text-contrast-high stand on it: checked over white and over black. Under reduced transparency it is the ground (bg), with no blur.",
+    "font-sans": "The one family. The first name is the design's typeface; the names after it are the web profile's fallback chain, ending in the platform's default sans face. Another platform draws that typeface, else its own default sans face. Ship the font files with the app (fonts/), never from a CDN. A product may set its own (docs/typography.md, The family): with the four weights the roles use (300, 400, 500, 600), tabular figures and a licence to ship it; the type scale stays.",
+    "font-mono": "Machine text: IDs, code, logs. The platform's own monospace face; the names after the first are the web profile's fallback chain, ending in the platform's default monospace face.",
+    "font-weight-light": "Large type that names or shows: navigation titles, the hero, the display, a status banner's state word. Never bold.",
+    "font-weight-regular": "Text to read.",
+    "font-weight-medium": "Numbers that read as data, in tabular figures: stat numbers, counts, a value beside its meter.",
+    "font-weight-semibold": "The one bold title of a screen (a record's own title), and small UI words.",
+    "font-weight-bold": "Deprecated: an alias of semibold, kept for one release so nothing that reads it breaks.",
+    "font-size-meta": "Captions, metadata, key names, hex values (rk-meta). The smallest size: nothing is set below it.",
+    "font-size-small": "UI words and the quiet lines around content: kickers, facts, labels, hints, tags, tile words.",
+    "font-size-body": "Text to read: body copy, rows, controls.",
+    "font-size-sub": "A value or a word that stands out of body text without being a heading: a count on a tile, a token's name.",
+    "font-size-lead": "Section and group headings inside a view, and a status banner's state word.",
+    "font-size-title": "The one bold main title of a screen, such as a record's own (docs/typography.md); light, the active facet of a pivot within a place; medium, a stat number.",
+    "font-size-nav": "Navigation title: the place you are at, in the top-level navigation. Large and light (docs/typography.md).",
+    "font-size-hero": "The one thing that matters most on a screen (a number, a state word, a short sentence): twice title at every width, light, at most one per screen (docs/typography.md, What matters).",
+    "font-size-display": "A time or a number read from across a room (a lock screen, a wall display, a kiosk): twice nav at every width, light, never for anything read up close (docs/typography.md).",
+    "font-size-xxs": "Deprecated: an alias of meta, kept for one release so nothing that reads it breaks.",
+    "font-size-xs": "Deprecated: an alias of small, kept for one release so nothing that reads it breaks.",
+    "font-size-s": "Deprecated: an alias of body, kept for one release so nothing that reads it breaks.",
+    "font-size-m": "Deprecated: an alias of sub, kept for one release so nothing that reads it breaks.",
+    "font-size-l": "Deprecated: an alias of lead, kept for one release so nothing that reads it breaks.",
+    "font-size-xl": "Deprecated: an alias of lead, kept for one release so nothing that reads it breaks.",
+    "font-size-group": "Deprecated: an alias of lead, kept for one release so nothing that reads it breaks.",
+    "font-size-xxl": "Deprecated: an alias of title, kept for one release so nothing that reads it breaks.",
+    "font-size-pivot-active": "Deprecated: an alias of title, kept for one release so nothing that reads it breaks.",
+    "font-size-nav-active": "Deprecated: an alias of nav, kept for one release so nothing that reads it breaks.",
+    "font-size-pivot-inactive": "Deprecated: an inactive title is its active size × typography.scale.pivot; this is title × 0.6, kept for one release.",
+    "font-size-nav-inactive": "Deprecated: an inactive title is its active size × typography.scale.pivot; this is nav × 0.6, kept for one release.",
+    "pivot-scale": "An inactive pivot or place title is its active size times this, scaled about the shared baseline (docs/navigation.md). The inactive sizes are no tokens of their own.",
+    "font-ascent": "The sans face's ascent above the baseline, in em (Figtree's hhea ascender, 950 of 1000 units). With line-height and descent it places the baseline in a line box: the line box's bottom lies (line-height + descent - ascent) / 2 em below the baseline. The stylesheet's fallback for pivot titles uses it until rekta.js has measured the face itself. A product with another face sets its own.",
+    "font-descent": "The sans face's descent below the baseline, in em (Figtree's hhea descender, 250 of 1000 units). See ascent.",
+    "line-height-body": "Running text and controls.",
+    "line-height-compact": "Tiles, tags, toasts: short lines in tight boxes.",
+    "line-height-tight": "Group headings, banner words.",
+    "line-height-title": "The one bold title.",
+    "line-height-nav": "Pivot titles (their fixed line box).",
+    "space-xs": "Tight gaps between inline elements.",
+    "space-s": "Grid gap between tiles; padding inside rows.",
+    "space-m": "Page padding below 760px; default block gap; button padding.",
+    "space-l": "Section padding.",
+    "space-xl": "Page padding from 760px up; gap between panorama sections.",
+    "radius-tile": "0–2px. Tiles are tiles, not cards: sharp enough to keep the straight line, round just enough to avoid a razor-sharp corner (docs/tiles.md).",
+    "radius-s": "Left the radii (was: buttons, fields, app-bar controls, toasts): 0 for this release.",
+    "radius-m": "Left the radii (was: bottom corners of a sheet): 0 for this release.",
+    "radius-l": "Left the radii (was: larger dialogs): 0 for this release.",
+    "tile-unit": "Tile grid cell from 760px up; tiles span 1 to 4 units across and 1 or 2 down, by the importance of what they show.",
+    "tile-unit-ultrawide": "Tile grid cell from 2560px up.",
+    "appbar-height": "Height of the bottom app bar, plus the safe-area inset.",
+    "touch-target": "Minimum height and width of any control reached by touch. The app bar's controls use 48px in every density.",
+    "pane-min": "The narrowest a pane of a split view may be dragged; below twice this plus the handle the split shows one pane at a time.",
+    "tip-gap": "Between a tooltip and its control: a little more than a floating surface's space-xs, so the ink strip does not touch the control's focus ring.",
+    "scrollbar-thickness": "The thin scrollbar's grip across its axis (the width of a vertical bar, the height of a horizontal one). Measured from Chromium 156's native `scrollbar-width: thin` on Linux with classic scrollbars: the grip paints about 6px.",
+    "scrollbar-grip-min": "The shortest the thin scrollbar's grip gets along its axis, however long the content. Measured from Chromium 156's native `scrollbar-width: thin` on Linux with classic scrollbars.",
+    "day-cell": "A day's square in a month (a date picker's, a month to look at): seven make the month's width; today's frame stands 2px inside it.",
+    "tile-icon": "The icon of a tile that opens something launchable (an app, a tool), on a tile one unit high: about a third of the unit, at the tile's padding. A picture icon is drawn at this size, a Rekta icon scaled to it.",
+    "tile-icon-large": "The same on a tile two units high.",
+    "pivot-wide": "From this width of the facets' container up, a pivot shows its facets side by side as panorama sections, its strip a jump list. A product decision, not a structural breakpoint: override it; 0 never.",
+    "control-height": "Controls and interactive rows: buttons, fields, switches, toast actions, menu items, table rows, selectable lists. Reading rows keep their natural height.",
+    "control-padding": "Inline padding of a button.",
+    "row-height": "Left the density: an alias of control-height for this release.",
+    "duration-press": "The shortest step: anything pressed sinking under the pointer or key (it comes back over duration-short), the focus ring travelling inside a group, and the least a reversed movement takes. 0s under reduced motion, where the press is a flat, instant sink.",
+    "duration-quick": "Something leaving where it stood: a row, a tile, a toast, a banner, a sheet. Leaving is always shorter than arriving. Used with ease-out.",
+    "duration-short": "Every state change (tint, border, colour), a press coming back, a glide inside a control, something small arriving (a word in a bar, a floating surface), a side panel leaving, and each unit leaving in a place change.",
+    "duration-moderate": "A part of a surface arriving (a row, a toast, a banner, a message, a sheet), a glide across a surface (FLIP reflow, a level growing), a whole view gliding (the pivot strip, a panorama), news, and the arriving place of a place change.",
+    "duration-long": "Something whole arriving (a tile, a window, a side panel) and live drawing: line charts, growing bars, the toast's undo line.",
+    "duration-pivot-glide": "Left the scale; it keeps its value for this release.",
+    "duration-pivot-size": "Left the scale; it keeps its value for this release.",
+    "duration-stagger": "In a place change, the unit of when a part starts (heft-spread) and the step between parts that weigh the same; the step between a chart's bars as they grow (capped at 10).",
+    "duration-greet": "The step between parts that come one after another in reading order, four steps at most (the rest with the fourth): tiles building in on arrival and the parts of a place called up rising, and live tile news when several tiles get it within duration-moderate. About 2.5 × duration-stagger.",
+    "duration-pulse": "One cycle of the live pulse in the app bar. Only for genuinely live data.",
+    "duration-busy": "One pass of the indeterminate 2px line that says a region is loading or an action is pending (motion.busy). Under reduced motion the line stands still at full width.",
+    "duration-float": "Left the scale; it keeps its value for this release.",
+    "duration-dots": "One flight of the five progress dots across their track: fast in from the leading edge, slow through the middle, fast out. The dots leave one after another (motion.dots).",
+    "duration-beads": "Deprecated, for one release: One run of the beads, the calm form of the dots for a long full-screen wait: three dots cross the middle of the track on ease-in-out, one after another (motion.beads). Under reduced motion they stand still.",
+    "ease-base": "The same thing, changed or moved: every state change, a press, and every glide but a whole view's.",
+    "ease-in": "The new in an exchange and what draws itself: the new content of a tile's news, live line drawing, the windows stepping back. What arrives takes ease-landing.",
+    "ease-out": "Things leaving and the facet change (pivot slide): leaving rows and tiles, the old content of a tile's news. The place change has its own curves (turn-out, turn-in).",
+    "ease-in-out": "Even ease-in-out for a movement that swings between two rests: the live pulse. The curve CSS calls ease-in-out.",
+    "ease-pivot-glide": "Pronounced ease-in-out of the pivot strip glide.",
+    "ease-turn-out": "Place change, leaving: a part swings away gathering speed and is still quick as it fades, so the turn reads as a push. With turnstile-out-angle.",
+    "ease-turn-in": "Place change, arriving: a part swings in quick at first and lands with a trace of speed left, so its motion ends when its animation does. With turnstile-in-angle.",
+    "ease-landing": "A very fast start and a long settle, ending at rest without overshoot: everything that arrives, comes from the edge or floats (90% of the way after a third of its time), and the nudge that hints at a gesture.",
+    "scroll-gap": "Fast scrolling: the gap between two neighbouring items stretches by up to this much, so an item lies farther out the farther it is from the middle of the view. At rest, and under reduced motion, nothing stretches.",
+    "scroll-speed": "The scrolling speed at which the gaps are stretched in full; slower, in proportion. px/ms.",
+    "scroll-give": "How far the content gives at the end of a scroll at most, and comes back from, without overshoot. As much as nudge-distance.",
+    "scroll-settle": "Stretch and give follow the speed with this time constant: after this many ms two thirds of a change have happened. ms.",
+    "turnstile-out-angle": "Place change, leaving: each part swings this far toward the viewer around the leading edge of the box that clips it (back: the other way). Degrees.",
+    "turnstile-in-angle": "Place change, arriving: each part swings in from this far on the other side (back: the other way). Degrees.",
+    "turnstile-angle": "Deprecated: an alias of turnstile-out-angle, kept so nothing that reads it breaks. Read turnstile-out-angle and turnstile-in-angle instead. Degrees.",
+    "turnstile-perspective": "Perspective of a pressed tile, and the base perspective of the turnstile: a row of parts adds turnstile-reach × its reach.",
+    "turnstile-reach": "Place change: a row's perspective is turnstile-perspective + this × the row's reach (how far its farthest part reaches from the edge it turns about), so a wide row turns as flat as a narrow one.",
+    "turnstile-row": "Place change: parts whose top edges round to the same multiple of this form one row, which shares one perspective and is read left to right.",
+    "turnstile-flush": "Place change: a part whose top lies within this of the top of the box that clips it turns about its top instead of its middle, so the box's edge never cuts it.",
+    "flick-speed": "A finger that lets go of a surface at this speed or faster decides by its direction, also before half the way; slower, half the way decides. px/ms.",
+    "float-reveal": "A floating surface opens from the edge at its control: this share of it, on the side away from the control, is still hidden at first and is given free while it fades in (duration-short · ease-landing).",
+    "slide-distance": "Facet change: how far the incoming facet travels from its side of the pivot.",
+    "arrive-distance": "Tiles building in on arrival and the parts of a place called up: how far each rises to its place (ease-landing, duration-long), far enough to be seen arriving rather than appearing. As much as space-l.",
+    "nudge-distance": "A part that answers a gesture nobody can see (a swipe) hints at it when it is only tapped: it moves this far the gesture's way and back, duration-short each way on ease-landing. As much as space-m.",
+    "tile-tilt": "How far a tile tilts at the edge where it is pressed; pressed in the middle it does not tilt. Degrees.",
+    "tile-press-scale": "How far a pressed tile sinks back.",
+    "row-tilt": "A selectable row or entry tilts this far towards where it is pressed (a tile tilts tile-tilt): long and low, it needs less to read as a nudge. Degrees.",
+    "row-press-scale": "How far a button, a word in a bar, a menu item and a selectable row or entry sink while pressed.",
+    "peek-travel": "Live tile news, peek: the old content leaves upwards by this share of its own height (ease-out) while the new one rises from this far below (ease-in).",
+    "flip-angle": "Live tile news, flip: the tile turns this far away around its horizontal axis (ease-out), changes, and turns back from this far on the other side (ease-in). Degrees.",
+    "step-back-scale": "Windows stepping back for a full-screen place over them shrink about the screen's centre to this share of their size (docs/motion.md).",
+    "step-back-brightness": "Windows stepping back for a full-screen place over them darken to this share of their brightness, in both themes: they are further away, not disabled.",
+    "turn-out-whole": "Place change, leaving: a part stays whole for this share of its time, so the swing reads, then fades out over the rest.",
+    "turn-in-whole": "Place change, arriving: a part fades in over this share of its time and is whole after it.",
+    "turn-overlap": "Place change: the next place starts when the last part of the leaving one is this far through its time, fading, so it swings in without a gap. A place called up: its other parts start when its title has risen this far.",
+    "heft-tile": "The heft of a part as big as a tile (heft-reference × heft-reference).",
+    "heft-reference": "The side of the square whose area has heft-tile: a tile.",
+    "heft-exponent": "How a part's heft grows with its area against a tile's: a line of text about 0.6, a tile 0.8, a wide tile 1.0.",
+    "heft-min": "The lightest heft. A part this light starts as the turn begins.",
+    "heft-max": "The heaviest heft: a table.",
+    "heft-spread": "A part starts (heft − heft-min) × this × duration-stagger after the turn begins: light parts first, heavy ones later.",
+    "busy-segment": "How much of the track the passing segment covers.",
+    "busy-from": "Where the segment's leading edge starts, outside the track's start.",
+    "busy-to": "Where the segment's leading edge ends, past the track's end.",
+    "busy-large-track": "The share of the width the large busy line spans, centred: the line of a wait that holds the whole screen (docs/data.md#progress). The segment passes along it as along every busy line (segment, from, to).",
+    "dots-stagger": "Each dot leaves this share of duration-dots after the one before.",
+    "dots-from": "Where a dot starts, just outside the track.",
+    "dots-middle-start": "Where a dot, braking, reaches the slow middle.",
+    "dots-middle-start-at": "When it gets there.",
+    "dots-middle-end": "Where it leaves the slow middle, which it crosses at an even pace.",
+    "dots-middle-end-at": "When it leaves it.",
+    "dots-to": "Where a dot ends, just past the track.",
+    "dots-whole-at": "A dot fades in until this share of its flight, on dots-ease-arrive with the flight.",
+    "dots-fade-at": "A dot fades out from this share of its flight (ease-base).",
+    "dots-ease-arrive": "A dot flying in from the leading edge and braking into the middle.",
+    "dots-ease-leave": "A dot speeding off out of the middle.",
+    "beads-track": "Deprecated, for one release: The share of the width the beads cross, centred.",
+    "beads-spacing": "Deprecated, for one release: Each bead starts this share of duration-beads after the one before.",
+    "beads-fade": "Deprecated, for one release: A bead fades in over this first share of its run and out over the same last share.",
+    "duration-toast": "How long a toast stays, and the undo window it counts down in whole seconds (the source's 5). Wall time, not motion: it is never zeroed under reduced motion. Hover or focus on the toast holds it. Undo in a toast is a shortcut, never the only way back: the action stays reversible where its result went, so the window limits no function.",
+    "duration-wheel-latch": "Wheel events closer than this form one gesture; a gesture latches to one scroller (panorama rule 1b).",
+    "duration-tap-delay": "On touch, a tile presses only after this long without movement, so the start of a scroll never sinks it.",
+    "duration-busy-delay": "A loading or pending indicator appears only after this long, so fast answers never flicker. Wall time: reduced motion leaves it alone.",
+    "duration-busy-min": "Once a loading indicator shows, it stays at least this long, so it never flashes.",
+    "duration-tip-delay": "A tooltip shows after the pointer has rested this long on its control (at once on keyboard focus, never on touch). Moving on to the next control within this time after one hid shows its tip at once.",
+    "duration-long-press": "A touch held this long without moving opens a context menu, as a right click does.",
+    "duration-stale": "A live region with no update or heartbeat for this long is stale: it says so, and its values stop looking current.",
+    "duration-restore": "How long scrollState().restore() waits for content that renders after a navigation (a fetch on mount, streamed data) to put a saved scroll offset back; it gives up sooner when the user scrolls.",
+    "duration-type-ahead": "In a collection whose entries take focus, letters typed less than this apart form one prefix to jump to; after a pause a letter starts again. Wall time: reduced motion leaves it alone.",
+    "duration-level": "How long a level indicator (a value changed by a key: volume, brightness, zoom) stays after the last change, as a toast (toaster.level()) or in place of an app-bar control (indicate()). Shorter than a toast: it only confirms what the key just did, and each press starts it again. Wall time: reduced motion leaves it alone.",
+    "layer-sticky": "Sticky strips inside a place (the section pivot on a phone).",
+    "layer-appbar": "The bottom app bar.",
+    "layer-banner": "The status banner.",
+    "layer-toast": "The toast region, above the banner and the app bar.",
+    "layer-float": "Floating surfaces (menus, lists), above the toast region, in an implementation that stacks them by order among the app's layers. Not needed where the platform has a layer of its own for floating surfaces above everything (the web profile's popover top layer).",
+    "window-translucent-slight": "See-through windows, the slight step: the opacity of the whole window, its text included, over a blur of what lies behind. Here text-primary and text-contrast-high keep 4.5:1 on bg and surface over any colour behind, blended as stored sRGB values (docs/colour.md).",
+    "window-translucent-strong": "See-through windows, the strong step: as much as glass lets through. Only text-primary keeps 4.5:1 here (docs/colour.md).",
+    "bp-mobile": "Explicit design target width.",
+    "bp-sideways-scroll-min": "Below this, navigation and panoramas never scroll sideways — only vertically.",
+    "bp-short-height": "A viewport height. Up to this tall (400% zoom, a landscape phone) nothing sticks to the top: the status banner scrolls away with the page.",
+    "bp-desktop": "Explicit design target width.",
+    "bp-wide": "Explicit design target width.",
+    "bp-ultrawide": "Explicit design target width."
+  },
+  "deprecated": {
+    "font-weight-bold": "Read typography.weight.semibold instead.",
+    "font-size-xxs": "Read typography.size.meta instead.",
+    "font-size-xs": "Read typography.size.small instead.",
+    "font-size-s": "Read typography.size.body instead.",
+    "font-size-m": "Read typography.size.sub instead.",
+    "font-size-l": "Read typography.size.lead instead.",
+    "font-size-xl": "Read typography.size.lead instead.",
+    "font-size-group": "Read typography.size.lead instead.",
+    "font-size-xxl": "Read typography.size.title instead.",
+    "font-size-pivot-active": "Read typography.size.title instead.",
+    "font-size-nav-active": "Read typography.size.nav instead.",
+    "font-size-pivot-inactive": "Multiply typography.size.title by typography.scale.pivot instead.",
+    "font-size-nav-inactive": "Multiply typography.size.nav by typography.scale.pivot instead.",
+    "radius-s": "Rekta draws square corners: only a tile is eased (radius.tile). Draw 0.",
+    "radius-m": "Rekta draws square corners: only a tile is eased (radius.tile). Draw 0.",
+    "radius-l": "Rekta draws square corners: only a tile is eased (radius.tile). Draw 0.",
+    "duration-pivot-glide": "Read motion.duration.moderate instead: a whole view glides in the time a surface does, on ease-pivot-glide.",
+    "duration-pivot-size": "Read motion.duration.short instead: a title's size is a glide inside a control, on ease-base.",
+    "duration-float": "Read motion.duration.short instead: a floating surface is a small arrival, on ease-landing.",
+    "duration-beads": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Read motion.duration.busy for a busy line.",
+    "turnstile-angle": "Read motion.transform.turnstile-out-angle and turnstile-in-angle instead.",
+    "beads-track": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Read motion.busy.large-track for the large busy line.",
+    "beads-spacing": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Nothing replaces it: the large busy line is one segment.",
+    "beads-fade": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Nothing replaces it: the large busy line is one segment.",
+    "surface-2": "Read color.light.surface instead: hover is the hover veil (color.light.hover), never a second surface step.",
+    "status-info-soft": "A status in running text is its square and word on the ground (rk-tag): read color.light.status.info.full for the square; a fill that must stay for this release reads color.light.bg.",
+    "status-success-soft": "A status in running text is its square and word on the ground (rk-tag): read color.light.status.success.full for the square; a fill that must stay for this release reads color.light.bg.",
+    "status-warning-soft": "A status in running text is its square and word on the ground (rk-tag): read color.light.status.warning.full for the square; a fill that must stay for this release reads color.light.bg.",
+    "status-error-soft": "A status in running text is its square and word on the ground (rk-tag): read color.light.status.error.full for the square; a fill that must stay for this release reads color.light.bg.",
+    "row-height": "Read control-height instead: a row and a control are one height."
+  },
+  "hooks": {
+    "--rk-i": {
+      "writtenBy": "the page",
+      "readBy": "A tile's build-in order (0–3; a higher one goes with the fourth)."
+    },
+    "--rk-v": {
+      "writtenBy": "the page",
+      "readBy": "A meter's value, 0 to 1; a share of a .rk-shares bar, in any unit."
+    },
+    "--rk-titlebar-controls": {
+      "writtenBy": "a native shell",
+      "readBy": "Room kept at the title bar's end for the window's own buttons (140px by default) when data-rk-titlebar shows it."
+    },
+    "--rk-sec-w": {
+      "writtenBy": "the page",
+      "readBy": "A panorama section's width when sideways."
+    },
+    "--rk-split-w": {
+      "writtenBy": "the page, split()",
+      "readBy": "The width of a split's list pane; the handle writes it while dragged."
+    },
+    "--rk-banner-h": {
+      "writtenBy": "banner()",
+      "readBy": "scroll-padding, the sticky strip, toasts without anchor positioning."
+    },
+    "--rk-pivot-h": {
+      "writtenBy": "panorama()",
+      "readBy": "scroll-padding under a sticky section strip."
+    },
+    "--rk-toast-left": {
+      "writtenBy": "toaster(), or the page",
+      "readBy": "What is left of a toast's undo window, 1 to 0: the countdown line along the toast's foot."
+    },
+    "--rk-scrollbar": {
+      "writtenBy": "sheet()",
+      "readBy": "The root's right padding while a sheet is open: the scrollbar's room, so nothing behind shifts."
+    },
+    "--rk-stage-top": {
+      "writtenBy": "the page",
+      "readBy": "Where a wide facet row starts below the fixed chrome and the place's title block; the row fills the height under it."
+    },
+    "--rk-opener-h": {
+      "writtenBy": "the product",
+      "readBy": "The row height of a grid of opener tiles (docs/states.md): one tile unit when unset; a length below it, or 0, lowers the rows to what the tiles show."
+    },
+    "--rk-series-1": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code, 1 to 8, per theme (docs/data.md)."
+    },
+    "--rk-series-2": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    },
+    "--rk-series-3": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    },
+    "--rk-series-4": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    },
+    "--rk-series-5": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    },
+    "--rk-series-6": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    },
+    "--rk-series-7": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    },
+    "--rk-series-8": {
+      "writtenBy": "the product",
+      "readBy": "A domain colour code (docs/data.md)."
+    }
+  },
+  "fixed": {
+    "hairline": {
+      "px": 1,
+      "rule": "Parts a table's rows and a menu's groups, never the rows of a list, and, where glass is the ground, the app bar from the page, in text-contrast-low; a field's frame, a lifted item's edge and every edge forced colours keep are hairlines too.",
+      "see": "docs/principles.md#glossary"
+    },
+    "stroke": {
+      "px": 2,
+      "rule": "The heavier line that is a control's own shape: a button's frame under more contrast, a check box, a toggle's track, a segment, an error's frame, a tick, a handle in use, a status tile's frame under more contrast, a legend's line.",
+      "see": "docs/principles.md#words-shapes-and-motion-are-the-controls"
+    },
+    "focus-ring": {
+      "px": 2,
+      "rule": "The keyboard focus ring's width, in focus (the accent, ink by default), on every control.",
+      "see": "docs/accessibility.md#focus-on-fills"
+    },
+    "focus-ring-offset": {
+      "px": 2,
+      "rule": "The ring stands this far off the control; inside a row, a list or anything clipped at its edge it stands as far inside instead.",
+      "see": "docs/accessibility.md#focus-on-fills"
+    },
+    "focus-ring-offset-wide": {
+      "px": 4,
+      "rule": "The ring's distance where the control's own edge or mark would touch it: an error summary, a chart, a selected row filled with the accent.",
+      "see": "docs/accessibility.md#focus-on-fills"
+    },
+    "focus-ring-reach": {
+      "px": 6,
+      "rule": "What a container that clips leaves free at its edge, so a child's ring is never cut.",
+      "see": "docs/accessibility.md#focus-on-fills",
+      "derived": "focus-ring + focus-ring-offset-wide"
+    },
+    "focus-ring-inset-tile": {
+      "px": 5,
+      "rule": "On a tile the ring stands inside its fill, in the tile's text colour, so it shows on every fill and the gap between tiles stays clear.",
+      "see": "docs/accessibility.md#focus-on-fills"
+    },
+    "focus-ring-inset-toast-action": {
+      "px": 10,
+      "rule": "On a toast's action the ring stands inside the action, clear of the toast's edge, which clips.",
+      "see": "docs/states.md#pending-actions"
+    },
+    "month-today-inset": {
+      "px": 3,
+      "rule": "Today's 1px frame stands inside its day's cell, so a focus ring on the cell stays apart from it.",
+      "see": "docs/forms.md#a-month-to-look-at"
+    },
+    "link-underline": {
+      "px": 1,
+      "rule": "A link's underline; it doubles while hovered.",
+      "see": "docs/typography.md#weight-and-case"
+    },
+    "link-underline-hover": {
+      "px": 2,
+      "rule": "A hovered link's underline.",
+      "see": "docs/typography.md#weight-and-case"
+    },
+    "link-underline-offset": {
+      "px": 3,
+      "rule": "How far a link's underline stands below the text.",
+      "see": "docs/typography.md#weight-and-case"
+    },
+    "busy-line": {
+      "px": 2,
+      "rule": "The working line along a region's top or under a pending button.",
+      "see": "docs/states.md#pending-actions"
+    },
+    "pending-line-below": {
+      "px": 6,
+      "rule": "A pending button's line runs this far below the button.",
+      "see": "docs/states.md#pending-actions"
+    },
+    "toast-countdown-line": {
+      "px": 2,
+      "rule": "The line along an undo toast's foot that shrinks as the undo window runs out.",
+      "see": "docs/states.md#pending-actions"
+    },
+    "spark-wipe-overhang": {
+      "px": 2,
+      "rule": "A sparkline draws in under a wipe that reaches this far past its box, so the 2px stroke is never clipped.",
+      "see": "docs/data.md#sparklines"
+    },
+    "tag-square": {
+      "px": 8,
+      "rule": "The square before a status word: a tag, a destructive button, a field's error, an error summary, an age gone stale, a failed empty state, the live pulse, a refusal under a cell.",
+      "see": "docs/colour.md#status-vocabulary"
+    },
+    "tag-square-edge": {
+      "px": 1,
+      "rule": "A tag's square keeps an edge in the words' colour where its fill could sink into the ground: in an ink toast, in a selected row.",
+      "see": "docs/colour.md#status-vocabulary"
+    },
+    "mark-gap": {
+      "px": 6,
+      "rule": "Between a mark or an icon and its word: a tag, a legend key, a sort arrow, a control in the app bar.",
+      "see": "docs/colour.md#status-vocabulary"
+    },
+    "icon": {
+      "px": 20,
+      "rule": "An icon's box, on its 20 × 20 grid; a picture icon, a check box, a grip, a tree's twisty and the room an icon keeps in a menu take the same box.",
+      "see": "docs/shell.md#icons"
+    },
+    "icon-small": {
+      "px": 16,
+      "rule": "A smaller icon box, where an icon stands inside a field or beside small words: search, a date field's picker, a crumb, a back row.",
+      "see": "docs/shell.md#icons"
+    },
+    "check-box-half": {
+      "px": 10,
+      "rule": "Half the check box, to centre its tick on the label's line.",
+      "see": "docs/forms.md#inputs",
+      "derived": "icon / 2"
+    },
+    "check-box-press": {
+      "px": 4,
+      "rule": "A check box or radio being pressed shows the hover tint this far around it.",
+      "see": "docs/forms.md#inputs"
+    },
+    "radio-dot": {
+      "px": 4.5,
+      "rule": "Deprecated, for one release: a chosen radio's dot, as a radius; its edge softens over the next pixel.",
+      "see": "docs/forms.md#inputs"
+    },
+    "radio-dot-edge": {
+      "px": 5.5,
+      "rule": "Deprecated, for one release: where a chosen radio's dot has faded out.",
+      "see": "docs/forms.md#inputs",
+      "derived": "radio-dot + 1"
+    },
+    "chevron": {
+      "px": 6,
+      "rule": "A chevron drawn from two lines: a menu item with a second level, a back row, a tree's twisty; set in the twisty's box this far from its corner.",
+      "see": "docs/collections.md#tree"
+    },
+    "chevron-stroke": {
+      "px": 1.6,
+      "rule": "A drawn chevron's line, the icons' stroke.",
+      "see": "docs/shell.md#icons"
+    },
+    "chevron-nudge": {
+      "px": 2,
+      "rule": "A menu's chevron moves this far towards the side it points away from, so its point lines up with the words.",
+      "see": "docs/states.md#floating-surfaces"
+    },
+    "twisty-open-nudge": {
+      "px": 1,
+      "rule": "An open tree branch's chevron moves this far down and along as it turns, so it stays centred.",
+      "see": "docs/collections.md#tree"
+    },
+    "tick-width": {
+      "px": 10,
+      "rule": "A checkmark's long side, before it is turned 45°: one size for a selection's and a combobox option's.",
+      "see": "docs/collections.md#selection"
+    },
+    "tick-height": {
+      "px": 6,
+      "rule": "A checkmark's short side, before it is turned; a combobox option's tick the same.",
+      "see": "docs/collections.md#selection"
+    },
+    "tick-raise": {
+      "px": 5,
+      "rule": "A row's checkmark is raised this far from the middle of the row, so the turned mark sits on it.",
+      "see": "docs/collections.md#selection"
+    },
+    "tick-lift": {
+      "px": 3,
+      "rule": "In a check column the checkmark stands this far above the cell's foot.",
+      "see": "docs/collections.md#selection"
+    },
+    "option-tick-raise": {
+      "px": 3,
+      "rule": "A combobox option's tick is raised this far, so the turned mark sits on the line.",
+      "see": "docs/forms.md#inputs"
+    },
+    "option-tick-gap": {
+      "px": 2,
+      "rule": "Between a combobox option's tick and its words, beside the gap of the row.",
+      "see": "docs/forms.md#inputs"
+    },
+    "check-lead": {
+      "px": 14,
+      "rule": "The room before a selectable row's words for its checkmark, and a table's check column.",
+      "see": "docs/collections.md#selection"
+    },
+    "error-list-indent": {
+      "px": 14,
+      "rule": "An error summary's list stands in by a tag's square and its gap, under the words.",
+      "see": "docs/forms.md#check-late-correct-early",
+      "derived": "tag-square + mark-gap"
+    },
+    "error-list-gap": {
+      "px": 2,
+      "rule": "Between two errors in a summary's list.",
+      "see": "docs/forms.md#check-late-correct-early"
+    },
+    "legend-line-length": {
+      "px": 14,
+      "rule": "A chart legend's key for a line series.",
+      "see": "docs/data.md#charts"
+    },
+    "legend-box": {
+      "px": 10,
+      "rule": "A chart legend's key for a bar or area series.",
+      "see": "docs/data.md#charts"
+    },
+    "sort-arrow": {
+      "px": 4,
+      "rule": "A sorted column's triangle, drawn by borders so forced colours keep it.",
+      "see": "docs/collections.md#table"
+    },
+    "field-text-floor": {
+      "px": 16,
+      "rule": "A field's text is never smaller under a coarse pointer, so a phone does not zoom into it.",
+      "see": "docs/forms.md#fields"
+    },
+    "field-padding": {
+      "px": 12,
+      "rule": "A field's inner room at its sides.",
+      "see": "docs/forms.md#fields"
+    },
+    "field-padding-error": {
+      "px": 11,
+      "rule": "A field in error keeps its text in place while its frame grows from 1 to 2px.",
+      "see": "docs/forms.md#fields",
+      "derived": "field-padding - (stroke - hairline)"
+    },
+    "textarea-padding-block": {
+      "px": 10,
+      "rule": "A text area's inner room above and below.",
+      "see": "docs/forms.md#fields"
+    },
+    "textarea-min-height": {
+      "px": 88,
+      "rule": "A text area is at least this tall: room for three lines.",
+      "see": "docs/forms.md#fields"
+    },
+    "field-button": {
+      "px": 36,
+      "rule": "The room at a select's or a combobox's end for its chevron, and the combobox's button.",
+      "see": "docs/forms.md#inputs"
+    },
+    "combo-padding-end": {
+      "px": 40,
+      "rule": "A combobox's text ends this far from its edge, before the button.",
+      "see": "docs/forms.md#inputs"
+    },
+    "field-chevron-near": {
+      "px": 14,
+      "rule": "A field's chevron: its first arm, from the edge of its room.",
+      "see": "docs/forms.md#inputs"
+    },
+    "field-chevron-far": {
+      "px": 18,
+      "rule": "A field's chevron: its second arm, from the edge of its room.",
+      "see": "docs/forms.md#inputs"
+    },
+    "field-chevron-arm-width": {
+      "px": 4,
+      "rule": "A field's chevron: each arm's width.",
+      "see": "docs/forms.md#inputs"
+    },
+    "field-chevron-arm-height": {
+      "px": 6,
+      "rule": "A field's chevron: each arm's height.",
+      "see": "docs/forms.md#inputs"
+    },
+    "field-chevron-half-line": {
+      "px": 0.55,
+      "rule": "A field's chevron is drawn as a line this far either side of its middle.",
+      "see": "docs/forms.md#inputs"
+    },
+    "field-chevron-edge": {
+      "px": 1.05,
+      "rule": "Where a field's chevron line has faded out, for an even edge.",
+      "see": "docs/forms.md#inputs",
+      "derived": "field-chevron-half-line + 0.5"
+    },
+    "date-picker-padding": {
+      "px": 2,
+      "rule": "Room around a date field's picker icon.",
+      "see": "docs/forms.md#inputs"
+    },
+    "toggle-width": {
+      "px": 46,
+      "rule": "A toggle's track.",
+      "see": "docs/forms.md#inputs"
+    },
+    "toggle-height": {
+      "px": 22,
+      "rule": "A toggle's track.",
+      "see": "docs/forms.md#inputs"
+    },
+    "toggle-inset": {
+      "px": 2,
+      "rule": "Between a toggle's frame and its fill; its thumb reaches over the frame by the same.",
+      "see": "docs/forms.md#inputs"
+    },
+    "toggle-thumb": {
+      "px": 12,
+      "rule": "A toggle's thumb, the full height of the track.",
+      "see": "docs/forms.md#inputs"
+    },
+    "toggle-fill-gap": {
+      "px": 14,
+      "rule": "An on toggle's fill stops short of the thumb by this much.",
+      "see": "docs/forms.md#inputs",
+      "derived": "toggle-thumb + toggle-inset"
+    },
+    "toggle-travel": {
+      "px": 34,
+      "rule": "How far the thumb moves when the toggle turns on.",
+      "see": "docs/forms.md#inputs",
+      "derived": "toggle-width - toggle-thumb"
+    },
+    "slider-track": {
+      "px": 6,
+      "rule": "A slider's track.",
+      "see": "docs/forms.md#inputs"
+    },
+    "slider-thumb-width": {
+      "px": 10,
+      "rule": "A slider's thumb, an ink bar.",
+      "see": "docs/forms.md#inputs"
+    },
+    "slider-thumb-height": {
+      "px": 24,
+      "rule": "A slider's thumb, an ink bar.",
+      "see": "docs/forms.md#inputs"
+    },
+    "slider-thumb-raise": {
+      "px": 9,
+      "rule": "The thumb is centred on the track.",
+      "see": "docs/forms.md#inputs",
+      "derived": "(slider-thumb-height - slider-track) / 2"
+    },
+    "segment-overlap": {
+      "px": 2,
+      "rule": "Neighbouring segments share one frame.",
+      "see": "docs/forms.md#inputs",
+      "derived": "stroke"
+    },
+    "cell-edit-inset": {
+      "px": 2,
+      "rule": "A table cell being edited keeps this much room above and below its field.",
+      "see": "docs/collections.md#columns-and-editing"
+    },
+    "cell-edit-shrink": {
+      "px": 6,
+      "rule": "A cell's field is this much lower than the row, so the row keeps its height.",
+      "see": "docs/collections.md#columns-and-editing",
+      "derived": "2 × cell-edit-inset + stroke"
+    },
+    "cell-error-gap": {
+      "px": 2,
+      "rule": "A refusal under a cell stands this far below it.",
+      "see": "docs/collections.md#columns-and-editing"
+    },
+    "handle-width": {
+      "px": 9,
+      "rule": "A column's or a split's handle: the target around its 1px line.",
+      "see": "docs/collections.md#split-view"
+    },
+    "handle-half": {
+      "px": 4,
+      "rule": "A handle stands half over each side of its line.",
+      "see": "docs/collections.md#split-view",
+      "derived": "(handle-width - hairline) / 2"
+    },
+    "progress": {
+      "px": 4,
+      "rule": "A progress bar, and the meter in a level indicator.",
+      "see": "docs/data.md#progress"
+    },
+    "meter": {
+      "px": 6,
+      "rule": "A meter.",
+      "see": "docs/data.md#meters"
+    },
+    "share-gap": {
+      "px": 2,
+      "rule": "Between the parts of a bar of shares, and the narrowest a part gets.",
+      "see": "docs/data.md#shares-of-a-whole"
+    },
+    "dot": {
+      "px": 4,
+      "rule": "One of the dots that run while a wait blocks the screen, and their line.",
+      "see": "docs/data.md#progress"
+    },
+    "dots-rest-step": {
+      "px": 10,
+      "rule": "Under reduced motion the dots stand still in the middle, this far apart.",
+      "see": "docs/data.md#progress"
+    },
+    "dots-rest-start": {
+      "px": 22,
+      "rule": "Under reduced motion the first dot stands this far before the middle.",
+      "see": "docs/data.md#progress",
+      "derived": "(4 × dots-rest-step + dot) / 2"
+    },
+    "bead": {
+      "px": 6,
+      "rule": "Deprecated, for one release: one of the beads that cross the middle while a long wait holds the screen.",
+      "see": "docs/data.md#progress"
+    },
+    "beads-rest-step": {
+      "px": 12,
+      "rule": "Deprecated, for one release: under reduced motion the beads stand still in the middle, this far apart.",
+      "see": "docs/data.md#progress"
+    },
+    "beads-rest-start": {
+      "px": 15,
+      "rule": "Deprecated, for one release: under reduced motion the first bead stands this far before the middle.",
+      "see": "docs/data.md#progress",
+      "derived": "(2 × beads-rest-step + bead) / 2"
+    },
+    "tile-padding": {
+      "px": 12,
+      "rule": "A tile's inner room, and its status word's distance from the trailing edge.",
+      "see": "docs/tiles.md#tile-content-patterns"
+    },
+    "tile-word-top": {
+      "px": 10,
+      "rule": "A tile's status word stands this far from its top.",
+      "see": "docs/tiles.md#full-colour-status-tiles"
+    },
+    "appbar-control": {
+      "px": 48,
+      "rule": "A control in the app bar is at least this wide and tall.",
+      "see": "docs/navigation.md#app-bar"
+    },
+    "appbar-control-padding": {
+      "px": 10,
+      "rule": "A control in the app bar keeps this much room at its sides.",
+      "see": "docs/navigation.md#app-bar"
+    },
+    "appbar-place-gap": {
+      "px": 2,
+      "rule": "A place in the compact bar stacks its icon and word this close, with this much room at its sides; “more” stacks the same.",
+      "see": "docs/navigation.md#places-in-the-bar-compact"
+    },
+    "appbar-status-gap": {
+      "px": 4,
+      "rule": "The live state in the compact bar stacks its mark and word this far apart.",
+      "see": "docs/navigation.md#places-in-the-bar-compact"
+    },
+    "glass-blur": {
+      "px": 12,
+      "rule": "How far glass blurs what lies behind it.",
+      "see": "docs/colour.md#text-on-glass"
+    },
+    "shading-blur": {
+      "px": 4,
+      "rule": "How far the shading behind a sheet or the recent stack blurs what lies behind it.",
+      "see": "docs/states.md#layers"
+    },
+    "titlebar-height": {
+      "px": 36,
+      "rule": "A title bar drawn by the app, where the system says nothing.",
+      "see": "docs/shell.md#title-bar"
+    },
+    "titlebar-control-width": {
+      "px": 32,
+      "rule": "A control in a title bar is at least this wide.",
+      "see": "docs/shell.md#title-bar"
+    },
+    "titlebar-control-height": {
+      "px": 28,
+      "rule": "A control in a title bar is at least this tall.",
+      "see": "docs/shell.md#title-bar"
+    },
+    "titlebar-buttons-room": {
+      "px": 140,
+      "rule": "Room at a title bar's end for the system's window buttons, until the system says how much (--rk-titlebar-controls).",
+      "see": "docs/shell.md#title-bar"
+    },
+    "tip-padding-block": {
+      "px": 4,
+      "rule": "A tooltip's inner room above and below; a refusal under a cell is drawn the same.",
+      "see": "docs/navigation.md#tooltips"
+    },
+    "tip-max-width": {
+      "px": 320,
+      "rule": "A tooltip, or a refusal under a cell, is at most this wide.",
+      "see": "docs/navigation.md#tooltips"
+    },
+    "float-shift": {
+      "px": 4,
+      "rule": "A tooltip and a refusal arrive from this far towards their control.",
+      "see": "docs/motion.md"
+    },
+    "float-min-width": {
+      "px": 192,
+      "rule": "A floating surface is at least this wide.",
+      "see": "docs/states.md#floating-surfaces"
+    },
+    "float-max": {
+      "px": 384,
+      "rule": "A floating surface is at most this wide and this tall.",
+      "see": "docs/states.md#floating-surfaces"
+    },
+    "menu-check": {
+      "px": 10,
+      "rule": "A menu's check or radio box, with a hairline; beside icons it keeps an icon's room, the box and as much again after it.",
+      "see": "docs/states.md#floating-surfaces"
+    },
+    "palette-width": {
+      "px": 640,
+      "rule": "The palette is at most this wide.",
+      "see": "docs/navigation.md#go-to"
+    },
+    "palette-max-height": {
+      "px": 448,
+      "rule": "The palette is at most this tall.",
+      "see": "docs/navigation.md#go-to"
+    },
+    "sheet-width": {
+      "px": 512,
+      "rule": "A sheet is at most this wide.",
+      "see": "docs/forms.md#a-form-in-a-sheet"
+    },
+    "toast-max-width": {
+      "px": 512,
+      "rule": "A toast is at most this wide in a sideways window.",
+      "see": "docs/states.md#pending-actions"
+    },
+    "live-more-padding": {
+      "px": 2,
+      "rule": "The quiet button that says how many updates wait keeps this much room above and below.",
+      "see": "docs/live.md#the-live-contract"
+    },
+    "stacked-cell-gap": {
+      "px": 2,
+      "rule": "A table row stacked in a narrow window keeps its cells this close.",
+      "see": "docs/collections.md#table"
+    },
+    "grip": {
+      "px": 24,
+      "rule": "A grip to order by hand is this wide.",
+      "see": "docs/collections.md#ordering-by-hand"
+    },
+    "search-icon-start": {
+      "px": 10,
+      "rule": "The search field's icon stands this far from its start.",
+      "see": "docs/collections.md#search-and-filters"
+    },
+    "search-text-start": {
+      "px": 32,
+      "rule": "The search field's text starts after its icon.",
+      "see": "docs/collections.md#search-and-filters",
+      "derived": "search-icon-start + icon-small + mark-gap"
+    },
+    "search-basis": {
+      "px": 224,
+      "rule": "A search field starts from this width in a row of filters.",
+      "see": "docs/collections.md#search-and-filters"
+    },
+    "search-max-width": {
+      "px": 384,
+      "rule": "A search field is at most this wide.",
+      "see": "docs/collections.md#search-and-filters"
+    },
+    "reason-basis": {
+      "px": 192,
+      "rule": "A disabled control's reason, beside its actions, starts from this width and wraps below them when there is less.",
+      "see": "docs/forms.md#disabled-controls-say-why"
+    },
+    "drop-min-height": {
+      "px": 120,
+      "rule": "A drop area is at least this tall.",
+      "see": "docs/forms.md#inputs"
+    },
+    "visually-hidden": {
+      "px": 1,
+      "rule": "What only a screen reader reads keeps a box this small, never none.",
+      "see": "docs/accessibility.md#keyboard-first"
+    },
+    "row-arrive": {
+      "px": 6,
+      "rule": "A new row arrives from this far above; a new tile rises this far.",
+      "see": "docs/motion.md"
+    },
+    "row-leave": {
+      "px": 12,
+      "rule": "A leaving row drifts this far towards its trailing edge.",
+      "see": "docs/motion.md"
+    },
+    "toast-travel": {
+      "px": 12,
+      "rule": "A toast arrives from this far towards its edge.",
+      "see": "docs/motion.md"
+    },
+    "mode-change-rise": {
+      "px": 12,
+      "rule": "The app bar's commands rise this far when it acts on a selection, and back.",
+      "see": "docs/motion.md"
+    },
+    "message-drop": {
+      "px": 8,
+      "rule": "A message in place and a banner arrive from this far above.",
+      "see": "docs/motion.md"
+    },
+    "sheet-drop": {
+      "px": 16,
+      "rule": "A sheet arrives from this far above, and leaves back up the same way.",
+      "see": "docs/motion.md"
+    },
+    "press-slop-mouse": {
+      "px": 4,
+      "rule": "A press by mouse is given up once the pointer moves further.",
+      "see": "docs/tiles.md#press"
+    },
+    "press-slop-touch": {
+      "px": 8,
+      "rule": "A press by finger is given up once it moves further; a long press and a row dragged away the same.",
+      "see": "docs/tiles.md#press"
+    },
+    "drag-start": {
+      "px": 4,
+      "rule": "A grip's drag starts once the pointer has moved this far up or down.",
+      "see": "docs/collections.md#ordering-by-hand"
+    },
+    "menu-follow-slop": {
+      "px": 2,
+      "rule": "A context menu closes once what it belongs to moves further than this.",
+      "see": "docs/collections.md#context-menus"
+    },
+    "menu-from-keys-x": {
+      "px": 24,
+      "rule": "A context menu opened by the keys stands this far into its item, or at its middle if narrower.",
+      "see": "docs/collections.md#context-menus"
+    },
+    "menu-from-keys-y": {
+      "px": 32,
+      "rule": "A context menu opened by the keys stands this far below its item's top, or at its foot if lower.",
+      "see": "docs/collections.md#context-menus"
+    },
+    "wheel-line": {
+      "px": 16,
+      "rule": "A wheel that counts in lines moves this far per line.",
+      "see": "docs/layout.md#sideways-scrolling-by-mouse-wheel"
+    },
+    "column-min-width": {
+      "px": 48,
+      "rule": "A column dragged narrower stops here.",
+      "see": "docs/collections.md#columns-and-editing"
+    },
+    "chart-height": {
+      "px": 220,
+      "rule": "A chart's height unless the product gives one.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-min-width": {
+      "px": 240,
+      "rule": "A chart is never drawn narrower.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-ends-min-width": {
+      "px": 480,
+      "rule": "Two lines and more carry their names at their ends only on a chart at least this wide.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-inset": {
+      "px": 8,
+      "rule": "The room above the plot, and at its end where no line carries its name.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-axis-gap": {
+      "px": 10,
+      "rule": "The room the value axis keeps beside its longest tick label.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-tick-label-gap": {
+      "px": 8,
+      "rule": "A tick label ends this far before the plot.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-end-label-room": {
+      "px": 14,
+      "rule": "The room beyond the longest end label, at the plot's end.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-end-label-gap": {
+      "px": 6,
+      "rule": "A line's name stands this far past its end.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-end-label-clash": {
+      "px": 14,
+      "rule": "End labels nearer to each other than this would collide; then no line carries its name and the legend names them.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-axis-room": {
+      "px": 24,
+      "rule": "The room below the plot for the category labels.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-label-baseline": {
+      "px": 6,
+      "rule": "The category labels stand this far above the chart's foot.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-label-gap": {
+      "px": 12,
+      "rule": "The least room between two category labels; labels that would come nearer are thinned out.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-bar-min": {
+      "px": 2,
+      "rule": "A bar is never narrower.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-bar-max": {
+      "px": 24,
+      "rule": "A bar is never wider.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-bar-gap": {
+      "px": 2,
+      "rule": "Between bars of one category.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-band-gap": {
+      "px": 4,
+      "rule": "Between the bars of neighbouring categories, at the least.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-bar-min-height": {
+      "px": 1,
+      "rule": "A bar is never lower, so a value of nearly nothing still shows.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-peak-label-gap": {
+      "px": 6,
+      "rule": "A bar chart's peak value stands this far above its bar.",
+      "see": "docs/data.md#charts"
+    },
+    "chart-marker": {
+      "px": 4,
+      "rule": "The marker on a line under the pointer, as a radius: 8px across.",
+      "see": "docs/data.md#charts"
+    }
+  },
+  "sound": {
+    "base": 587,
+    "partials": [
+      [
+        1,
+        0.75
+      ],
+      [
+        2,
+        0.18
+      ],
+      [
+        3,
+        0.05
+      ]
+    ],
+    "peak": 0.5,
+    "floor": 0.0001,
+    "attack": 6,
+    "decay": 400,
+    "longest": 1000,
+    "figures": {
+      "notification": {
+        "reason": "arrival",
+        "notes": [
+          [
+            0,
+            1
+          ],
+          [
+            150,
+            1.5
+          ]
+        ]
+      },
+      "critical": {
+        "reason": "arrival",
+        "notes": [
+          [
+            0,
+            1
+          ],
+          [
+            150,
+            1.5
+          ],
+          [
+            450,
+            1
+          ],
+          [
+            600,
+            1.5
+          ]
+        ]
+      },
+      "refusal": {
+        "reason": "refusal",
+        "notes": [
+          [
+            0,
+            0.75
+          ],
+          [
+            100,
+            0.75
+          ]
+        ]
+      },
+      "volume": {
+        "reason": "answer",
+        "notes": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "screenshot": {
+        "reason": "answer",
+        "notes": [
+          [
+            0,
+            2
+          ],
+          [
+            60,
+            2
+          ]
+        ]
+      }
+    },
+    "silence": {
+      "notification": {
+        "calm": 1,
+        "music": 0.4,
+        "call": 0,
+        "do-not-disturb": 0,
+        "full-screen": 0,
+        "locked": 0
+      },
+      "critical": {
+        "calm": 1,
+        "music": 1,
+        "call": 0.4,
+        "do-not-disturb": 1,
+        "full-screen": 1,
+        "locked": 0
+      },
+      "refusal": {
+        "calm": 1,
+        "music": 1,
+        "call": 0.4,
+        "do-not-disturb": 1,
+        "full-screen": 1,
+        "locked": 0
+      },
+      "volume": {
+        "calm": 1,
+        "music": 1,
+        "call": 1,
+        "do-not-disturb": 1,
+        "full-screen": 1,
+        "locked": 1
+      }
+    }
+  },
+  "accents": {
+    "ink": {
+      "description": "The default: the theme's text colour, with the ground on it. Picked by name, it wins over a product's own accent.",
+      "light": {
+        "accent": "#1f1a14",
+        "on-accent": "#faf8f4"
+      },
+      "dark": {
+        "accent": "#f5f1ea",
+        "on-accent": "#1b1916"
+      },
+      "light-contrast": {
+        "accent": "#1f1a14",
+        "on-accent": "#faf8f4"
+      },
+      "dark-contrast": {
+        "accent": "#f5f1ea",
+        "on-accent": "#1b1916"
+      },
+      "black": {
+        "accent": "#f5f1ea",
+        "on-accent": "#000000"
+      },
+      "black-contrast": {
+        "accent": "#f5f1ea",
+        "on-accent": "#000000"
+      },
+      "dusk-light": {
+        "accent": "#10181c",
+        "on-accent": "#f5f9fc"
+      },
+      "dusk-dark": {
+        "accent": "#faefef",
+        "on-accent": "#0e1a21"
+      },
+      "dusk-light-contrast": {
+        "accent": "#10181c",
+        "on-accent": "#f5f9fc"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#faefef",
+        "on-accent": "#0e1a21"
+      },
+      "dusk-black": {
+        "accent": "#faefef",
+        "on-accent": "#000000"
+      },
+      "dusk-black-contrast": {
+        "accent": "#faefef",
+        "on-accent": "#000000"
+      }
+    },
+    "teal": {
+      "description": "Between success and info. Dark text on it in light and dark; under more contrast a deep teal with white in light.",
+      "light": {
+        "accent": "#009694",
+        "on-accent": "#010205"
+      },
+      "dark": {
+        "accent": "#00aba9",
+        "on-accent": "#0e0e12"
+      },
+      "light-contrast": {
+        "accent": "#005f5e",
+        "on-accent": "#ffffff"
+      },
+      "dark-contrast": {
+        "accent": "#0daeac",
+        "on-accent": "#0e0e12"
+      },
+      "black": {
+        "accent": "#00aba9",
+        "on-accent": "#0e0e12"
+      },
+      "black-contrast": {
+        "accent": "#0daeac",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light": {
+        "accent": "#009694",
+        "on-accent": "#010205"
+      },
+      "dusk-dark": {
+        "accent": "#00aba9",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light-contrast": {
+        "accent": "#005f5e",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#0daeac",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black": {
+        "accent": "#00aba9",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black-contrast": {
+        "accent": "#0daeac",
+        "on-accent": "#0e0e12"
+      }
+    },
+    "steel": {
+      "description": "A blue grey, so low in chroma that it reads as grey beside info.",
+      "light": {
+        "accent": "#637586",
+        "on-accent": "#ffffff"
+      },
+      "dark": {
+        "accent": "#6c7e8f",
+        "on-accent": "#0e0e12"
+      },
+      "light-contrast": {
+        "accent": "#495a6a",
+        "on-accent": "#ffffff"
+      },
+      "dark-contrast": {
+        "accent": "#8d9fb1",
+        "on-accent": "#0e0e12"
+      },
+      "black": {
+        "accent": "#6c7e8f",
+        "on-accent": "#0e0e12"
+      },
+      "black-contrast": {
+        "accent": "#8d9fb1",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light": {
+        "accent": "#637586",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark": {
+        "accent": "#6c7e8f",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light-contrast": {
+        "accent": "#495a6a",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#8d9fb1",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black": {
+        "accent": "#6c7e8f",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black-contrast": {
+        "accent": "#8d9fb1",
+        "on-accent": "#0e0e12"
+      }
+    },
+    "violet": {
+      "description": "The furthest from every status, under colour blindness too.",
+      "light": {
+        "accent": "#65389f",
+        "on-accent": "#ffffff"
+      },
+      "dark": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "light-contrast": {
+        "accent": "#65389f",
+        "on-accent": "#ffffff"
+      },
+      "dark-contrast": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "black": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "black-contrast": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light": {
+        "accent": "#65389f",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light-contrast": {
+        "accent": "#65389f",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black-contrast": {
+        "accent": "#c2a7f4",
+        "on-accent": "#0e0e12"
+      }
+    },
+    "mauve": {
+      "description": "A greyed violet.",
+      "light": {
+        "accent": "#756089",
+        "on-accent": "#ffffff"
+      },
+      "dark": {
+        "accent": "#7e6892",
+        "on-accent": "#fbfcff"
+      },
+      "light-contrast": {
+        "accent": "#655078",
+        "on-accent": "#ffffff"
+      },
+      "dark-contrast": {
+        "accent": "#aa93c0",
+        "on-accent": "#0e0e12"
+      },
+      "black": {
+        "accent": "#7e6892",
+        "on-accent": "#fbfcff"
+      },
+      "black-contrast": {
+        "accent": "#aa93c0",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light": {
+        "accent": "#756089",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark": {
+        "accent": "#7e6892",
+        "on-accent": "#fbfcff"
+      },
+      "dusk-light-contrast": {
+        "accent": "#655078",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#aa93c0",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black": {
+        "accent": "#7e6892",
+        "on-accent": "#fbfcff"
+      },
+      "dusk-black-contrast": {
+        "accent": "#aa93c0",
+        "on-accent": "#0e0e12"
+      }
+    },
+    "pink": {
+      "description": "Between violet and error; dark text on it in light and dark.",
+      "light": {
+        "accent": "#d556b4",
+        "on-accent": "#010205"
+      },
+      "dark": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "light-contrast": {
+        "accent": "#9e1c81",
+        "on-accent": "#ffffff"
+      },
+      "dark-contrast": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "black": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "black-contrast": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light": {
+        "accent": "#d556b4",
+        "on-accent": "#010205"
+      },
+      "dusk-dark": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light-contrast": {
+        "accent": "#9e1c81",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black-contrast": {
+        "accent": "#f472d0",
+        "on-accent": "#0e0e12"
+      }
+    },
+    "magenta": {
+      "description": "The nearest to error the rules allow: 27° of hue and 0.05 under deuteranopia apart.",
+      "light": {
+        "accent": "#d70473",
+        "on-accent": "#ffffff"
+      },
+      "dark": {
+        "accent": "#d90a74",
+        "on-accent": "#fbfcff"
+      },
+      "light-contrast": {
+        "accent": "#95004e",
+        "on-accent": "#ffffff"
+      },
+      "dark-contrast": {
+        "accent": "#ff9bbb",
+        "on-accent": "#0e0e12"
+      },
+      "black": {
+        "accent": "#d90a74",
+        "on-accent": "#fbfcff"
+      },
+      "black-contrast": {
+        "accent": "#ff9bbb",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-light": {
+        "accent": "#d70473",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark": {
+        "accent": "#d90a74",
+        "on-accent": "#fbfcff"
+      },
+      "dusk-light-contrast": {
+        "accent": "#95004e",
+        "on-accent": "#ffffff"
+      },
+      "dusk-dark-contrast": {
+        "accent": "#ff9bbb",
+        "on-accent": "#0e0e12"
+      },
+      "dusk-black": {
+        "accent": "#d90a74",
+        "on-accent": "#fbfcff"
+      },
+      "dusk-black-contrast": {
+        "accent": "#ff9bbb",
+        "on-accent": "#0e0e12"
+      }
+    }
+  }
+}

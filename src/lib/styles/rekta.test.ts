@@ -8,6 +8,7 @@ import { RELEASE_TAG, sha256, splitVendored, UPSTREAM } from '../../../scripts/s
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const vendoredFiles = {
 	'rekta.tokens.css': read('./rekta.tokens.css'),
+	'rekta.tokens.json': read('./rekta.tokens.json'),
 	'rekta.css': read('./rekta.css'),
 	'rekta.js': read('../rekta/rekta.js'),
 	'rekta.d.ts': read('../rekta/rekta.d.ts')
@@ -133,7 +134,10 @@ describe('tokens.css on top of rekta.tokens.css', () => {
 			)
 		);
 		expect(rektaBacked.length).toBeGreaterThan(25);
-		for (const [name, value] of rektaBacked) expect(value, name).toMatch(/^var\(--rk-[\w-]+\)$/);
+		// Since 0.7.0 an inactive title has no size of its own: it is the active size times the pivot scale.
+		const inactive = /^calc\(var\(--rk-font-size-(title|nav)\) \* var\(--rk-pivot-scale\)\)$/;
+		for (const [name, value] of rektaBacked)
+			expect(value.replace(inactive, 'var(--rk-pivot-scale)'), name).toMatch(/^var\(--rk-[\w-]+\)$/);
 	});
 
 	it('sets every Rekta duration to 0s under data-motion="off", by Rekta itself', () => {
@@ -163,5 +167,35 @@ describe('tokens.css on top of rekta.tokens.css', () => {
 			/\b10_?000\b/.test(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'))
 		);
 		expect(hardCoded).toEqual([]);
+	});
+});
+
+describe('what Rekta deprecated', () => {
+	// The JSON carries a provenance header like every vendored file, so the header is split off before parsing.
+	const { deprecated } = JSON.parse(splitVendored(vendoredFiles['rekta.tokens.json']).body) as {
+		deprecated: Record<string, string>;
+	};
+	// Markup that left is in no machine-readable list (Rekta's CHANGELOG, "Deprecated since 0.7.0").
+	const deprecatedMarkup = [
+		/\brk-tag--soft\b/,
+		/--_rk-soft\b/,
+		/\brk-dots--beads\b/,
+		/<label\b[^>]*\brk-switch\b(?:(?!<\/label>)[\s\S])*?<input\b[^>]*\btype=["']?radio\b/
+	];
+
+	function readers(patterns: RegExp[]): string[] {
+		return appSources().flatMap(({ file, text }) =>
+			patterns.filter((pattern) => pattern.test(text)).map((pattern) => `${file}: ${pattern.source}`)
+		);
+	}
+
+	it('is no token the app reads or overrides', () => {
+		const names = Object.keys(deprecated);
+		expect(names.length).toBeGreaterThan(20);
+		expect(readers(names.map((name) => new RegExp(`--rk-${name}(?![\\w-])`)))).toEqual([]);
+	});
+
+	it('is no class or markup the app uses', () => {
+		expect(readers(deprecatedMarkup)).toEqual([]);
 	});
 });

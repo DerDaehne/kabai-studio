@@ -82,7 +82,8 @@ const upstreamFiles = (tokens: string, components: string) => ({
 	'dist/rekta.tokens.css': tokens,
 	'dist/rekta.css': components,
 	'dist/rekta.js': 'script',
-	'dist/rekta.d.ts': 'declarations'
+	'dist/rekta.d.ts': 'declarations',
+	'dist/rekta.tokens.json': 'resolved'
 });
 
 describe('provenanceHeader', () => {
@@ -116,7 +117,8 @@ describe('buildAt', () => {
 				'rekta.tokens.css': 'tokens',
 				'rekta.css': 'components',
 				'rekta.js': 'script',
-				'rekta.d.ts': 'declarations'
+				'rekta.d.ts': 'declarations',
+				'rekta.tokens.json': 'resolved'
 			}
 		});
 	});
@@ -142,7 +144,7 @@ describe('buildAt', () => {
 
 describe('buildAt without a vendored output', () => {
 	it('is a one-line problem, not a stack trace', () => {
-		const { source } = fakeRekta(buildScript({ 'dist/rekta.tokens.css': 'tokens' }));
+		const { source } = fakeRekta(buildScript({ 'dist/rekta.tokens.css': 'tokens', 'dist/rekta.tokens.json': 'resolved' }));
 		expect(() => buildAt(clone(source), 'origin/HEAD')).toThrow(/wrote no dist\/rekta\.css/);
 	});
 
@@ -158,7 +160,8 @@ describe('check', () => {
 		'rekta.tokens.css': 'tokens',
 		'rekta.css': 'components',
 		'rekta.js': 'script',
-		'rekta.d.ts': 'declarations'
+		'rekta.d.ts': 'declarations',
+		'rekta.tokens.json': 'resolved'
 	} as const;
 
 	function pinnedRekta() {
