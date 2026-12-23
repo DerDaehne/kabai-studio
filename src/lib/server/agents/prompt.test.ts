@@ -22,12 +22,14 @@ const system: Actor = { kind: 'system' };
 
 type ProfileFields = PromptRun['profile'];
 const cloud: ProfileFields = {
+	executor: 'builtin',
 	model: 'any-cloud-model',
 	pool: 'cloud',
 	params: {},
 	extra_prompt: ''
 };
 const local: ProfileFields = { ...cloud, pool: 'local' };
+const coding: ProfileFields = { ...cloud, executor: 'acp', pool: 'runner:laptop' };
 
 /** A small board: STU-1 in work, waiting for STU-2 and blocking STU-3, with tasks, comments and a linked note. */
 function world() {
@@ -468,6 +470,81 @@ describe('variant and size', () => {
 				BASE_PROMPT.compact
 			)
 		).toBe(true);
+	});
+});
+
+describe('coding agent', () => {
+	/** The system prompt of a coding agent run on a new ticket in the step. */
+	function systemIn(step: Step) {
+		const w = world();
+		const column = board.columns(w.db, w.projectId).find((c) => c.step === step)!;
+		const ticketId = board.createTicket(w.db, user, w.projectId, {
+			title: `Ticket in ${step}`,
+			column_id: column.id
+		}).id;
+		return assemblePrompt(w.db, { ticketId, profile: coding }).system;
+	}
+
+	it.each(['refine', 'plan', 'implement', 'critique'] as const)(
+		'is told in %s to read the repository, to change files only when implementing and what to do when refused',
+		(step) => {
+			const system = systemIn(step);
+			expect(system).toMatchSnapshot();
+			expect(system.startsWith(BASE_PROMPT.coding)).toBe(true);
+			expect(system).toContain(
+				'Read the repository in any step; change files only in the implement step, and only inside the worktree.'
+			);
+			expect(system).toContain('Do not work around a refusal');
+			expect(system).toContain('Claim only what you really ran, with its real result.');
+			expect(system).not.toContain('no file, shell');
+			expect(system).not.toContain('Unverified: not compiled, run or tested');
+		}
+	);
+
+	it('is told to commit on the current branch with real check results and to leave the repository safe when implementing', () => {
+		const system = systemIn('implement');
+		expect(system).toContain('a commit on the current branch with the subject `<what> (<REF>)`');
+		expect(system).toContain('the real result of each check');
+		expect(system).toContain('Do not push');
+		expect(system).toContain('do not switch branches');
+		expect(system).toContain('do not use `git reset --hard` or `git clean`');
+		expect(system).toContain('stop every process you started');
+		expect(system).toContain('finish_step with blocked and say what was refused');
+	});
+
+	it('is told as a critic to bring evidence from the repository and to change and commit nothing', () => {
+		const system = systemIn('critique');
+		expect(system).toContain(
+			'evidence from the repository: a failing test or check with its output'
+		);
+		expect(system).toContain('Change no files and commit nothing.');
+		expect(system).not.toContain('evidence you can give from the board');
+	});
+
+	it('gets the coding base prompt whatever prompt variant the profile asks for', () => {
+		const w = world();
+		for (const prompt_variant of ['full', 'compact']) {
+			const { system } = assemble(w, { ...coding, params: { prompt_variant } });
+			expect(system.startsWith(BASE_PROMPT.coding)).toBe(true);
+		}
+	});
+
+	it('keeps the conventions and the handoff of the full base prompt within 1,200 tokens (characters / 4)', () => {
+		const conventions = (base: string) => base.slice(base.indexOf('## Conventions'));
+		expect(conventions(BASE_PROMPT.coding)).toBe(
+			conventions(BASE_PROMPT.full).replace('Do not explore.', 'Do not explore the board.')
+		);
+		expect(BASE_PROMPT.coding).toContain(HANDOFF_TEMPLATE);
+		expect(Math.ceil(BASE_PROMPT.coding.length / 4)).toBeLessThanOrEqual(1200);
+	});
+
+	it('is told every studio MCP tool by name', async () => {
+		const w = world();
+		const { tools } = (await asRunOf(w.db, w.parser, 'tools/list')) as {
+			tools: { name: string }[];
+		};
+		expect(tools.length).toBeGreaterThan(0);
+		for (const { name } of tools) expect(BASE_PROMPT.coding).toContain(`\`${name}\``);
 	});
 });
 

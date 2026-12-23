@@ -43,8 +43,19 @@ const RESEARCH_ROLE =
 	'Do: gather what the ticket asks about; search and read the notes first and keep to what the sources say. Do not write the final text yet. Deliver: your findings with their sources as the summary, and one task per criterion the draft must meet. Stop: finish_step with done. If a question stays open that you cannot answer, finish_step with blocked and ask it.';
 const DRAFT_ROLE =
 	'Do: write the result of the ticket from the research, as a note. Do not research again: gaps that matter go back. Deliver: the note, linked to the ticket, and every task ticked that it fulfils. Stop: finish_step with done. If the research lacks something the draft needs, finish_step with back and name it in the summary.';
-const CRITIQUE_ROLE =
-	'Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check the result against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence you can give from the board: the file and line, the quoted text, or a concrete input that contradicts a criterion, with the steps to repeat it; an opinion is not a finding. Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.';
+const critiqueRole = (subject: string, evidence: string, rule = '') =>
+	`Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check ${subject} against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence ${evidence}; an opinion is not a finding.${rule} Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.`;
+const CRITIQUE_ROLE = critiqueRole(
+	'the result',
+	'you can give from the board: the file and line, the quoted text, or a concrete input that contradicts a criterion, with the steps to repeat it'
+);
+const CODING_CRITIQUE_ROLE = critiqueRole(
+	'the changes on this branch',
+	'from the repository: a failing test or check with its output, or the file and line with a concrete input that contradicts a criterion, with the steps to repeat it',
+	' Change no files and commit nothing.'
+);
+const CODING_IMPLEMENT_ROLE =
+	"Do: carry out the task the ticket describes by changing files in the worktree, then run the project's checks. Do not refine: leave the description and the tasks as they are. Deliver: a commit on the current branch with the subject `<what> (<REF>)`, where <REF> is this ticket's reference, and the real result of each check in your handoff; then tick each task the result fulfils. Do not push, do not switch branches, do not use `git reset --hard` or `git clean`, and stop every process you started. Stop: finish_step with done once the work is committed. If you cannot commit, or cannot run a check a task needs, finish_step with blocked and say what was refused.";
 
 /**
  * The agent's role per step, the same in every variant that has the step. Backlog, acceptance and done have no agent
@@ -57,4 +68,11 @@ export const ROLES: Partial<Record<Step, string>> = {
 	draft: DRAFT_ROLE,
 	implement: IMPLEMENT_ROLE,
 	critique: CRITIQUE_ROLE
+};
+
+/** The roles of a coding agent: it implements and criticises in the repository, the other steps read the same. */
+export const CODING_ROLES: typeof ROLES = {
+	...ROLES,
+	implement: CODING_IMPLEMENT_ROLE,
+	critique: CODING_CRITIQUE_ROLE
 };

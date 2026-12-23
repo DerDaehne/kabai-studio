@@ -23,7 +23,7 @@ export type PromptRun = {
 	/** The run the prompt is for; one that continues another run gets that run's state. The prompt preview has no run. */
 	id?: number;
 	ticketId: number;
-	profile: Pick<Profile, 'model' | 'pool' | 'params' | 'extra_prompt'>;
+	profile: Pick<Profile, 'executor' | 'model' | 'pool' | 'params' | 'extra_prompt'>;
 };
 export type PromptOptions = {
 	/** Adds the rule that repository artifacts name the ticket only in the commit subject. */
@@ -110,12 +110,13 @@ export function assemblePrompt(
 	run: PromptRun,
 	opts: PromptOptions = {}
 ): AssembledPrompt {
+	const variant = variantOf(run.profile);
 	const context = {
-		...readContext(db, run.ticketId),
+		...readContext(db, run.ticketId, variant),
 		previous: run.id === undefined ? undefined : previousStateOf(db, run.id, opts.history ?? false),
 		answer: run.id === undefined ? undefined : uncollectedAnswer(db, run.ticketId)
 	};
-	const system = systemBlocks(context, run.profile, opts.override);
+	const system = systemBlocks(context, variant, run.profile, opts.override);
 	const candidates = CUTS.map((cut) =>
 		joined(system, userBlocks(context, cut, opts.publicRepository ?? false))
 	);
@@ -133,7 +134,7 @@ export function assemblePrompt(
 export const promptBudget = (profile: PromptRun['profile']) =>
 	Math.floor(PROMPT_SHARE_OF_CONTEXT * contextBudget(profile));
 
-function readContext(db: DatabaseSync, ticketId: number): Context {
+function readContext(db: DatabaseSync, ticketId: number, variant: PromptVariant): Context {
 	const t = board.ticket(db, ticketId);
 	const scope: ToolContext = { actor: { kind: 'agent' }, projectId: t.project_id, ticketId };
 	const fields = db
@@ -142,7 +143,7 @@ function readContext(db: DatabaseSync, ticketId: number): Context {
 	return {
 		...fields,
 		step: t.column_step,
-		contract: stepContract(t.column_step, board.columns(db, t.project_id)),
+		contract: stepContract(t.column_step, board.columns(db, t.project_id), variant),
 		ref: t.ref,
 		type: t.type,
 		docsRequired: t.docs_required === 1,
@@ -184,19 +185,26 @@ function joined(systemBlocks: Block[], userBlocks: Block[]): AssembledPrompt {
 }
 
 /** The override comes last, so that "the last instruction wins" holds for small models too. */
-function systemBlocks(context: Context, profile: PromptRun['profile'], runOverride = ''): Block[] {
+function systemBlocks(
+	context: Context,
+	variant: PromptVariant,
+	profile: PromptRun['profile'],
+	runOverride = ''
+): Block[] {
 	const override = [profile.extra_prompt, runOverride]
 		.map((text) => text.trim())
 		.filter(Boolean)
 		.join('\n\n');
 	return [
-		block('base', BASE_PROMPT[variantOf(profile)]),
+		block('base', BASE_PROMPT[variant]),
 		block('role', context.contract),
 		block('override', override && `## Override — takes precedence\n${override}`)
 	];
 }
 
 function variantOf(profile: PromptRun['profile']): PromptVariant {
+	// a coding agent has files and a shell, whatever its profile asks for
+	if (profile.executor === 'acp') return 'coding';
 	const requested = profile.params.prompt_variant;
 	if (requested === 'full' || requested === 'compact') return requested;
 	return profile.pool === 'local' ? 'compact' : 'full';

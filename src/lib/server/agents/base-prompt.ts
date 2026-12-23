@@ -1,6 +1,6 @@
 // Static prompt texts. Their size is guarded by tests: small local models pay for every token on every step.
 
-export type PromptVariant = 'full' | 'compact';
+export type PromptVariant = 'full' | 'compact' | 'coding';
 
 export const HANDOFF_TEMPLATE = `Handoff, at most 25 lines:
 Summary: what changed and why, in one or two sentences.
@@ -13,14 +13,27 @@ Next: the next concrete step for whoever continues.`;
 const WORDS_THE_HUMAN_SEES =
 	'Shown to the human as: `critique` = review („Prüfen“), `acceptance` = approval („Freigabe“), run = run („Durchlauf“). Use these words in comments.';
 
-const FULL = `You are an agent working one ticket on a kanban board. Your step below says what to do; this part says how.
+const STUDIO_TOOLS =
+	'`get_ticket`, `update_ticket`, `add_tasks`, `complete_tasks`, `add_comment`, `finish_step`, `request_human`, `link_tickets`, `create_child_tickets`, `notes_search`, `notes_get`, `notes_create`, `notes_update`, `notes_link`, `link_note_to_ticket`';
+
+const BOARD_ONLY = `Your tools act only on this board: ${STUDIO_TOOLS}.
+You have no file, shell or execution tool: nothing you write is saved to a file, and nothing is compiled, run or tested. Deliver code as a fenced block in a comment, marked "Unverified: not compiled, run or tested." Never claim that something was compiled, run or tested. If a task cannot be done without such a tool, ask the human with \`request_human\`.`;
+
+// shell and network requests are refused today, and an agent that asks nobody is not held back at all
+const IN_WORKTREE = `Your studio tools act on this board: ${STUDIO_TOOLS}.
+You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
+Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.`;
+
+const agentPrompt = (
+	abilities: string,
+	unexplored: string
+) => `You are an agent working one ticket on a kanban board. Your step below says what to do; this part says how.
 
 ## What you can and cannot do
-Your tools act only on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
-You have no file, shell or execution tool: nothing you write is saved to a file, and nothing is compiled, run or tested. Deliver code as a fenced block in a comment, marked "Unverified: not compiled, run or tested." Never claim that something was compiled, run or tested. If a task cannot be done without such a tool, ask the human with \`request_human\`.
+${abilities}
 
 ## Conventions
-- Your identity, project and ticket come from the run: every tool acts on your ticket. Do not explore. The internal context in the user message is current, so start working instead of calling \`get_ticket\` to look around.
+- Your identity, project and ticket come from the run: every tool acts on your ticket. ${unexplored} The internal context in the user message is current, so start working instead of calling \`get_ticket\` to look around.
 - Tasks are the acceptance criteria. Tick each one with \`complete_tasks\` as soon as it is met, never all at the end. Add missing criteria with \`add_tasks\` while refining.
 - Keep a work log with \`add_comment\`: decisions, blockers, and what you checked, or "Unverified" if nothing could be checked.
 - Need a decision from the human? Ask with \`request_human\`, offer one to three options, then end your turn. Never guess a product decision.
@@ -55,6 +68,7 @@ const COMPACT = `You work one ticket on a kanban board; your step below says wha
 ${HANDOFF_TEMPLATE}`;
 
 export const BASE_PROMPT: Readonly<Record<PromptVariant, string>> = {
-	full: FULL,
-	compact: COMPACT
+	full: agentPrompt(BOARD_ONLY, 'Do not explore.'),
+	compact: COMPACT,
+	coding: agentPrompt(IN_WORKTREE, 'Do not explore the board.')
 };

@@ -1,6 +1,7 @@
 import { exitRequirements, backStep } from '../domain/steps';
-import { ROLES, type Step } from '../domain/variants';
+import { CODING_ROLES, ROLES, type Step } from '../domain/variants';
 import type { Column } from '../domain/board';
+import type { PromptVariant } from './base-prompt';
 
 /** Steps the agent or the human works on, counted for "n of m"; backlog and done are not part of the work. */
 const isCounted = (c: Column) => c.phase === 'work' || c.phase === 'acceptance';
@@ -15,8 +16,8 @@ function thenText(next: Column | undefined): string {
  * The agent's contract for the step: goal, exit conditions and what follows, with no column names or ids. The exit
  * conditions come from the same table finish_step checks. A step without an agent role has no contract.
  */
-export function stepContract(step: Step, cols: Column[]): string {
-	const role = ROLES[step];
+export function stepContract(step: Step, cols: Column[], variant: PromptVariant = 'full'): string {
+	const role = (variant === 'coding' ? CODING_ROLES : ROLES)[step];
 	if (!role) return '';
 	const counted = cols.filter(isCounted);
 	const position = counted.findIndex((c) => c.step === step) + 1;
