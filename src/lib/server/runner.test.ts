@@ -495,30 +495,6 @@ describe('startRunner', () => {
 		]);
 	});
 
-	it('fails a coding agent run instead of leaving it queued, and points to a model profile', async () => {
-		const s = setup();
-		const acp = runs.createProfile(s.db, user, {
-			name: 'ACP',
-			executor: 'acp',
-			agent: 'coder',
-			pool: 'runner:box'
-		}).id;
-		s.db.exec("UPDATE projects SET machine = 'box', workspace = 'app'");
-		start(s.db, { builtin: fakeExecutor().executor }, { global: 4, pools: { 'runner:box': 1 } });
-		const id = s.queue(acp);
-		await flush();
-		expect(s.row(id).error).toBe(
-			'[executor_unavailable] Diese Version kann Coding-Agents noch nicht ausführen.'
-		);
-		expect(s.comments()).toEqual([
-			{
-				author_kind: 'system',
-				run_id: id,
-				body: `Durchlauf ${id} ist fehlgeschlagen: [executor_unavailable] Diese Version kann Coding-Agents noch nicht ausführen.\nAusweg: Starte den Durchlauf mit einem Modell-Profil.`
-			}
-		]);
-	});
-
 	it('says plainly that runs cannot execute yet when no executor is installed at all', async () => {
 		const s = setup();
 		start(s.db, {});

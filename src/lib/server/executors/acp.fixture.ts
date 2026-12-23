@@ -187,7 +187,7 @@ async function serveMachines(db: Db) {
 }
 
 /** A software project with a workspace on the machine and a coding agent profile. */
-function seed(db: Db, step: Step) {
+export function seed(db: Db, step: Step) {
 	const projectId = board.createProject(db, user, { key: 'STU', name: 'Studio' }).id;
 	runs.setWorkspace(db, user, projectId, { machine: MACHINE, workspace: 'app' });
 	const column_id = board.columns(db, projectId).find((c) => c.step === step)!.id;

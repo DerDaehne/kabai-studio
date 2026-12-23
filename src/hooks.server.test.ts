@@ -2,6 +2,8 @@
 import { isActionFailure, isRedirect, type Cookies } from '@sveltejs/kit';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +24,8 @@ import { DomainError } from '#lib/server/domain/error.ts';
 import { listenerCount, publish } from '#lib/server/events.ts';
 import { maskConsole, setSecret } from '#lib/server/secrets.ts';
 import { handle, handleError, init } from './hooks.server';
+import { issuePairingCode, pairRunner } from '#lib/server/domain/runners.ts';
+import { FakeMachine, MACHINE, seed } from '#lib/server/executors/acp.fixture.ts';
 import { actions as loginActions } from './routes/login/+page.server';
 import { GET as events } from './routes/api/events/+server';
 import { POST as logout } from './routes/logout/+server';
@@ -96,6 +100,8 @@ const login = (
 	init: { ip?: string; origin?: string } = {},
 	cookies = jar()
 ) => run(() => loginActions.default(event('/login', cookies, { form, ...init })));
+
+type RunnerUpgrade = (...args: unknown[]) => void;
 
 describe('auth flow', () => {
 	let token = '';
@@ -589,6 +595,35 @@ describe('handleError', () => {
 });
 
 describe('init', () => {
+	it('runs coding agents on their machine, with their permission policy', async () => {
+		await init();
+		const server = createServer().on(
+			'upgrade',
+			(globalThis as unknown as { studioRunnerUpgrade: RunnerUpgrade }).studioRunnerUpgrade
+		);
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const machine = new FakeMachine();
+		try {
+			const { code } = issuePairingCode();
+			const { credential } = pairRunner(db(), { code, name: MACHINE });
+			await machine.connect((server.address() as AddressInfo).port, credential, 1);
+			let outcome: object = {};
+			machine.script.prompt = async (turn) => {
+				const call = { toolCallId: 'a', title: 'read', kind: 'read', rawInput: { filePath: 'a' } };
+				outcome = await turn.ask(call);
+				return {};
+			};
+
+			seed(db(), 'implement').start();
+
+			await vi.waitFor(() => expect(outcome).toEqual({ outcome: 'selected', optionId: 'yes-1' }));
+		} finally {
+			machine.close();
+			server.closeAllConnections();
+			server.close();
+		}
+	});
+
 	it('wraps console in the secret masking, so the key created at startup appears in no log line', async () => {
 		const out: string[] = [];
 		const log = vi

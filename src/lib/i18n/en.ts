@@ -730,8 +730,6 @@ export const en = {
 	'profiles.cancel': 'Cancel',
 	'profiles.openRuns':
 		'Runs of this profile are still open: {runs}. Its kind, machine and agent stay until they end. Way out: wait for them to end, cancel them, resume them or answer their question, then save again. Or add a new profile.',
-	'profiles.agent.notRunnableYet':
-		'This version cannot run coding agents yet: a run with this profile fails. Use a model profile until then.',
 	'profiles.agent.name': 'Name',
 	'profiles.agent.choice': 'Agent',
 	'profiles.agent.extraPrompt': 'Additional instruction',

@@ -61,14 +61,13 @@ the following third-party material under its own licence.
    The Docker image ships it as node_modules/ws together with its LICENSE file.
 
 
-4. Agent Client Protocol TypeScript SDK — node_modules/@agentclientprotocol/sdk, the types of the
-   messages coding agents send
+4. Agent Client Protocol TypeScript SDK — node_modules/@agentclientprotocol/sdk, the protocol the
+   server speaks with coding agents
 
    Source: https://github.com/agentclientprotocol/typescript-sdk (version 2.15.0), unmodified.
 
    Licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0); the package
-   carries the licence text and no NOTICE file. Only its types are used so far; once the server
-   imports code of it, the server build contains that code.
+   carries the licence text and no NOTICE file. The server build contains code of it.
 
 
 5. What is not included

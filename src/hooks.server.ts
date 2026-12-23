@@ -15,6 +15,8 @@ import {
 import { startBackups } from '#lib/server/backup.ts';
 import { backupDir, db } from '#lib/server/db.ts';
 import { DomainError, formatError } from '#lib/server/domain/error.ts';
+import { acpApproval } from '#lib/server/executors/acp-approval.ts';
+import { acpExecutor } from '#lib/server/executors/acp.ts';
 import { builtinExecutor } from '#lib/server/executors/builtin.ts';
 import { startRunner } from '#lib/server/runner.ts';
 import { installRunnerChannel } from '#lib/server/runner-channel.ts';
@@ -40,8 +42,8 @@ export const init: ServerInit = async () => {
 		// creates secret.key — once at startup
 		initSecrets(db());
 		startBackups(db(), backupDir()); // backs up now if due, then checks hourly for "older than a day"
-		// acp profiles fail with a clear reason until their executor is installed, instead of waiting forever
-		startRunner(db(), { builtin: builtinExecutor(db()) });
+		const executors = { builtin: builtinExecutor(db()), acp: acpExecutor(db()) };
+		startRunner(db(), executors, undefined, undefined, { approve: acpApproval(db()) });
 		// adapter-node creates the HTTP server only after this hook ran, so server.ts picks the handler up from here.
 		(globalThis as { studioRunnerUpgrade?: unknown }).studioRunnerUpgrade =
 			installRunnerChannel(db()).handleUpgrade;
