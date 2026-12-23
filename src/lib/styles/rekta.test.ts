@@ -174,10 +174,14 @@ describe('tokens.css on top of rekta.tokens.css', () => {
 
 describe('every button', () => {
 	it("is Rekta's, or a facet title or a tile with Rekta's rules for those", () => {
-		const own = /\brk-(btn|ab|toast-act)\b|role="tab"|\{\.\.\.tile\}/;
-		for (const { file, text } of appSources().filter(({ file }) => file.endsWith('.svelte')))
-			for (const rest of text.split('<button').slice(1))
-				expect(rest.split('</button>')[0], file).toMatch(own);
+		const own = /\sclass=(?:"[^"]*|\{[^}]*)\brk-(btn|ab|toast-act)\b|\srole="tab"|\{\.\.\.tile\}/;
+		// an attribute value may hold ">", inside quotes or braces
+		const openingTag = /<button\b(?:"[^"]*"|\{(?:[^{}]|\{[^{}]*\})*\}|[^>"{])*>/g;
+		for (const { file, text } of appSources().filter(({ file }) => file.endsWith('.svelte'))) {
+			const tags = text.match(openingTag) ?? [];
+			expect(tags, file).toHaveLength(text.split('<button').length - 1);
+			for (const tag of tags) expect(tag, file).toMatch(own);
+		}
 	});
 });
 
