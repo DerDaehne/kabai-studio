@@ -32,8 +32,16 @@
 		runs,
 		start,
 		selected,
+		startable,
 		form
-	}: { runs: RunTab[]; start: RunStart; selected?: number; form?: FormError } = $props();
+	}: {
+		runs: RunTab[];
+		start: RunStart;
+		selected?: number;
+		/** Whether the ticket waits for a run; decides if starting is the view's main action. */
+		startable: boolean;
+		form?: FormError;
+	} = $props();
 
 	let profileId = $derived(start.preselected);
 	let startForm: HTMLFormElement | undefined = $state();
@@ -43,6 +51,7 @@
 	/** The run the open confirmation would pause. */
 	let pausing = $state<RunTab>();
 	const target = $derived(stopTarget(runs, selected));
+	const startLeads = $derived(startable && !runs.some((tab) => isStoppable(tab) || tab.resumable));
 
 	async function startWith(id: number) {
 		profileId = id;
@@ -106,13 +115,18 @@
 						{/each}
 					</select>{/snippet}
 			</FormField>
-			<Button type="submit" variant="primary" size="sm">{t('runs.start')}</Button>
+			<Button type="submit" variant={startLeads ? 'primary' : 'secondary'} size="sm">
+				{t('runs.start')}
+			</Button>
 		</form>
 		{@render formError('start')}
 	{:else}
 		<EmptyState title={t('runs.noProfile.title')}>
 			{t('runs.noProfile.text')}
-			{#snippet action()}<a class="rk-btn rk-btn--primary" href="/settings/profiles">
+			{#snippet action()}<a
+					class={['rk-btn', startLeads && 'rk-btn--primary']}
+					href="/settings/profiles"
+				>
 					{t('runs.noProfile.action')}
 				</a>{/snippet}
 		</EmptyState>
@@ -184,7 +198,7 @@
 		>
 			<input type="hidden" name="runId" value={stopping.id} />
 			{@render formError('stop')}
-			<Button type="button" variant="ghost" onclick={() => (stopping = undefined)}>
+			<Button type="button" variant="primary" onclick={() => (stopping = undefined)}>
 				{t('start.stop.keep')}
 			</Button>
 			<Button type="submit" variant="danger">{t('runs.stop.confirm')}</Button>

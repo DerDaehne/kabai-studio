@@ -40,7 +40,7 @@
 					</select>
 				{/snippet}
 			</FormField>
-			<Button type="submit" variant="primary">{t('projects.workspace.save')}</Button>
+			<Button type="submit">{t('projects.workspace.save')}</Button>
 		</form>
 	{/if}
 	<MachineHint choices={workspace.choices} kind="workspaces" />

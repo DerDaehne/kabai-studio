@@ -39,7 +39,7 @@
 		onkeydown={escapeTo(oncancel)}
 		{@attach focusField}
 	/>
-	<Button type="submit" size="sm">{t('board.draft.create')}</Button>
+	<Button type="submit" size="sm" variant="primary">{t('board.draft.create')}</Button>
 	<span class="hint">
 		<Kbd key="Enter" />
 		{t('board.draft.hintCreate')} · <Kbd key="Escape" />

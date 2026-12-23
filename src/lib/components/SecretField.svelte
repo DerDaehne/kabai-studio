@@ -110,7 +110,7 @@
 				{@attach focusIf(() => (!!name || !!error) && !nameInvalid)}
 			/>
 		</label>
-		<button class="rk-btn">Speichern</button>
+		<button class="rk-btn rk-btn--primary">Speichern</button>
 		{#if name}<button class="rk-btn" type="button" onclick={closeReplace}>Abbrechen</button>{/if}
 		{#if error}<p id="{id}-error" role="alert">{error.message} {error.hint}</p>{/if}
 	</form>

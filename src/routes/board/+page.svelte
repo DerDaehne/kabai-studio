@@ -110,6 +110,10 @@
 	let draftTitle = $state('');
 	/** Why creating the ticket failed; it shows at the field and goes with the next try or the draft. */
 	let draftError = $state<string>();
+	// an open form in a row takes the fill over, and an empty board offers its own button
+	const newTicketLeads = $derived(
+		rows.length > 0 && !draft && editor.renaming === null && editor.givingBack === null
+	);
 
 	const glide = () => (motionMode() === 'reduced' ? 0 : duration.moderate);
 	const [send, receive] = crossfade({ duration: glide, easing: easing.base });
@@ -298,35 +302,44 @@
 		<h1>{t('board.heading')}</h1>
 		{#if projects.length}
 			<p class="summary">{t('board.summary', { count: rows.length })}</p>
-			<Button size="sm" aria-pressed={flow} onclick={toggleFlow}>{t('board.flow.show')}</Button>
-			<Button size="sm" onclick={() => openDraft(true)}>{t('board.new')} <Kbd key="o" /></Button>
+			<Button
+				size="sm"
+				variant={newTicketLeads ? 'primary' : 'secondary'}
+				onclick={() => openDraft(true)}
+			>
+				{t('board.new')}
+			</Button>
 		{/if}
 	</header>
 
 	{#if !projects.length}
 		<NoProject />
 	{:else}
-		{#if projects.length > 1}
-			<div class="chips" role="group" aria-label={t('board.focus.label')}>
-				<button
-					class="rk-btn"
-					aria-pressed={shell.focus === null}
-					onclick={() => (shell.focus = null)}
-				>
-					{t('board.focus.all')}
-				</button>
-				{#each projects as project (project.id)}
+		<!-- the view toggle stands after the projects, so its ink never touches the filled button -->
+		<div class="chips">
+			{#if projects.length > 1}
+				<div class="rk-actions" role="group" aria-label={t('board.focus.label')}>
 					<button
 						class="rk-btn"
-						aria-pressed={shell.focus?.id === project.id}
-						onclick={() => (shell.focus = project)}
+						aria-pressed={shell.focus === null}
+						onclick={() => (shell.focus = null)}
 					>
-						<ProjectTag code={project.code} palette={project.palette} />
-						{project.name}
+						{t('board.focus.all')}
 					</button>
-				{/each}
-			</div>
-		{/if}
+					{#each projects as project (project.id)}
+						<button
+							class="rk-btn"
+							aria-pressed={shell.focus?.id === project.id}
+							onclick={() => (shell.focus = project)}
+						>
+							<ProjectTag code={project.code} palette={project.palette} />
+							{project.name}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			<Button size="sm" aria-pressed={flow} onclick={toggleFlow}>{t('board.flow.show')}</Button>
+		</div>
 
 		<!-- without its row (none selected, or the row went away meanwhile) a draft stands on its own -->
 		{#if draft && !rows.some((row) => row.id === draft?.anchor)}{@render draftForm(draft)}{/if}

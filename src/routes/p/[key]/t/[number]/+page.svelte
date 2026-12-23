@@ -37,6 +37,10 @@
 	let { data, form }: PageProps = $props();
 	const ticket = $derived(data.ticket);
 	const ticketId = $derived(ticket.id);
+	// a ticket that asks something, or waits for approval or nothing, is not waiting for a run
+	const startable = $derived(
+		!ticket.openQuestion && (ticket.column.phase === 'open' || ticket.column.phase === 'work')
+	);
 	// a string, so a reload that leaves the address as it is does not count as a change of address
 	const search = $derived(page.url.search);
 	const searchParams = $derived(new URLSearchParams(search));
@@ -242,10 +246,7 @@
 				<p>{question.lead}</p>
 			</div>
 			{#if question.rest}<AgentText text={question.rest} />{/if}
-			<a class="rk-btn" href="/activity">
-				{t('ticket.question.toTakt')}
-				<Kbd key="g" /><Kbd key="a" />
-			</a>
+			<a class="rk-btn rk-btn--primary" href="/activity">{t('ticket.question.toTakt')}</a>
 		</div>
 	{/if}
 {/snippet}
@@ -414,7 +415,7 @@
 		<Button size="sm" onclick={() => (editOpen = true)}>{t('ticket.edit')} <Kbd key="i" /></Button>
 	</div>
 </header>
-<RunControl runs={data.runs} start={data.start} selected={data.trace?.id} {form} />
+<RunControl runs={data.runs} start={data.start} selected={data.trace?.id} {startable} {form} />
 
 <Pivot narrow {facets} bind:active onchange={rememberFacet} label={t('ticket.facets')}>
 	{#snippet panel(facet)}
@@ -494,7 +495,11 @@
 				{#snippet children(a)}<input {...a} name="reason" required />{/snippet}
 			</FormField>
 			{@render formError('taskDialog')}
-			<Button type="button" variant="ghost" onclick={() => (taskDialog = null)}>
+			<Button
+				type="button"
+				variant={taskDialog.mode === 'delete' ? 'primary' : 'ghost'}
+				onclick={() => (taskDialog = null)}
+			>
 				{t('ticket.cancel')}
 			</Button>
 			<Button type="submit" variant={taskDialog.mode === 'delete' ? 'danger' : 'primary'}>
@@ -507,7 +512,7 @@
 <Dialog bind:open={deleteOpen} title={t('ticket.delete')}>
 	<p>{t('ticket.delete.body', { ref: ticket.ref, title: ticket.title })}</p>
 	<form method="POST" action="?/delete" use:enhance>
-		<Button type="button" variant="ghost" onclick={() => (deleteOpen = false)}>
+		<Button type="button" variant="primary" onclick={() => (deleteOpen = false)}>
 			{t('ticket.cancel')}
 		</Button>
 		<Button type="submit" variant="danger">{t('ticket.delete.confirm')}</Button>

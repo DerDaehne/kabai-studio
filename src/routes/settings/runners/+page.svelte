@@ -118,7 +118,7 @@
 					onfocus={(event) => event.currentTarget.select()}></textarea>
 			{/snippet}
 		</FormField>
-		<Button onclick={copyCommand}>{t('runners.dialog.copy')}</Button>
+		<Button variant="primary" onclick={copyCommand}>{t('runners.dialog.copy')}</Button>
 		<p class="hint">{t('runners.dialog.after')}</p>
 	</div>
 </Dialog>
