@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
-import { VARIANTS } from '../../src/lib/server/domain/variants.ts';
+import { VARIANTS, type Variant } from '../../src/lib/server/domain/variants.ts';
 import { expect, open, secondProject, sidewaysScrollers, test } from './fixtures.ts';
 import { PROJECT } from './global-setup.ts';
 import { translate } from '../../src/lib/i18n/index.ts';

@@ -62,5 +62,5 @@ it('offers signing out, which moved here from the start view', () => {
 	const body = page(ok);
 	expect(body).toMatch(/<form[^>]*method="POST"[^>]*action="\/logout"/);
 	expect(body).toContain('Angemeldet als owner');
-	expect(body).toMatch(/<button>Abmelden<\/button>/);
+	expect(body).toMatch(/<button class="rk-btn[^"]*">Abmelden<\/button>/);
 });
