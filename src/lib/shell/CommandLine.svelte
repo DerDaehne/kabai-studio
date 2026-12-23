@@ -121,6 +121,8 @@
 		background: var(--surface);
 	}
 	.field:focus-within {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
 		border-color: var(--focus);
 	}
 	.prompt {

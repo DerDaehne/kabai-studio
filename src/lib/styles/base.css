@@ -150,6 +150,20 @@ input[type='radio'] {
 	opacity: 0.55;
 	cursor: not-allowed;
 }
+:where(button:not([class])):active:not(:disabled) {
+	transform: scale(var(--rk-row-press-scale));
+}
+@media (pointer: coarse) {
+	:where(button:not([class])) {
+		min-height: var(--rk-touch-target);
+	}
+}
+/* Rekta gives a button without a fill its frame back under more contrast */
+@media (prefers-contrast: more) {
+	:root:not([data-contrast='normal']) :where(button:not([class])) {
+		border: 2px solid currentColor;
+	}
+}
 /* Rekta's frame, plus what links need */
 a.rk-btn {
 	text-decoration: none;
