@@ -600,8 +600,8 @@ describe('a run that ends without a result', () => {
 		const id = world.start();
 		await settled(id);
 
-		const { wayOut } = shownFailure(world.db, id, world.run(id).error as string);
-		expect(wayOut).toBe(catalogue('de')['runs.end.agent_exited.wayOut']);
+		const shown = shownFailure(world.db, id, world.run(id).error as string);
+		expect(shown?.wayOut).toBe(catalogue('de')['runs.end.agent_exited.wayOut']);
 	});
 
 	it('fails although the turn was answered after the policy failed', async () => {
