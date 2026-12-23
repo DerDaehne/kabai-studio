@@ -7,9 +7,11 @@ import {
 	endTestProcesses,
 	removeAgentScripts,
 	startAgentTree,
-	startOutsider
+	startGroupAgent,
+	startOutsider,
+	stillRuns
 } from './agent-tree.fixture';
-import { KILL_GRACE_MS, killTree, processTable, watchTree } from './tree-kill';
+import { KILL_GRACE_MS, killTree, processTable, watchTree, type AgentProcess } from './tree-kill';
 
 afterEach(endTestProcesses);
 afterAll(removeAgentScripts);
@@ -46,6 +48,61 @@ describe('killTree with real processes', () => {
 
 		expect(await aliveOf(tree)).toEqual([]);
 		expect((await processTable())!.has(outsider)).toBe(true);
+	});
+});
+
+describe('killTree and what is born in the group of the agent during the grace', () => {
+	/** A tool of an agent: says it is ready, then starts one more process when `moment` comes and ends. */
+	const tool = (moment: string) => `const { spawn } = require('node:child_process');
+		const late = () => {
+			const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+			process.stdout.write(child.pid + '\\n');
+			process.exit();
+		};
+		${moment}
+		process.stdout.write('ready\\n');
+		setInterval(() => {}, 1000);`;
+	const startTool = (moment: string) =>
+		`spawn(process.execPath, ['-e', ${JSON.stringify(tool(moment))}], { stdio: 'inherit' });`;
+
+	const expectTheLateOneEnded = async (agent: AgentProcess, nextLine: () => Promise<string>) => {
+		const ending = killTree(agent);
+		const late = Number(await nextLine());
+
+		expect((await ending).left).toEqual([]);
+		expect(await stillRuns(late)).toBe(false);
+	};
+
+	it('ends what a tool starts once the agent is gone, the tool ending before the grace does', async () => {
+		const onceOrphaned =
+			'const agent = process.ppid; setInterval(() => process.ppid !== agent && late(), 20);';
+		const { agent, nextLine } = await startGroupAgent(
+			`${startTool(onceOrphaned)} setInterval(() => {}, 1000);`
+		);
+
+		await expectTheLateOneEnded(agent, nextLine);
+	});
+
+	it('ends what an agent starts on SIGTERM before it ends', async () => {
+		const { agent, nextLine } = await startGroupAgent(
+			`process.on('SIGTERM', () => { spawnHold(); process.exit(); });
+			process.stdout.write('ready\\n');
+			setInterval(() => {}, 1000);`
+		);
+
+		await expectTheLateOneEnded(agent, nextLine);
+	});
+
+	it('ends what a tool starts on SIGTERM when the agent had ended by itself', async () => {
+		const { agent, handle, nextLine } = await startGroupAgent(
+			`${startTool("process.on('SIGTERM', late);")}
+			process.stdin.once('data', () => process.exit());`
+		);
+		const exited = once(handle, 'exit');
+		handle.stdin!.write('end\n');
+		await exited;
+
+		await expectTheLateOneEnded(agent, nextLine);
 	});
 });
 
@@ -249,6 +306,25 @@ describe('killTree against a given process table', () => {
 			[500, STARTED],
 			[501, BOOT]
 		]);
+	});
+
+	it("signals nothing of a group after the grace when the agent's PID is a stranger's by then", async () => {
+		const { signals, kill } = recorder();
+		const ps = psSequence(
+			[
+				[500, 1, STARTED],
+				[501, 500, BOOT, 500]
+			],
+			[
+				[500, 1, BOOT],
+				[502, 500, BOOT, 500]
+			],
+			[[1, 0, BOOT]]
+		);
+
+		await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals).toEqual([[500, 'SIGTERM']]);
 	});
 
 	it('does nothing for an agent that is gone already', async () => {
@@ -481,6 +557,34 @@ describe('killTree and what it remembers, against a given process table', () => 
 		expect(signals).toEqual([
 			[661, 'SIGTERM'],
 			[662, 'SIGTERM']
+		]);
+	});
+
+	it('signals nothing of a group after the grace in which nothing was captured before it', async () => {
+		const agent = { pid: 960, started: STARTED };
+		const { signals, kill } = recorder();
+		const seen = vi.fn(
+			psSequence([
+				[960, 1, STARTED],
+				[961, 960, CHILD]
+			])
+		);
+		watchTree(agent, { intervalMs: 5, ps: seen });
+		await vi.waitFor(() => expect(seen.mock.calls.length).toBeGreaterThan(1));
+		const ps = psSequence(
+			[[961, 1, CHILD]],
+			[
+				[961, 1, CHILD],
+				[962, 1, LATER, 960]
+			],
+			[[1, 0, STARTED]]
+		);
+
+		await killTree(agent, { ps, kill, graceMs: 0 });
+
+		expect(signals).toEqual([
+			[961, 'SIGTERM'],
+			[961, 'SIGKILL']
 		]);
 	});
 

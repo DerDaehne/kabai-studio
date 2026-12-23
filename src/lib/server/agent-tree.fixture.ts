@@ -5,6 +5,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { killTree, processTable, type ProcessEntry } from './tree-kill';
 
 export type AgentTree = { agent: number; child: number; grandchild: number; detached: number };
@@ -67,6 +68,34 @@ export async function startAgentTree(): Promise<AgentTree> {
 	const tree = { agent: agent.pid!, ...(JSON.parse(line) as Omit<AgentTree, 'agent'>) };
 	await track(Object.values(tree));
 	return tree;
+}
+
+/**
+ * Starts this Node script as an agent leading its own process group, the way the runner starts one, and resolves at its
+ * first line of output. `spawnHold` in the script starts a process that only waits and prints its PID.
+ */
+export async function startGroupAgent(script: string) {
+	scripts ??= writeScripts();
+	const source = `const { spawn } = require('node:child_process');
+const spawnHold = () => process.stdout.write(spawn(process.execPath, [${JSON.stringify(scripts.hold)}], { stdio: 'ignore' }).pid + '\\n');
+${script}`;
+	const handle = spawn(process.execPath, ['-e', source], {
+		detached: true,
+		stdio: ['pipe', 'pipe', 'inherit']
+	});
+	handles.push(handle);
+	const lines = createInterface({ input: handle.stdout! })[Symbol.asyncIterator]();
+	await track([handle.pid!], agents);
+	const nextLine = async () => (await lines.next()).value as string;
+	await nextLine();
+	return { agent: agents.at(-1)!, handle, nextLine };
+}
+
+/** Whether this process, born during a test, still runs; if so the cleanup ends it. */
+export async function stillRuns(pid: number): Promise<boolean> {
+	const before = started.length;
+	await track([pid]);
+	return started.length > before;
 }
 
 /** A process outside every agent tree. */

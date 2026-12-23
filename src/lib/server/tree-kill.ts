@@ -224,8 +224,8 @@ const ending = new Map<number, Promise<TreeKill>>();
 
 /**
  * Ends the agent and its whole tree: SIGTERM to the agent (to what it left behind, once it is gone), then after the grace
- * SIGKILL to every captured process still alive with an unchanged start time, and to what those started meanwhile. A
- * second call for the same agent while one runs gets that one's result instead of signalling again (the dead-man and a
+ * SIGKILL to every captured process still alive with an unchanged start time, to what those started meanwhile and to
+ * what is in the agent's group by then. A second call for the same agent while one runs gets that one's result instead of signalling again (the dead-man and a
  * cancel can fire together).
  */
 export function killTree(agent: AgentProcess, options: TreeKillOptions = {}): Promise<TreeKill> {
@@ -289,20 +289,38 @@ async function endTree(
 	await sleep(graceMs);
 	const after = await processTable(ps);
 	if (!after) return unchecked(captured);
-	const survivors = captured.filter((entry) => isStill(after, entry));
-	// the survivors are the roots, so every PID found below them is another process than any captured one
-	const startedMeanwhile = descendantsOf(
-		after,
-		survivors.map((entry) => entry.pid)
-	).filter((entry) => mayKill(entry.pid));
-	const doomed = [...survivors, ...startedMeanwhile];
+	const doomed = doomedAfterGrace(after, agent, captured);
 	const sigkilled = doomed.filter((entry) => signal(entry.pid, 'SIGKILL'));
 	return {
-		tree: [...new Set([...captured, ...startedMeanwhile].map((entry) => entry.pid))],
+		tree: [...new Set([...captured, ...doomed].map((entry) => entry.pid))],
 		sigkilled: sigkilled.map((entry) => entry.pid),
 		left: await stillAlive(ps, doomed),
 		degraded: false
 	};
+}
+
+/**
+ * What was born during the grace hangs from PID 1 if its parent is gone by now, so the agent's group is read again. It
+ * counts only if something captured was in it, and not once the agent's PID is another's. A group that emptied within
+ * the grace could be a stranger's only if the whole PID space wrapped in that time.
+ */
+function groupAfterGrace(table: ProcessTable, agent: AgentProcess, captured: ProcessEntry[]) {
+	const owner = table.get(agent.pid);
+	const ours =
+		captured.some((entry) => entry.pgrp === agent.pid) &&
+		(!owner || owner.started === agent.started);
+	return ours ? [...table.values()].filter((entry) => entry.pgrp === agent.pid) : [];
+}
+
+/** The survivors, the agent's group, and everything below either. */
+function doomedAfterGrace(table: ProcessTable, agent: AgentProcess, captured: ProcessEntry[]) {
+	const survivors = captured.filter((entry) => isStill(table, entry));
+	const roots = new Map(
+		[...survivors, ...groupAfterGrace(table, agent, captured)].map((entry) => [entry.pid, entry])
+	);
+	// no PID found below the roots is one of theirs, so each is the process the table shows now
+	const below = descendantsOf(table, [...roots.keys()]);
+	return [...roots.values(), ...below].filter((entry) => mayKill(entry.pid));
 }
 
 /** SIGKILL is not instant: give the processes a moment to go before calling them left over. */
