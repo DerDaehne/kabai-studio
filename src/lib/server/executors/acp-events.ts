@@ -27,10 +27,8 @@ type Step = Spoken & {
 	recorded: boolean;
 	hasCall: boolean;
 };
-type Call = {
-	key: string;
-	step: number;
-	spoken: Spoken;
+/** What the updates of one call have said so far. */
+type CallFields = {
 	title?: string;
 	studioTool?: string;
 	kind?: string;
@@ -39,6 +37,13 @@ type Call = {
 	rawOutput?: unknown;
 	/** The gate on the machine dropped output that did not fit into a frame. */
 	truncated?: boolean;
+};
+type Call = CallFields & {
+	key: string;
+	step: number;
+	spoken: Spoken;
+	/** Permission requests about the call so far; the runner stores each under a key of its own. */
+	questions: number;
 	/** Set once the `tool_call` event is written. */
 	written?: ToolCall;
 	done: boolean;
@@ -52,7 +57,7 @@ export function acpEvents(io: AcpIo) {
 		update: (update: SessionUpdate) => turn.update(update),
 		/**
 		 * Writes the call a permission request is about, before `io.approval` writes the request, and returns what to pass
-		 * to it; undefined when the request names no call.
+		 * to it: the call as asked for now, under a key of its own per request; undefined when the request names no call.
 		 */
 		permission: (toolCall: ToolCallUpdate) => turn.permission(toolCall),
 		/**
@@ -95,8 +100,18 @@ class Turn {
 		const asked = tooDeep(toolCall) ? undefined : { ...toolCall, content: undefined };
 		const call = asked && this.#callOf(asked);
 		if (!call) return undefined;
-		const { args } = this.#writeCall(call);
-		return { key: call.key, kind: call.kind ?? 'other', title: call.title ?? '', input: args };
+		// nothing of a finished call carries over to a new question about it
+		const now: CallFields = call.done ? {} : call;
+		if (call.done) merge(now, asked);
+		else this.#writeCall(call);
+		call.questions += 1;
+		return {
+			// `eventKey` never ends a key like this
+			key: call.questions === 1 ? call.key : `${call.key}%r${call.questions}`,
+			kind: now.kind ?? 'other',
+			title: now.title ?? '',
+			input: asked.rawInput ?? now.input ?? {}
+		};
 	}
 
 	end(response?: PromptResponse): TurnFacts {
@@ -148,7 +163,8 @@ class Turn {
 		const step = this.#step;
 		step.hasCall = true;
 		const spoken = { text: step.text, reasoning: step.reasoning };
-		const call: Call = { key: eventKey(id), step: step.number, spoken, done: false };
+		const key = eventKey(id);
+		const call: Call = { key, step: step.number, spoken, questions: 0, done: false };
 		this.#calls.set(id, call);
 		return call;
 	}
@@ -218,7 +234,7 @@ const hasInput = (input: unknown) =>
 		: input !== undefined && input !== null;
 
 /** An update carries only what changed. */
-function merge(call: Call, update: ToolCallUpdate & { truncated?: unknown }) {
+function merge(call: CallFields, update: ToolCallUpdate & { truncated?: unknown }) {
 	const { title, kind, rawInput, content, rawOutput, truncated } = update;
 	if (typeof title === 'string') {
 		call.title = title;
