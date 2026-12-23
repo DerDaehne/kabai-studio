@@ -8,7 +8,8 @@
 		form?.code !== undefined && form.field === field ? form : undefined;
 
 	// An error opens its secret's replace form (also without JS after the reload); replace/cancel override that.
-	const failedField = $derived(form?.code !== undefined ? form.field : undefined);
+	// A refused new secret names no field and leaves an open replace form alone.
+	const failedField = $derived(form?.code !== undefined ? form.field || undefined : undefined);
 	let replacing = $derived(failedField);
 	const replaceOpen = $derived(data.secrets.some((secret) => secret.name === replacing));
 </script>

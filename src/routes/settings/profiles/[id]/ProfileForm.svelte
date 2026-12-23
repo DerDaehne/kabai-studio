@@ -164,7 +164,7 @@
 		</p>
 		<details class="new-key" open={!!form?.secretError}>
 			<summary>Neuen Key verschlüsselt speichern</summary>
-			<SecretField error={form?.secretError} />
+			<SecretField error={form?.secretError} leads={false} />
 		</details>
 	</div>
 

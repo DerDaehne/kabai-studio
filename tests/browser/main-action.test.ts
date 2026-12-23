@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import * as board from '../../src/lib/server/domain/board.ts';
 import { issuePairingCode, pairRunner } from '../../src/lib/server/domain/runners.ts';
@@ -125,6 +126,7 @@ seeded('a rename filtered off the board gives the fill back', async ({ page, vie
 	await open(page, '/board');
 	await page.locator(`[data-ticket="${data.ready.id}"]`).focus();
 	await rename(page);
+	await expectFilled(page, 'Speichern');
 	await click(page, page.getByRole('button', { name: /Zweitprojekt/ }));
 	await expectFilled(page, 'Neues Ticket (o)');
 });
@@ -134,15 +136,46 @@ test('an empty board fills only its own button', async ({ page, db }) => {
 		.prepare('UPDATE projects SET archived = 1 WHERE archived = 0 RETURNING id')
 		.all()
 		.map((row) => row.id as number);
-	const empty = board.createProject(db, { kind: 'user' }, { key: 'EMPTY', name: 'Empty' });
+	let empty: { id: number } | undefined;
 	try {
+		const key = `E${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`;
+		empty = board.createProject(db, { kind: 'user' }, { key, name: key });
 		await open(page, '/board');
 		await expectFilled(page, 'Ticket anlegen');
 	} finally {
-		db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(empty.id);
+		if (empty) db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(empty.id);
 		const restore = db.prepare('UPDATE projects SET archived = 0 WHERE id = ?');
 		for (const id of archived) restore.run(id);
 	}
+});
+
+test('storing a key inside a profile leaves the fill with the profile', async ({ page }) => {
+	await open(page, '/settings/profiles/new');
+	await page.getByText('Neuen Key verschlüsselt speichern').click();
+	await expect(page.getByRole('button', { name: 'Speichern' })).toHaveCount(2);
+	await expectFilled(page, 'Speichern');
+	await expectFilled(page.locator('details'));
+});
+
+test('a refused new secret keeps what was typed into an open replace form', async ({
+	page,
+	db
+}) => {
+	db.exec('DELETE FROM secrets');
+	await open(page, '/settings/secrets');
+	const store = async () => {
+		await page.getByLabel('Name').fill('taken-key');
+		await page.getByLabel('Wert', { exact: true }).fill('placeholder');
+		await page.getByRole('button', { name: 'Speichern' }).last().click();
+	};
+	await store();
+	await page.getByRole('button', { name: 'Ersetzen' }).click();
+	const replacement = page.getByLabel('Neuer Wert für taken-key');
+	await replacement.fill('typed');
+	await store();
+	await expect(page.getByRole('alert').filter({ hasText: 'taken-key' })).toBeVisible();
+	await expect(replacement).toHaveValue('typed');
+	db.exec('DELETE FROM secrets');
 });
 
 test('replacing a secret moves the fill into the one open row', async ({ page, db }) => {
