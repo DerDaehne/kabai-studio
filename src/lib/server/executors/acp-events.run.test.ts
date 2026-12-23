@@ -106,6 +106,12 @@ describe('a permission request', () => {
 		expect(asked).toMatchObject({ kind: 'edit', title: 'edit', input: diff });
 	});
 
+	it('shows an input that is asked empty as empty', async () => {
+		const { asked } = await ask(known, { rawInput: {} });
+
+		expect(asked.input).toEqual({});
+	});
+
 	it('takes over what the request leaves out', async () => {
 		const { asked } = await ask(known, {});
 
