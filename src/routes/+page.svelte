@@ -520,17 +520,19 @@
 					<Tag tone={tile.tone}>{stateWord(tile)}</Tag>
 				</span>
 				<span class="question" use:clamped={short.lead}>{short.lead}</span>
-				<a
-					class="more"
-					data-detail={short.rest ? '' : undefined}
-					href={tile.href}
-					aria-label={t('start.tile.moreLabel', { ref: tile.ticket })}
-				>
-					{t('start.tile.more')}
-				</a>
-				{#if question.profile}<span class="muted">
-						{t('start.tile.asks', { profile: question.profile })}
-					</span>{/if}
+				<span class="asked-by">
+					<a
+						class="more"
+						data-detail={short.rest ? '' : undefined}
+						href={tile.href}
+						aria-label={t('start.tile.moreLabel', { ref: tile.ticket })}
+					>
+						{t('start.tile.more')}
+					</a>
+					{#if question.profile}<span class="muted asker">
+							{t('start.tile.asks', { profile: question.profile })}
+						</span>{/if}
+				</span>
 				<span class="options">
 					{#each question.options.slice(0, 3) as option, index (index)}
 						<button
@@ -696,6 +698,7 @@
 		color: inherit;
 	}
 	.question {
+		flex: none; /* a shrunk box would cut through a line */
 		font-size: var(--type-item);
 		overflow-wrap: anywhere;
 		display: -webkit-box;
@@ -704,6 +707,9 @@
 		line-clamp: 2;
 		white-space: pre-line;
 		overflow: hidden;
+	}
+	.asked-by {
+		display: contents;
 	}
 	.more {
 		display: none;
@@ -716,7 +722,7 @@
 		text-decoration: underline;
 	}
 	.more[data-detail],
-	.question:global([data-clamped]) ~ .more {
+	.question:global([data-clamped]) + .asked-by > .more {
 		display: inline-flex;
 	}
 	.options {
@@ -864,6 +870,23 @@
 		}
 		.options {
 			display: flex;
+		}
+	}
+	/* 44 px answers leave the fixed tile room for two lines, with "more" and the asker side by side */
+	@media (min-width: 760px) and (pointer: coarse) {
+		.question {
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
+		.asked-by {
+			display: flex;
+			align-items: center;
+			gap: var(--space-3);
+		}
+		.asker {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 	}
 	@media (min-width: 760px) and (pointer: fine) {

@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Locator, Page } from '@playwright/test';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { latestOpenQuestion, requestHuman } from '../../src/lib/server/domain/questions.ts';
 import { DISPUTE_OPTIONS } from '../../src/lib/server/domain/steps.ts';
-import { expect, open, queueRun, test, type SeededTicket } from './fixtures.ts';
+import { asked, expect, open, queueRun, test, type SeededTicket } from './fixtures.ts';
 
 const HUMAN: Actor = { kind: 'user' };
 const SHORT = 'Autor und Prüfung sind sich nach 2 Runden nicht einig. Wie soll es weitergehen?';
@@ -221,4 +222,45 @@ test.describe('the line clamp and the "mehr" link', () => {
 		const more = tileOf(page, ticket.ref).getByRole('link', { name: /^mehr/ });
 		expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	});
+});
+
+test.describe('under a finger on a tablet', () => {
+	test.use({ hasTouch: true });
+
+	const LONG_QUESTION =
+		'Deploy the new report to the public page now, or wait until the numbers of the last quarter are checked by someone?';
+	const ASKERS = [
+		['a short', () => `Local ${randomUUID().slice(0, 4)}`],
+		['a wrapping', () => `Local model for the long reports ${randomUUID()}`]
+	] as const;
+
+	for (const width of [1180, 768])
+		for (const [kind, askerName] of ASKERS)
+			test(`at ${width} px with ${kind} profile name a long question shows two whole lines above three answers`, async ({
+				page,
+				db,
+				seedTicket
+			}) => {
+				await page.setViewportSize({ width, height: 800 });
+				const ticket = seedTicket(`Long question under a finger ${width} ${kind}`);
+				asked(db, ticket, LONG_QUESTION, ['Now', 'Tomorrow', 'Not this week'], askerName());
+				await open(page, '/');
+
+				const slot = tileOf(page, ticket.ref);
+				const text = slot.locator('.question');
+				const shown = await text.evaluate((element) => element.clientHeight);
+				expect(Math.abs(shown - 2 * (await lineHeightOf(text)))).toBeLessThanOrEqual(1);
+				await expect(text).toHaveCSS('-webkit-line-clamp', '2');
+				const more = slot.getByRole('link', { name: /^mehr/ });
+				expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+				const tile = (await slot.locator('.tile').boundingBox())!;
+				expect(Math.round(tile.height)).toBe(308);
+				const answers = await slot.locator('button.option').all();
+				expect(answers).toHaveLength(3);
+				for (const answer of answers) {
+					const box = (await answer.boundingBox())!;
+					expect(box.height).toBeGreaterThanOrEqual(44);
+					expect(box.y + box.height).toBeLessThanOrEqual(tile.y + tile.height);
+				}
+			});
 });

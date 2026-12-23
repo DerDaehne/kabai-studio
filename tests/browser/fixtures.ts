@@ -192,10 +192,11 @@ export function asked(
 	db: DatabaseSync,
 	ticket: SeededTicket,
 	question: string,
-	optionLabels: string[]
+	optionLabels: string[],
+	profileName = `Asker ${randomUUID()}`
 ) {
 	const profile = createProfile(db, HUMAN, {
-		name: `Asker ${randomUUID()}`,
+		name: profileName,
 		executor: 'builtin',
 		provider: 'openai-compatible',
 		base_url: 'http://127.0.0.1:1',
