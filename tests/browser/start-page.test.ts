@@ -811,7 +811,7 @@ test.describe('at 1440 px', () => {
 			await open(page, '/');
 			const operations = section(page, 'status');
 			await expect(operations.getByRole('listitem').filter({ hasText: waiting.ref })).toContainText(
-				'alles gestoppt'
+				'Alles gestoppt'
 			);
 			const row = operations.getByRole('listitem').filter({ hasText: failedTicket.ref });
 			await expect(row).toContainText('fehlgeschlagen');

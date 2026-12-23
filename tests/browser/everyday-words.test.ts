@@ -298,7 +298,7 @@ test('a queued run waits with its reason, a question waits for you, and no word 
 	await open(page, '/');
 	await expect(page.locator('main')).toContainText('wartet auf dich');
 	const status = page.getByRole('region', { name: 'status', exact: true });
-	const line = status.getByRole('listitem').filter({ hasText: 'Stand in line' });
+	const line = status.getByRole('listitem').filter({ hasText: queued.ref });
 	await expect(status.getByRole('heading', { name: 'wartet', exact: true })).toBeVisible();
 	await expect(line).toContainText('Alle Durchläufe angehalten');
 	await expect(line).not.toContainText(/wartet/i);
