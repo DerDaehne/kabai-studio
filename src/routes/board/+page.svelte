@@ -309,7 +309,7 @@
 		{#if projects.length > 1}
 			<div class="chips" role="group" aria-label={t('board.focus.label')}>
 				<button
-					class="chip"
+					class="rk-btn"
 					aria-pressed={shell.focus === null}
 					onclick={() => (shell.focus = null)}
 				>
@@ -317,7 +317,7 @@
 				</button>
 				{#each projects as project (project.id)}
 					<button
-						class="chip"
+						class="rk-btn"
 						aria-pressed={shell.focus?.id === project.id}
 						onclick={() => (shell.focus = project)}
 					>
@@ -412,23 +412,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
-	}
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 30px;
-		padding: 0 var(--space-3);
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		font-size: var(--type-meta);
-	}
-	.chip[aria-pressed='true'] {
-		background: var(--text);
-		color: var(--bg);
-		font-weight: var(--weight-medium);
 	}
 	.panorama {
 		display: flex;

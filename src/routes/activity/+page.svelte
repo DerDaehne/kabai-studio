@@ -258,7 +258,7 @@
 						{#each card.options as option, index (index)}
 							<button
 								type="button"
-								class="option"
+								class="rk-btn option"
 								onclick={() => answer(card, { option: index + 1 })}
 							>
 								<Kbd key={String(index + 1)} />
@@ -298,7 +298,7 @@
 						{:else}
 							<button
 								type="button"
-								class="option own-open"
+								class="rk-btn option own-open"
 								bind:this={ownButton}
 								onclick={openOwnAnswer}
 							>
@@ -449,19 +449,13 @@
 	.option {
 		display: grid;
 		grid-template-columns: 30px minmax(0, 1fr);
+		justify-content: start;
 		align-items: center;
-		column-gap: var(--space-3);
+		gap: 0 var(--space-3);
 		min-height: 52px;
 		padding: var(--space-3) var(--space-2);
-		border: 0;
-		background: none;
-		color: var(--text);
-		font: inherit;
+		font-weight: inherit;
 		text-align: left;
-		cursor: pointer;
-	}
-	.option:hover .label {
-		text-decoration: underline;
 	}
 	.option :global(kbd) {
 		grid-row: span 2;

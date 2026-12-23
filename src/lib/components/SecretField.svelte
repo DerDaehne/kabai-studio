@@ -40,7 +40,12 @@
 {#if name && !replacing}
 	<p>
 		<strong>{name}</strong> — gesetzt, geändert {updatedAt} UTC
-		<button type="button" onclick={() => (replacing = true)} bind:this={replaceButton}>
+		<button
+			class="rk-btn"
+			type="button"
+			onclick={() => (replacing = true)}
+			bind:this={replaceButton}
+		>
 			Ersetzen
 		</button>
 	</p>
@@ -57,7 +62,7 @@
 		}}
 	>
 		<input type="hidden" name="field" value={name} />
-		<button>Löschen</button>
+		<button class="rk-btn">Löschen</button>
 	</form>
 {:else}
 	<form
@@ -105,8 +110,8 @@
 				{@attach focusIf(() => (!!name || !!error) && !nameInvalid)}
 			/>
 		</label>
-		<button>Speichern</button>
-		{#if name}<button type="button" onclick={closeReplace}>Abbrechen</button>{/if}
+		<button class="rk-btn">Speichern</button>
+		{#if name}<button class="rk-btn" type="button" onclick={closeReplace}>Abbrechen</button>{/if}
 		{#if error}<p id="{id}-error" role="alert">{error.message} {error.hint}</p>{/if}
 	</form>
 {/if}

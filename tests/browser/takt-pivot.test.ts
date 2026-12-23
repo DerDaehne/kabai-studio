@@ -3,40 +3,19 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Page } from '@playwright/test';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
-import { requestHuman } from '../../src/lib/server/domain/questions.ts';
-import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
+import { createProfile, createRun } from '../../src/lib/server/domain/runs.ts';
 import {
 	expect,
+	asked,
 	intoWorkStep,
 	open,
 	queueRun,
 	sidewaysScrollers,
-	test,
-	type SeededTicket
+	test
 } from './fixtures.ts';
 import { pageOverflowX, WIDTHS } from './widths.ts';
 
 const HUMAN: Actor = { kind: 'user' };
-
-/** A run that asked a question and paused, as the runner leaves it after request_human. */
-function asked(db: DatabaseSync, ticket: SeededTicket, question: string, optionLabels: string[]) {
-	const profile = createProfile(db, HUMAN, {
-		name: `Asker ${randomUUID()}`,
-		executor: 'builtin',
-		provider: 'openai-compatible',
-		base_url: 'http://127.0.0.1:1',
-		model: 'fake'
-	}).id;
-	intoWorkStep(db, ticket.id);
-	const run = createRun(db, HUMAN, { ticketId: ticket.id, profileId: profile }).id;
-	startRun(db, HUMAN, run);
-	requestHuman(db, { kind: 'agent', runId: run }, ticket.id, {
-		question,
-		options: optionLabels.map((label) => ({ label }))
-	});
-	finishRun(db, { kind: 'system' }, run, { state: 'paused' });
-	return run;
-}
 
 /** Fails a run the way production does: the runner cannot reach the model and writes the code and way out itself. */
 async function failedRun(page: Page, db: DatabaseSync, ticketId: number) {

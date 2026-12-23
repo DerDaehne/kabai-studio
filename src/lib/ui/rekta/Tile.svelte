@@ -44,6 +44,9 @@
 		min-width: 0;
 		padding: 10px var(--space-3);
 		border: 0;
+		/* an edge under forced colours, where the fill goes */
+		outline: 1px solid transparent;
+		outline-offset: -1px;
 		border-radius: var(--radius-tile);
 		background: var(--tile-fill);
 		color: var(--text);

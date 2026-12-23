@@ -535,7 +535,7 @@
 					{#each question.options.slice(0, 3) as option, index (index)}
 						<button
 							type="button"
-							class="option"
+							class="rk-btn option"
 							title={plainText(option.label)}
 							onclick={() => answer(question, index + 1)}
 						>
@@ -726,21 +726,15 @@
 		margin-top: auto;
 	}
 	.option {
-		padding: var(--space-1) var(--space-2);
-		border: 1px solid transparent;
-		border-radius: var(--radius-tile);
-		background: none;
-		color: inherit;
-		font: inherit;
+		display: block;
+		align-content: center;
+		padding: 0 var(--space-2);
+		font-weight: inherit;
 		text-align: start;
-		cursor: pointer;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.option:hover {
-		background-color: var(--surface-hover);
 	}
 	.figures {
 		display: flex;

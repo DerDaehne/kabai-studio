@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
-import { VARIANTS, type Variant } from '../../src/lib/server/domain/variants.ts';
-import { expect, open, sidewaysScrollers, test } from './fixtures.ts';
+import { VARIANTS } from '../../src/lib/server/domain/variants.ts';
+import { expect, open, secondProject, sidewaysScrollers, test } from './fixtures.ts';
 import { PROJECT } from './global-setup.ts';
 import { translate } from '../../src/lib/i18n/index.ts';
 
@@ -94,25 +94,6 @@ function runOn(db: DatabaseSync, ticketId: number, outcome: 'running' | 'failed'
 	if (outcome === 'failed')
 		finishRun(db, HUMAN, run, { state: 'failed', error: '[provider_unreachable] Timeout' });
 	return name;
-}
-
-/** A second project with one ticket; projects cannot be deleted, so the clean-up archives it. */
-function secondProject(db: DatabaseSync, variant: Variant = 'software') {
-	// 10 hex characters (hyphens stripped first) keep collisions astronomically unlikely (16^10 possibilities).
-	const suffix = randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase();
-	const project = board.createProject(
-		db,
-		HUMAN,
-		{ key: `B${suffix}`, name: `Zweitprojekt ${suffix}` },
-		variant
-	);
-	board.createTicket(db, HUMAN, project.id, { title: `Ticket im Zweitprojekt ${suffix}` });
-	return {
-		key: `B${suffix}`,
-		name: `Zweitprojekt ${suffix}`,
-		title: `Ticket im Zweitprojekt ${suffix}`,
-		archive: () => db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(project.id)
-	};
 }
 
 test('the board shows the five Lagen side by side, what waits for you first, and no column name', async ({

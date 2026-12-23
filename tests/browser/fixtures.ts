@@ -4,7 +4,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../../src/lib/server/db.ts';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
-import { createProfile, createRun } from '../../src/lib/server/domain/runs.ts';
+import { requestHuman } from '../../src/lib/server/domain/questions.ts';
+import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
+import type { Variant } from '../../src/lib/server/domain/variants.ts';
 import { startFakeModel, type FakeModel } from './fake-model.ts';
 import { PROJECT, studioDatabase } from './global-setup.ts';
 import { translate } from '../../src/lib/i18n/index.ts';
@@ -183,4 +185,48 @@ export function countReloads(page: Page) {
 		if (isDataReload(request.url())) reloads.count++;
 	});
 	return reloads;
+}
+
+/** A run that asked a question and paused, as the runner leaves it after request_human. */
+export function asked(
+	db: DatabaseSync,
+	ticket: SeededTicket,
+	question: string,
+	optionLabels: string[]
+) {
+	const profile = createProfile(db, HUMAN, {
+		name: `Asker ${randomUUID()}`,
+		executor: 'builtin',
+		provider: 'openai-compatible',
+		base_url: 'http://127.0.0.1:1',
+		model: 'fake'
+	}).id;
+	intoWorkStep(db, ticket.id);
+	const run = createRun(db, HUMAN, { ticketId: ticket.id, profileId: profile }).id;
+	startRun(db, HUMAN, run);
+	requestHuman(db, { kind: 'agent', runId: run }, ticket.id, {
+		question,
+		options: optionLabels.map((label) => ({ label }))
+	});
+	finishRun(db, { kind: 'system' }, run, { state: 'paused' });
+	return run;
+}
+
+/** A second project with one ticket; projects cannot be deleted, so the clean-up archives it. */
+export function secondProject(db: DatabaseSync, variant: Variant = 'software') {
+	// 10 hex characters (hyphens stripped first) keep collisions astronomically unlikely (16^10 possibilities).
+	const suffix = randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase();
+	const project = board.createProject(
+		db,
+		HUMAN,
+		{ key: `B${suffix}`, name: `Zweitprojekt ${suffix}` },
+		variant
+	);
+	board.createTicket(db, HUMAN, project.id, { title: `Ticket im Zweitprojekt ${suffix}` });
+	return {
+		key: `B${suffix}`,
+		name: `Zweitprojekt ${suffix}`,
+		title: `Ticket im Zweitprojekt ${suffix}`,
+		archive: () => db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(project.id)
+	};
 }

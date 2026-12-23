@@ -172,6 +172,15 @@ describe('tokens.css on top of rekta.tokens.css', () => {
 	});
 });
 
+describe('every button', () => {
+	it("is Rekta's, or a facet title or a tile with Rekta's rules for those", () => {
+		const own = /\brk-(btn|ab|toast-act)\b|role="tab"|\{\.\.\.tile\}/;
+		for (const { file, text } of appSources().filter(({ file }) => file.endsWith('.svelte')))
+			for (const rest of text.split('<button').slice(1))
+				expect(rest.split('</button>')[0], file).toMatch(own);
+	});
+});
+
 describe('what Rekta deprecated', () => {
 	// The JSON carries a provenance header like every vendored file, so the header is split off before parsing.
 	const { deprecated } = JSON.parse(splitVendored(vendoredFiles['rekta.tokens.json']).body) as {

@@ -82,7 +82,8 @@
 </section>
 
 <form class="sign-out" method="POST" action="/logout">
-	{t('settings.signedInAs', { name: data.user.name })} · <button>{t('settings.signOut')}</button>
+	{t('settings.signedInAs', { name: data.user.name })} ·
+	<button class="rk-btn">{t('settings.signOut')}</button>
 </form>
 
 <style>

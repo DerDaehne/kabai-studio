@@ -122,48 +122,6 @@ select[aria-invalid='true'],
 textarea[aria-invalid='true'] {
 	border-color: var(--status-failed);
 }
-input[type='checkbox'],
-input[type='radio'] {
-	accent-color: var(--text);
-}
-
-/* Buttons are Rekta's (Button.svelte: .rk-btn); a button without a class is its word, like them */
-:where(button:not([class])) {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--space-2);
-	height: var(--control-h);
-	padding: 0 var(--space-3);
-	border: 1px solid transparent;
-	background: none;
-	color: var(--text);
-	font: inherit;
-	font-weight: var(--weight-semibold);
-	white-space: nowrap;
-	cursor: pointer;
-}
-:where(button:not([class])):hover {
-	background-color: var(--surface-hover);
-}
-:where(button:not([class])):disabled {
-	opacity: 0.55;
-	cursor: not-allowed;
-}
-:where(button:not([class])):active:not(:disabled) {
-	transform: scale(var(--rk-row-press-scale));
-}
-@media (pointer: coarse) {
-	:where(button:not([class])) {
-		min-height: var(--rk-touch-target);
-	}
-}
-/* Rekta gives a button without a fill its frame back under more contrast */
-@media (prefers-contrast: more) {
-	:root:not([data-contrast='normal']) :where(button:not([class])) {
-		border: 2px solid currentColor;
-	}
-}
 /* Rekta's frame, plus what links need */
 a.rk-btn {
 	text-decoration: none;
