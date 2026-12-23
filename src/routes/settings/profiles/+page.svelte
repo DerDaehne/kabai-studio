@@ -93,7 +93,6 @@
 		align-items: center;
 		gap: var(--space-1) var(--space-3);
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius);
 		background: var(--surface);
 	}
 	.name {

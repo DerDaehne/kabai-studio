@@ -194,8 +194,8 @@
 		cursor: pointer;
 		transform-origin: left bottom;
 		transition:
-			scale var(--motion-short) var(--ease-inout),
-			translate var(--motion-short) var(--ease-inout);
+			scale var(--motion-short) var(--ease-base),
+			translate var(--motion-short) var(--ease-base);
 	}
 	[role='tab']:hover {
 		color: var(--text);
@@ -233,7 +233,7 @@
 	}
 
 	.switched > section {
-		animation: facet-in calc(var(--motion-moderate) * 0.75) var(--ease-out);
+		animation: facet-in var(--motion-moderate) var(--rk-ease-landing);
 	}
 	@keyframes facet-in {
 		from {

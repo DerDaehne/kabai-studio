@@ -120,8 +120,8 @@
 		text-transform: lowercase;
 		transform-origin: left bottom;
 		transition:
-			scale var(--motion-short) var(--ease-inout),
-			translate var(--motion-short) var(--ease-inout);
+			scale var(--motion-short) var(--ease-base),
+			translate var(--motion-short) var(--ease-base);
 	}
 	a:hover {
 		color: var(--text);
@@ -163,7 +163,7 @@
 		width: 30%;
 		background: linear-gradient(90deg, transparent, var(--aura-waiting), transparent);
 		transform: translateX(-100%);
-		animation: wave var(--dur-sweep) var(--ease-inout) both;
+		animation: wave var(--rk-duration-busy) linear both;
 	}
 	@keyframes wave {
 		to {

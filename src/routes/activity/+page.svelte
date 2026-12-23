@@ -403,7 +403,7 @@
 		padding: var(--space-4) 0;
 	}
 	.decision.advanced {
-		animation: card-in calc(var(--motion-moderate) * 0.75) var(--ease-out);
+		animation: card-in var(--motion-moderate) var(--rk-ease-landing);
 	}
 	.decision.advanced.back {
 		animation-name: card-back;
@@ -454,15 +454,11 @@
 		min-height: 52px;
 		padding: var(--space-3) var(--space-2);
 		border: 0;
-		border-top: 1px solid var(--rule);
 		background: none;
 		color: var(--text);
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
-	}
-	.options > :last-child {
-		border-bottom: 1px solid var(--rule);
 	}
 	.option:hover .label {
 		text-decoration: underline;
@@ -483,7 +479,6 @@
 		display: grid;
 		gap: var(--space-2);
 		padding: var(--space-3) var(--space-2);
-		border-top: 1px solid var(--rule);
 	}
 	.own-row {
 		display: flex;
@@ -520,7 +515,6 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-2) 0;
-		border-bottom: 1px solid var(--rule);
 		overflow-wrap: anywhere;
 	}
 

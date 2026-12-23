@@ -159,22 +159,23 @@
 		width: min(520px, calc(100vw - 2 * var(--space-4)));
 		max-height: min(80dvh, 720px);
 		padding: 0;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
+		border: 0;
 		background: var(--surface);
 		color: var(--text);
 		box-shadow: var(--shadow-overlay);
 		opacity: 0;
 		translate: 0 8px;
 		transition:
-			opacity var(--dur-fast) var(--ease-out),
-			translate var(--dur-fast) var(--ease-out),
-			overlay var(--dur-fast) allow-discrete,
-			display var(--dur-fast) allow-discrete;
+			opacity var(--rk-duration-quick) var(--rk-ease-out),
+			translate var(--rk-duration-quick) var(--rk-ease-out),
+			overlay var(--rk-duration-quick) allow-discrete,
+			display var(--rk-duration-quick) allow-discrete;
 	}
 	dialog:not(.rk-sheet)[open] {
 		opacity: 1;
 		translate: 0 0;
+		transition-duration: var(--rk-duration-short);
+		transition-timing-function: var(--rk-ease-landing);
 	}
 	/* The bar-sheet spans the screen up to a reading width and rests on the app bar */
 	dialog.bar-sheet {
@@ -182,8 +183,6 @@
 		max-width: 100vw;
 		margin: 0 auto;
 		inset: auto 0 calc(var(--appbar-h) + env(safe-area-inset-bottom));
-		border-width: 1px 0 0;
-		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 		translate: 0 16px;
 	}
 	dialog.bar-sheet[open] {
@@ -204,9 +203,9 @@
 		-webkit-backdrop-filter: blur(4px);
 		opacity: 0;
 		transition:
-			opacity var(--dur-fast) var(--ease-out),
-			overlay var(--dur-fast) allow-discrete,
-			display var(--dur-fast) allow-discrete;
+			opacity var(--rk-duration-quick) var(--rk-ease-out),
+			overlay var(--rk-duration-quick) allow-discrete,
+			display var(--rk-duration-quick) allow-discrete;
 	}
 	dialog:not(.rk-sheet)[open]::backdrop {
 		opacity: 1;
@@ -228,7 +227,6 @@
 		gap: var(--space-2);
 		min-height: 44px;
 		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-		border-bottom: 1px solid var(--border);
 	}
 	header h2 {
 		flex: 1;
@@ -245,7 +243,6 @@
 		justify-content: flex-end;
 		gap: var(--space-2);
 		padding: var(--space-3) var(--space-4);
-		border-top: 1px solid var(--border);
 	}
 	.rk-sheet h2 {
 		overflow-wrap: anywhere;

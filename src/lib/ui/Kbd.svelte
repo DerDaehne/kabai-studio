@@ -39,28 +39,12 @@
 
 <style>
 	kbd {
-		display: inline-grid;
-		place-items: center;
-		min-width: 20px;
-		height: 20px;
-		padding: 0 5px;
-		border-radius: 6px;
-		background: var(--kbd-bg);
-		box-shadow:
-			0 1.5px 0 var(--kbd-edge),
-			0 2px 6px var(--shade-1);
-		color: var(--text);
-		font: 650 12px / 1 var(--font-mono);
+		color: var(--rk-text-contrast-high);
+		font: var(--weight-semibold) var(--type-label) / 1 var(--font-mono);
 		vertical-align: middle;
-		transition:
-			background-color var(--dur-fast) var(--ease-out),
-			box-shadow var(--dur-fast) var(--ease-out);
 	}
 	kbd.active {
 		background: var(--accent);
-		box-shadow:
-			0 1.5px 0 var(--accent-hover),
-			0 0 16px var(--aura-accent);
 		color: var(--on-accent);
 	}
 </style>

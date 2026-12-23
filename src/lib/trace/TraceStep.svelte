@@ -105,7 +105,6 @@
 	}
 	summary {
 		cursor: pointer;
-		border-radius: var(--radius-sm);
 	}
 	.tool {
 		font-weight: var(--weight-semibold);
@@ -125,7 +124,6 @@
 	pre {
 		margin: var(--space-1) 0 0;
 		padding: var(--space-2);
-		border-radius: var(--radius-sm);
 		background: var(--surface);
 		font-size: var(--text-sm);
 		white-space: pre-wrap;

@@ -118,7 +118,6 @@
 		height: var(--control-h);
 		padding: 0 var(--space-2);
 		border: 1px solid var(--border-control);
-		border-radius: 10px;
 		background: var(--surface);
 	}
 	.field:focus-within {
@@ -147,7 +146,6 @@
 	.empty {
 		margin: var(--space-2) 0 0;
 		padding: var(--space-1);
-		border-radius: var(--radius-lg);
 		background: var(--glass-overlay);
 		backdrop-filter: blur(var(--blur-float)) saturate(var(--glass-sat));
 		box-shadow: var(--shadow-float);
@@ -179,12 +177,10 @@
 		gap: var(--space-3);
 		min-height: var(--control-h);
 		padding: var(--space-1) var(--space-2);
-		border-radius: var(--radius);
 		cursor: pointer;
 	}
 	li[aria-selected='true'] {
 		background: var(--fill-sel);
-		box-shadow: inset 2px 0 0 var(--accent);
 	}
 	.label {
 		font: 600 var(--text-sm) / 1.43 var(--font-mono);

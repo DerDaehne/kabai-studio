@@ -727,7 +727,7 @@
 	}
 	.option {
 		padding: var(--space-1) var(--space-2);
-		border: 1px solid currentColor;
+		border: 1px solid transparent;
 		border-radius: var(--radius-tile);
 		background: none;
 		color: inherit;
@@ -738,6 +738,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.option:hover {
+		background-color: var(--surface-hover);
 	}
 	.figures {
 		display: flex;
@@ -759,7 +762,6 @@
 		flex-direction: column;
 		gap: var(--space-1);
 		padding: var(--space-2) 0;
-		border-bottom: 1px solid var(--rule);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -779,7 +781,6 @@
 	}
 	.track {
 		padding: var(--space-2) 0 var(--space-3);
-		border-bottom: 1px solid var(--rule);
 	}
 	.track h3 {
 		display: flex;

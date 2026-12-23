@@ -658,7 +658,6 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius);
 	}
 	.demo-rows li[aria-current] {
 		background: var(--fill-sel);
@@ -681,7 +680,6 @@
 	}
 	h2 {
 		padding-bottom: var(--space-1);
-		border-bottom: 1px solid var(--border);
 		font-size: var(--text-base);
 	}
 	.row {
@@ -701,8 +699,6 @@
 	}
 	.swatch span {
 		height: 28px;
-		border-radius: var(--radius-sm);
-		box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
 	}
 	.swatch code {
 		color: var(--text-muted);
@@ -726,7 +722,7 @@
 	td {
 		height: 32px;
 		padding: 0 var(--space-3) 0 0;
-		border-bottom: 1px solid var(--border);
+		border-bottom: 1px solid var(--rule);
 	}
 	tbody tr:hover {
 		background: var(--surface-hover);
@@ -756,15 +752,12 @@
 		display: grid;
 		gap: var(--space-4);
 		padding: var(--space-6) var(--space-4) var(--space-4);
-		border-radius: var(--radius-xl);
 		background: var(--bg);
-		box-shadow: inset 0 0 0 1px var(--hairline);
 		overflow: hidden;
 	}
 	.glass,
 	.dock,
 	.decision {
-		border-radius: var(--radius-lg);
 		backdrop-filter: blur(var(--blur-card)) saturate(var(--glass-sat));
 	}
 	.lane {

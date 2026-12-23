@@ -20,13 +20,13 @@
 		top: -25%;
 		left: -15%;
 		background: var(--nebula-1);
-		animation: drift 38s var(--ease-inout) infinite alternate;
+		animation: drift 38s ease-in-out infinite alternate;
 	}
 	i:last-child {
 		top: 10%;
 		right: -20%;
 		background: var(--nebula-2);
-		animation: drift 46s var(--ease-inout) infinite alternate-reverse;
+		animation: drift 46s ease-in-out infinite alternate-reverse;
 	}
 	@keyframes drift {
 		to {

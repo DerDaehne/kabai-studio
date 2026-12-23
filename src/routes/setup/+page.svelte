@@ -33,5 +33,5 @@
 			<input type="password" name="confirm" required autocomplete="new-password" />
 		</label>
 	</p>
-	<button>{t('setup.submit')}</button>
+	<button class="rk-btn rk-btn--primary">{t('setup.submit')}</button>
 </form>

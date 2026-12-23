@@ -111,8 +111,8 @@
 	/** Why creating the ticket failed; it shows at the field and goes with the next try or the draft. */
 	let draftError = $state<string>();
 
-	const glide = () => (motionMode() === 'reduced' ? 0 : duration.glide);
-	const [send, receive] = crossfade({ duration: glide, easing: easing.inOut });
+	const glide = () => (motionMode() === 'reduced' ? 0 : duration.moderate);
+	const [send, receive] = crossfade({ duration: glide, easing: easing.base });
 
 	async function focusRow(id: number | undefined) {
 		await tick();
@@ -420,14 +420,14 @@
 		min-height: 30px;
 		padding: 0 var(--space-3);
 		border: 0;
-		border-radius: 15px;
-		background: var(--fill-soft);
+		background: none;
 		color: inherit;
 		font: inherit;
 		font-size: var(--type-meta);
 	}
 	.chip[aria-pressed='true'] {
-		background: var(--fill-sel);
+		background: var(--text);
+		color: var(--bg);
 		font-weight: var(--weight-medium);
 	}
 	.panorama {
@@ -464,9 +464,6 @@
 		padding: 0;
 		list-style: none;
 		overflow-x: clip; /* a row sliding in must not widen the page */
-	}
-	.rows li {
-		border-bottom: 1px solid var(--rule);
 	}
 	.rows li[aria-current='true'] {
 		background: var(--fill-sel);

@@ -18,9 +18,7 @@
 		justify-items: start;
 		gap: var(--space-1);
 		max-width: 44ch;
-		padding: var(--space-6) var(--space-4);
-		border: 1px dashed var(--border);
-		border-radius: var(--radius-lg);
+		padding: var(--space-6) 0;
 	}
 	.title {
 		font-weight: var(--weight-semibold);

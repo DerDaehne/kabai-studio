@@ -20,7 +20,6 @@
 	.tag {
 		display: inline-block;
 		padding: 1px 5px;
-		border-radius: 5px;
 		font: 700 12px / 1.35 var(--font-mono);
 		letter-spacing: 0.02em;
 		white-space: nowrap;

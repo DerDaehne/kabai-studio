@@ -1,47 +1,20 @@
 import type { OnNavigate } from '$app/navigation';
-import { circIn, cubicInOut } from 'svelte/easing';
 import { prefersReducedMotion } from 'svelte/motion';
 import type { TransitionConfig } from 'svelte/transition';
 
-/** Durations in milliseconds, the same values as the --dur-* tokens. */
-export const duration = {
-	micro: 90,
-	fast: 140,
-	base: 220,
-	slow: 320,
-	glide: 380,
-	pulse: 1600,
-	sweep: 1400
-} as const;
+/** Durations in milliseconds, the same values as Rekta's duration tokens. */
+export const duration = { short: 250, moderate: 400 } as const;
 
-/** Distances in pixels, the same values as the --shift-* tokens. */
-export const shift = { sm: 6, md: 14, lg: 32 } as const;
+/** Distance in pixels, the same value as --rk-slide-distance. */
+const slideDistance = 24;
 
 /** Upper bound for any transition under reduced motion: a plain crossfade, no movement. */
 export const reducedCrossfadeMs = 120;
 
-const springDamping = 0.7;
-const springFrequency = 8.5;
-
-/** Underdamped spring from 0 to 1 over t in [0, 1]: overshoots by about 4.6 % at t = 0.5, then settles. */
-export function spring(t: number): number {
-	if (t >= 1) return 1;
-	const dampedFrequency = springFrequency * Math.sqrt(1 - springDamping ** 2);
-	const decay = Math.exp(-springDamping * springFrequency * t);
-	const phase = dampedFrequency * t;
-	return (
-		1 -
-		decay *
-			(Math.cos(phase) + (springDamping / Math.sqrt(1 - springDamping ** 2)) * Math.sin(phase))
-	);
-}
-
-/** Script counterparts of --ease-out, --ease-in, --ease-inout and --ease-spring. */
+/** Script counterparts of --rk-ease-base and --rk-ease-landing. */
 export const easing = {
-	out: cubicBezier(0.4, 0, 0.5, 1),
-	in: circIn,
-	inOut: cubicInOut,
-	spring
+	base: cubicBezier(0.25, 0.1, 0.25, 1),
+	landing: cubicBezier(0.1, 0.9, 0.2, 1)
 } as const;
 
 export type MotionMode = 'full' | 'reduced';
@@ -60,13 +33,13 @@ function crossfade(): TransitionConfig {
 /** Enters from, or leaves towards, a short offset. Reduced motion only crossfades. */
 export function travel(
 	_node: Element,
-	{ x = 0, y = shift.md, delay = 0 }: { x?: number; y?: number; delay?: number } = {}
+	{ x = 0, y = slideDistance, delay = 0 }: { x?: number; y?: number; delay?: number } = {}
 ): TransitionConfig {
 	if (motionMode() === 'reduced') return crossfade();
 	return {
 		delay,
-		duration: duration.base,
-		easing: easing.out,
+		duration: duration.short,
+		easing: easing.landing,
 		css: (t, u) => `opacity: ${t}; transform: translate(${u * x}px, ${u * y}px)`
 	};
 }
@@ -124,13 +97,13 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): Eas
 	};
 }
 
-/** The easing token `--ease-pivot-glide` as a function; the in-out ease of the same shape if it is not a cubic-bezier. */
+/** The easing token `--ease-pivot-glide` as a function; the base ease if it is not a cubic-bezier. */
 function pivotGlideEase(): Ease {
 	const token = getComputedStyle(document.documentElement).getPropertyValue('--ease-pivot-glide');
 	const numbers = /cubic-bezier\(([^)]+)\)/.exec(token)?.[1].split(',').map(Number);
 	return numbers?.length === 4
 		? cubicBezier(...(numbers as [number, number, number, number]))
-		: easing.inOut;
+		: easing.base;
 }
 
 const glides = new WeakMap<HTMLElement, number>();
@@ -143,7 +116,7 @@ export function glideScrollLeft(
 	element: HTMLElement,
 	left: number,
 	durationMs: number,
-	ease: Ease = easing.inOut
+	ease: Ease = easing.base
 ): void {
 	const from = element.scrollLeft;
 	const started = performance.now();

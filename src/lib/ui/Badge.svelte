@@ -61,7 +61,7 @@
 		box-shadow: inset 0 0 0 1.5px var(--square);
 	}
 	.badge[data-tone='running'] .dot {
-		animation: pulse var(--dur-pulse) ease-in-out infinite;
+		animation: pulse var(--rk-duration-pulse) ease-in-out infinite;
 	}
 	@keyframes pulse {
 		50% {

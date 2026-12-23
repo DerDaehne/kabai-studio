@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends { key: string }">
 	import type { Snippet } from 'svelte';
 
-	/** Rows straight on the ground, divided by hairlines: a list without cards. */
+	/** Rows straight on the ground, parted by space alone: a list without cards or lines. */
 	let { items, row, label }: { items: T[]; row: Snippet<[T]>; label: string } = $props();
 </script>
 
@@ -19,6 +19,5 @@
 	}
 	li {
 		padding-block: 10px;
-		border-block-end: 1px solid var(--rule);
 	}
 </style>

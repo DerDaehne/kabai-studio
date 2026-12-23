@@ -8,8 +8,6 @@ import {
 	motionMode,
 	pivotGlideTarget,
 	reducedCrossfadeMs,
-	shift,
-	spring,
 	transitionPage,
 	travel
 } from './motion';
@@ -25,7 +23,7 @@ vi.mock('svelte/motion', () => ({
 
 const node = {} as Element;
 const transitions = {
-	travel: () => travel(node, { y: shift.lg, delay: 80 })
+	travel: () => travel(node, { y: 32, delay: 80 })
 };
 const navigation = (from: string, to: string) =>
 	({
@@ -107,45 +105,22 @@ describe('with full motion', () => {
 });
 
 describe('motion values', () => {
-	const tokens = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
-	const token = (name: string) => tokens.match(new RegExp(`${name}: ([^;]+);`))?.[1];
+	const rekta = readFileSync(new URL('../styles/rekta.tokens.css', import.meta.url), 'utf8');
+	const token = (name: string) => rekta.match(new RegExp(`${name}: ([^;]+);`))![1];
 
-	it('match the duration and distance tokens', () => {
+	it("are Rekta's durations", () => {
 		for (const [name, ms] of Object.entries(duration))
-			expect(token(`--dur-${name}`)).toBe(`${ms}ms`);
-		for (const [name, px] of Object.entries(shift))
-			expect(token(`--shift-${name}`)).toBe(`${px}px`);
+			expect(token(`--rk-duration-${name}`)).toBe(`${ms}ms`);
 	});
 
-	it('sample the spring easing exactly like the --ease-spring token', () => {
-		const samples = Array.from({ length: 21 }, (_, i) => Number(spring(i / 20).toFixed(3)));
-		expect(token('--ease-spring')).toBe(`linear(${samples.join(', ')})`);
-	});
-
-	it('let the spring overshoot once and come to rest at 1', () => {
-		expect(Math.max(...Array.from({ length: 101 }, (_, i) => spring(i / 100)))).toBeCloseTo(
-			1.046,
-			2
-		);
-		expect(spring(1)).toBe(1);
-	});
-});
-
-describe('easing.out', () => {
-	it("is the curve of Rekta's --rk-ease-out token", () => {
-		const tokens = readFileSync(new URL('../styles/rekta.tokens.css', import.meta.url), 'utf8');
-		const [x1, y1, x2, y2] = tokens
-			.match(/--rk-ease-out: cubic-bezier\(([^)]+)\)/)![1]
+	it.each(Object.entries(easing))("easing.%s is Rekta's curve of that name", (name, ease) => {
+		const [x1, y1, x2, y2] = token(`--rk-ease-${name}`)
+			.replace(/cubic-bezier\((.*)\)/, '$1')
 			.split(',')
 			.map(Number);
-		const rekta = cubicBezier(x1, y1, x2, y2);
+		const curve = cubicBezier(x1, y1, x2, y2);
 		for (const progress of [0, 0.25, 0.5, 0.75, 1])
-			expect(easing.out(progress)).toBeCloseTo(rekta(progress), 6);
-	});
-
-	it('starts at 0, ends at 1 and rises in between', () => {
-		expect([easing.out(0), easing.out(1)]).toEqual([0, 1]);
-		expect(easing.out(0.5)).toBeGreaterThan(easing.out(0.25));
+			expect(ease(progress)).toBeCloseTo(curve(progress), 6);
 	});
 });
 

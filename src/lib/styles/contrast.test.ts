@@ -24,7 +24,10 @@ function declarationsOf(body: string): Map<string, string> {
 	return new Map(
 		[...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [
 			match[1],
-			match[2].replace(/\s+/g, ' ').trim()
+			match[2]
+				.replace(/\s+/g, ' ')
+				.replace(/\( | \)/g, (paren) => paren.trim())
+				.trim()
 		])
 	);
 }
@@ -90,13 +93,14 @@ function parseColor(value: string): Rgba {
 	throw new Error(`not a colour: ${value}`);
 }
 
-/** `color-mix(in srgb, <a> <p>%, <b>)` for two opaque colours: the share p of a, the rest of b. */
+/** `color-mix(in srgb, <a> <p>%, <b>)`: the share p of a, the rest of b, which may be transparent. */
 function mixSrgb(declarations: Declarations, args: string[], mode: Mode): string {
 	const [space, first, second] = args;
 	if (space !== 'in srgb') throw new Error(`unsupported colour-mix space: ${space}`);
 	const share = first.match(/^(.*?)\s+([\d.]+)%$/);
 	const weight = share ? Number(share[2]) / 100 : 0.5;
 	const a = parseColor(resolve(declarations, share ? share[1] : first, mode));
+	if (second === 'transparent') return `rgba(${a[0]}, ${a[1]}, ${a[2]}, ${a[3] * weight})`;
 	const b = parseColor(resolve(declarations, second, mode));
 	const channel = (index: number) => Math.round(a[index] * weight + b[index] * (1 - weight));
 	return `rgb(${channel(0)} ${channel(1)} ${channel(2)})`;
@@ -230,7 +234,6 @@ function checkContrast(declarations: Declarations): PairResult[] {
 			);
 			check(`--status-${status}`, { ...docks, ...overlays }, 'dock and overlay glass');
 		}
-		check('--text', opaque('--kbd-bg'), 'key cap');
 		// The focus ring sits on a halo in the ground colour, so the ground is its only backdrop
 		check('--focus', { '--bg': ground }, 'halo', 3);
 		// Input fields rest on the ground or a resting surface; the hover fill is a control's own background
@@ -267,14 +270,17 @@ describe('the default, spring accent with bold glass', () => {
 
 	it('is what the root rule declares, so it applies without any data-glass attribute', () => {
 		expect(rootDeclarations.get('--glass-card')).toBe(
-			'light-dark(rgb(252 254 254 / 0.6), rgb(25 31 34 / 0.6))'
+			'light-dark(color-mix(in srgb, var(--rk-bg) 60%, transparent), color-mix(in srgb, var(--rk-surface) 70%, transparent))'
 		);
 		expect(rootDeclarations.get('--accent')).toBe('light-dark(var(--a-500), var(--a-400))');
 	});
 
 	it('fails the check when card glass drops to 0.4 opacity', () => {
 		const thinCardGlass = new Map([
-			['--glass-card', 'light-dark(rgb(252 254 254 / 0.4), rgb(25 31 34 / 0.4))']
+			[
+				'--glass-card',
+				'light-dark(color-mix(in srgb, var(--rk-bg) 40%, transparent), color-mix(in srgb, var(--rk-surface) 40%, transparent))'
+			]
 		]);
 		expect(belowMinimum(checkContrast(withStrength('bold', thinCardGlass))).length).toBeGreaterThan(
 			0

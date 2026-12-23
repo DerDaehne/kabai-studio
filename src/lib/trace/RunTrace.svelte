@@ -169,7 +169,6 @@
 		gap: var(--space-1);
 		margin-top: var(--space-3);
 		padding: var(--space-3);
-		border-radius: var(--radius);
 		overflow-wrap: anywhere;
 	}
 	.failure {

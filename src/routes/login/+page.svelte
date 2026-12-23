@@ -20,5 +20,5 @@
 			<input type="password" name="password" required autocomplete="current-password" />
 		</label>
 	</p>
-	<button>{t('login.submit')}</button>
+	<button class="rk-btn rk-btn--primary">{t('login.submit')}</button>
 </form>

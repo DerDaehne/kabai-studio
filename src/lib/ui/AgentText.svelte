@@ -41,13 +41,11 @@
 	}
 	.agent-text :global(pre) {
 		padding: var(--space-2);
-		border-radius: var(--radius-sm);
 		background: var(--surface);
 		overflow-x: auto;
 	}
 	.agent-text :global(blockquote) {
 		padding-left: var(--space-3);
-		border-left: 2px solid var(--rule);
 		color: var(--text-muted);
 	}
 </style>

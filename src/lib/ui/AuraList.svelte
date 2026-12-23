@@ -56,8 +56,8 @@
 		filter: blur(28px);
 		pointer-events: none;
 		transition:
-			opacity var(--dur-slow) var(--ease-out),
-			background-color var(--dur-slow) var(--ease-out);
+			opacity var(--rk-duration-short) var(--ease-base),
+			background-color var(--rk-duration-short) var(--ease-base);
 	}
 	@media (max-width: 719px) {
 		.aura-list {

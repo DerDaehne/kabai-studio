@@ -372,9 +372,8 @@
 		gap: var(--space-3);
 		min-width: 0;
 		margin: 0;
-		padding: var(--space-3);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		padding: 0;
+		border: 0;
 	}
 	legend {
 		padding-inline: var(--space-1);

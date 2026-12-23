@@ -15,23 +15,6 @@
 	/* Product override of Rekta's 5 s toast window: an undo needs time to be read and reached */
 	--rk-duration-toast: 10000ms;
 
-	--gray-0: #fcfefe;
-	--gray-25: #f6fafb;
-	--gray-50: #f1f5f7;
-	--gray-100: #e6ecef;
-	--gray-150: #dce2e5;
-	--gray-200: #ced6d9;
-	--gray-300: #b3bcc0;
-	--gray-400: #818b90;
-	--gray-500: #6c777b;
-	--gray-600: #525d61;
-	--gray-700: #3d474b;
-	--gray-800: #2a3235;
-	--gray-850: #21282b;
-	--gray-900: #191f22;
-	--gray-925: #14191b;
-	--gray-950: #0f1315;
-
 	/* Accent "spring": OKLCH hue 152, chroma 0.15 */
 	--a-50: #eafcee;
 	--a-100: #d6f7dd;
@@ -50,35 +33,32 @@
 	--surface-hover: var(--rk-hover);
 	--text: var(--rk-text-primary);
 
-	/* Borders only on input fields and diff tables; cards float without one */
-	--border: light-dark(var(--gray-150), var(--gray-800));
-	--border-control: var(--gray-500);
-	--hairline: light-dark(rgb(20 30 35 / 0.07), rgb(255 255 255 / 0.05));
+	/* Lines structure data only; a text field keeps its frame */
+	--border-control: var(--rk-text-contrast-medium);
 
-	/* Depth from light instead of borders: a highlight on the top edge, soft long shadows */
-	--edge-hi: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.06));
-	--shade-1: light-dark(rgb(20 30 35 / 0.06), rgb(0 0 0 / 0.32));
-	--shade-2: light-dark(rgb(20 30 35 / 0.1), rgb(0 0 0 / 0.5));
-	--shadow-card:
-		inset 0 1px 0 var(--edge-hi), 0 1px 2px var(--shade-1), 0 10px 30px -8px var(--shade-2);
-	--shadow-float:
-		inset 0 1px 0 var(--edge-hi), 0 24px 60px -16px var(--shade-2), 0 6px 16px -6px var(--shade-1);
-	--shadow-overlay:
-		0 8px 28px light-dark(rgb(20 30 35 / 0.16), rgb(0 0 0 / 0.5)), 0 1px 3px rgb(0 0 0 / 0.12);
-	--scrim: rgb(10 15 18 / 0.45);
-
-	--kbd-bg: light-dark(var(--gray-0), var(--gray-850));
-	--kbd-edge: light-dark(var(--gray-300), var(--gray-700));
+	/* Depth from soft long shadows */
+	--shade-1: light-dark(
+		color-mix(in srgb, var(--rk-text-primary) 6%, transparent),
+		rgb(0 0 0 / 0.32)
+	);
+	--shade-2: light-dark(
+		color-mix(in srgb, var(--rk-text-primary) 10%, transparent),
+		rgb(0 0 0 / 0.5)
+	);
+	--shadow-card: 0 1px 2px var(--shade-1), 0 10px 30px -8px var(--shade-2);
+	--shadow-float: 0 24px 60px -16px var(--shade-2), 0 6px 16px -6px var(--shade-1);
+	--shadow-overlay: 0 8px 28px var(--shade-2), 0 1px 3px var(--shade-1);
+	--scrim: var(--rk-shading);
 
 	/* Accent: selection, focus, the one primary action, "done" */
 	--accent: light-dark(var(--a-500), var(--a-400));
 	--accent-hover: light-dark(var(--a-400), var(--a-300));
-	--on-accent: var(--gray-950);
+	--on-accent: light-dark(var(--rk-text-primary), var(--rk-bg));
 	--accent-text: light-dark(var(--a-800), var(--a-300));
 	--accent-tint: light-dark(var(--a-100), #17321f);
 	--focus: var(--rk-focus);
 	--fill-sel: light-dark(rgb(62 178 104 / 0.1), rgb(96 201 129 / 0.13));
-	--fill-soft: light-dark(rgb(20 30 35 / 0.05), rgb(255 255 255 / 0.05));
+	--fill-soft: color-mix(in srgb, var(--rk-text-primary) 5%, transparent);
 
 	/* A status is its square and word. The Rekta full tones are tuned for marks, not for text on every backdrop in this
 	   app (glass, auras, the accent), so the word takes contrast-high and names the state. */
@@ -123,10 +103,22 @@
 
 	/* Glass, default strength "bold". Cards and docks only ever lie over ground, nebula and auras
 	   (content scrolls in its own area, never under a dock); overlays may lie over text. */
-	--glass-card: light-dark(rgb(252 254 254 / 0.6), rgb(25 31 34 / 0.6));
-	--glass-raised: light-dark(rgb(252 254 254 / 0.64), rgb(33 40 43 / 0.62));
-	--glass-float: light-dark(rgb(252 254 254 / 0.56), rgb(20 25 27 / 0.54));
-	--glass-overlay: light-dark(rgb(252 254 254 / 0.84), rgb(20 25 27 / 0.82));
+	--glass-card: light-dark(
+		color-mix(in srgb, var(--rk-bg) 60%, transparent),
+		color-mix(in srgb, var(--rk-surface) 70%, transparent)
+	);
+	--glass-raised: light-dark(
+		color-mix(in srgb, var(--rk-bg) 64%, transparent),
+		color-mix(in srgb, var(--rk-surface) 62%, transparent)
+	);
+	--glass-float: light-dark(
+		color-mix(in srgb, var(--rk-bg) 56%, transparent),
+		color-mix(in srgb, var(--rk-surface) 54%, transparent)
+	);
+	--glass-overlay: light-dark(
+		color-mix(in srgb, var(--rk-bg) 84%, transparent),
+		color-mix(in srgb, var(--rk-surface) 82%, transparent)
+	);
 	--blur-card: 30px;
 	--blur-float: 34px;
 	--glass-sat: 1.9;
@@ -152,29 +144,10 @@
 	--space-8: 32px;
 	--control-h: var(--rk-control-height);
 	--control-h-sm: var(--rk-control-height);
-	--radius-sm: 4px;
-	--radius: 8px;
-	--radius-lg: 14px;
-	--radius-xl: 20px;
 	--sidebar-w: 200px;
 	--tabbar-h: 56px;
 
-	/* Motion; motion.ts mirrors these for script-driven transitions */
-	--dur-micro: 90ms;
-	--dur-fast: 140ms;
-	--dur-base: 220ms;
-	--dur-slow: 320ms;
-	--dur-glide: 380ms;
-	--dur-pulse: 1600ms;
-	--dur-sweep: 1400ms;
-	--ease-out: var(--rk-ease-out);
-	--ease-in: cubic-bezier(0.55, 0, 1, 0.45);
-	--ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
-	/* prettier-ignore */
-	--ease-spring: linear(0, 0.074, 0.239, 0.432, 0.614, 0.767, 0.882, 0.962, 1.011, 1.036, 1.045, 1.044, 1.038, 1.029, 1.021, 1.013, 1.007, 1.003, 1, 0.999, 1);
-	--shift-sm: 6px;
-	--shift-md: 14px;
-	--shift-lg: 32px;
+	/* Motion */
 
 	/* Rekta tile language. Text on tiles stays in --text, which contrast.test.ts holds to AA on every fill. */
 	--tile-neutral: var(--rk-surface);
@@ -235,10 +208,22 @@
 }
 
 :root[data-glass='frosted'] {
-	--glass-card: light-dark(rgb(252 254 254 / 0.72), rgb(25 31 34 / 0.7));
-	--glass-raised: light-dark(rgb(252 254 254 / 0.8), rgb(33 40 43 / 0.78));
-	--glass-float: light-dark(rgb(252 254 254 / 0.72), rgb(20 25 27 / 0.7));
-	--glass-overlay: light-dark(rgb(252 254 254 / 0.86), rgb(20 25 27 / 0.86));
+	--glass-card: light-dark(
+		color-mix(in srgb, var(--rk-bg) 72%, transparent),
+		color-mix(in srgb, var(--rk-surface) 70%, transparent)
+	);
+	--glass-raised: light-dark(
+		color-mix(in srgb, var(--rk-bg) 80%, transparent),
+		color-mix(in srgb, var(--rk-surface) 78%, transparent)
+	);
+	--glass-float: light-dark(
+		color-mix(in srgb, var(--rk-bg) 72%, transparent),
+		color-mix(in srgb, var(--rk-surface) 70%, transparent)
+	);
+	--glass-overlay: light-dark(
+		color-mix(in srgb, var(--rk-bg) 86%, transparent),
+		color-mix(in srgb, var(--rk-surface) 86%, transparent)
+	);
 	--blur-card: 22px;
 	--blur-float: 26px;
 	--glass-sat: 1.5;
@@ -246,10 +231,22 @@
 }
 
 :root[data-glass='solid'] {
-	--glass-card: light-dark(rgb(252 254 254 / 1), rgb(25 31 34 / 1));
-	--glass-raised: light-dark(rgb(252 254 254 / 1), rgb(33 40 43 / 1));
-	--glass-float: light-dark(rgb(252 254 254 / 0.94), rgb(20 25 27 / 0.94));
-	--glass-overlay: light-dark(rgb(252 254 254 / 0.94), rgb(20 25 27 / 0.94));
+	--glass-card: light-dark(
+		color-mix(in srgb, var(--rk-bg) 100%, transparent),
+		color-mix(in srgb, var(--rk-surface) 100%, transparent)
+	);
+	--glass-raised: light-dark(
+		color-mix(in srgb, var(--rk-bg) 100%, transparent),
+		color-mix(in srgb, var(--rk-surface) 100%, transparent)
+	);
+	--glass-float: light-dark(
+		color-mix(in srgb, var(--rk-bg) 94%, transparent),
+		color-mix(in srgb, var(--rk-surface) 94%, transparent)
+	);
+	--glass-overlay: light-dark(
+		color-mix(in srgb, var(--rk-bg) 94%, transparent),
+		color-mix(in srgb, var(--rk-surface) 94%, transparent)
+	);
 	--blur-card: 0px;
 	--blur-float: 12px;
 	--glass-sat: 1.2;
@@ -260,10 +257,22 @@
 @media (prefers-reduced-transparency: reduce) {
 	:root,
 	:root[data-glass] {
-		--glass-card: light-dark(rgb(252 254 254 / 1), rgb(25 31 34 / 1));
-		--glass-raised: light-dark(rgb(252 254 254 / 1), rgb(33 40 43 / 1));
-		--glass-float: light-dark(rgb(252 254 254 / 0.94), rgb(20 25 27 / 0.94));
-		--glass-overlay: light-dark(rgb(252 254 254 / 0.94), rgb(20 25 27 / 0.94));
+		--glass-card: light-dark(
+			color-mix(in srgb, var(--rk-bg) 100%, transparent),
+			color-mix(in srgb, var(--rk-surface) 100%, transparent)
+		);
+		--glass-raised: light-dark(
+			color-mix(in srgb, var(--rk-bg) 100%, transparent),
+			color-mix(in srgb, var(--rk-surface) 100%, transparent)
+		);
+		--glass-float: light-dark(
+			color-mix(in srgb, var(--rk-bg) 94%, transparent),
+			color-mix(in srgb, var(--rk-surface) 94%, transparent)
+		);
+		--glass-overlay: light-dark(
+			color-mix(in srgb, var(--rk-bg) 94%, transparent),
+			color-mix(in srgb, var(--rk-surface) 94%, transparent)
+		);
 		--blur-card: 0px;
 		--blur-float: 12px;
 		--glass-sat: 1.2;

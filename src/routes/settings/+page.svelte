@@ -98,8 +98,7 @@
 		display: grid;
 		gap: var(--space-1);
 		padding: var(--space-3);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
+		background: var(--surface);
 		color: inherit;
 		text-decoration: none;
 	}
