@@ -218,3 +218,22 @@ describe('what an agent chooses as call id, kind and title', () => {
 		});
 	});
 });
+
+describe('output that was dropped on the machine', () => {
+	it.each([
+		['short', 'line 1\n'],
+		['longer than a result', 'x'.repeat(10_000)]
+	])('is named although %s running output came before', async (_name, progress) => {
+		const content = [{ type: 'content', content: { type: 'text', text: progress } }];
+
+		const { ofType } = await inARun((turn) => {
+			turn.update(update('a', { rawInput: { command: 'x' }, content }));
+			turn.update(update('a', { status: 'completed', truncated: true }));
+			return turn.end();
+		});
+
+		const { result } = ofType('tool_result')[0].payload;
+		expect(result).toMatch(/^\[output too large to transfer\]\n/);
+		expect(result).toContain(progress.slice(0, 100));
+	});
+});

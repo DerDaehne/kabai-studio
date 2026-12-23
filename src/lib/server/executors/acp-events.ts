@@ -203,8 +203,9 @@ class Turn {
 
 	#writeResult(call: Call, isError: boolean) {
 		const written = this.#writeCall(call);
-		const result =
-			textOf(call.content) || jsonText(call.rawOutput) || (call.truncated ? TOO_LARGE : '');
+		const output = textOf(call.content) || jsonText(call.rawOutput);
+		// in front, where the result limit cannot cut it off
+		const result = [call.truncated && TOO_LARGE, output].filter(Boolean).join('\n');
 		this.#io.emit(toolResultEvent(call.key, call.step, written, result, isError));
 		this.#calls.delete(call.key);
 		this.#finished.add(call.key);
