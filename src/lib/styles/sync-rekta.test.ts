@@ -144,7 +144,9 @@ describe('buildAt', () => {
 
 describe('buildAt without a vendored output', () => {
 	it('is a one-line problem, not a stack trace', () => {
-		const { source } = fakeRekta(buildScript({ 'dist/rekta.tokens.css': 'tokens', 'dist/rekta.tokens.json': 'resolved' }));
+		const { source } = fakeRekta(
+			buildScript({ 'dist/rekta.tokens.css': 'tokens', 'dist/rekta.tokens.json': 'resolved' })
+		);
 		expect(() => buildAt(clone(source), 'origin/HEAD')).toThrow(/wrote no dist\/rekta\.css/);
 	});
 

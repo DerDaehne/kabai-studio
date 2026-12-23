@@ -234,12 +234,7 @@ function checkContrast(declarations: Declarations): PairResult[] {
 		// The focus ring sits on a halo in the ground colour, so the ground is its only backdrop
 		check('--focus', { '--bg': ground }, 'halo', 3);
 		// Input fields rest on the ground or a resting surface; the hover fill is a control's own background
-		check(
-			'--border-control',
-			{ '--bg': ground, ...opaque('--surface') },
-			'input field',
-			3
-		);
+		check('--border-control', { '--bg': ground, ...opaque('--surface') }, 'input field', 3);
 		for (const slot of projectSlots)
 			check(`--project-${slot}`, opaque(`--project-${slot}-fill`), 'project tag');
 	}

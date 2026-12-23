@@ -137,7 +137,9 @@ describe('tokens.css on top of rekta.tokens.css', () => {
 		// Since 0.7.0 an inactive title has no size of its own: it is the active size times the pivot scale.
 		const inactive = /^calc\(var\(--rk-font-size-(title|nav)\) \* var\(--rk-pivot-scale\)\)$/;
 		for (const [name, value] of rektaBacked)
-			expect(value.replace(inactive, 'var(--rk-pivot-scale)'), name).toMatch(/^var\(--rk-[\w-]+\)$/);
+			expect(value.replace(inactive, 'var(--rk-pivot-scale)'), name).toMatch(
+				/^var\(--rk-[\w-]+\)$/
+			);
 	});
 
 	it('sets every Rekta duration to 0s under data-motion="off", by Rekta itself', () => {
@@ -185,7 +187,9 @@ describe('what Rekta deprecated', () => {
 
 	function readers(patterns: RegExp[]): string[] {
 		return appSources().flatMap(({ file, text }) =>
-			patterns.filter((pattern) => pattern.test(text)).map((pattern) => `${file}: ${pattern.source}`)
+			patterns
+				.filter((pattern) => pattern.test(text))
+				.map((pattern) => `${file}: ${pattern.source}`)
 		);
 	}
 

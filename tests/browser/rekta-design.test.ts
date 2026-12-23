@@ -116,16 +116,14 @@ test('ground, surface and hover stay three distinct colours, in light and in dar
 	for (const theme of ['light', 'dark'] as const) {
 		await setTheme(page, theme);
 		const surfaces = await page.evaluate(() =>
-			['--bg', '--surface', '--surface-hover'].map(
-				(token) => {
-					const probe = document.createElement('span');
-					probe.style.backgroundColor = `var(${token})`;
-					document.body.append(probe);
-					const color = getComputedStyle(probe).backgroundColor;
-					probe.remove();
-					return color;
-				}
-			)
+			['--bg', '--surface', '--surface-hover'].map((token) => {
+				const probe = document.createElement('span');
+				probe.style.backgroundColor = `var(${token})`;
+				document.body.append(probe);
+				const color = getComputedStyle(probe).backgroundColor;
+				probe.remove();
+				return color;
+			})
 		);
 		expect(new Set(surfaces).size, `${theme}: ${surfaces.join(' | ')}`).toBe(3);
 	}
