@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { INACTIVITY_LIMIT_MS } from '../../agents/model-catalog';
 import * as board from '../domain/board';
+import { answerQuestion, latestOpenQuestion } from '../domain/questions';
 import * as runs from '../domain/runs';
 import { catalogue } from '../../i18n';
 import { mcpEndpoint } from '../mcp';
@@ -675,5 +676,32 @@ describe('an agent that falls silent', () => {
 
 		await settled(id);
 		expect(failureOf(id).error).toMatch(/^\[agent_inactive\] /);
+	});
+});
+
+describe('an agent that asks before its first sign of life', () => {
+	it('has read the earlier answer, and its new question stays open', async () => {
+		world = await acpWorld();
+		const questions = ['Which format?', 'With header?'];
+		world.machine.script.prompt = async (turn) => {
+			const question = questions.shift();
+			if (question) await studioCall(turn.token, 'request_human', { question });
+			return {};
+		};
+		const ticketId = world.newTicket();
+		const first = world.start(ticketId);
+		await settled(first);
+
+		answerQuestion(world.db, user, latestOpenQuestion(world.db, ticketId)!.id, { text: 'CSV' });
+		await vi.waitFor(() => expect(questions).toHaveLength(0));
+		await vi.waitFor(() => expect(world.run(first + 1).state).toBe('paused'));
+
+		const rows = world.db
+			.prepare('SELECT answer IS NOT NULL AS answered, collected_at FROM questions ORDER BY id')
+			.all();
+		expect(rows).toMatchObject([
+			{ answered: 1, collected_at: expect.any(String) },
+			{ answered: 0, collected_at: null }
+		]);
 	});
 });

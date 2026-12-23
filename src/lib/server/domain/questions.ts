@@ -83,6 +83,8 @@ export function requestHuman(
 	ticketId: number,
 	q: { question: string; options?: QuestionOption[] }
 ): { id: number } {
+	// an agent can ask before its run shows any other sign of life; after the new question the answer counts as unread
+	if (actor.kind === 'agent' && actor.runId !== undefined) collectShownAnswer(db, actor.runId);
 	return tx(db, (emit) => {
 		const t = ticket(db, ticketId);
 		if (!q.question.trim())
