@@ -292,3 +292,18 @@ test.describe('the command line', () => {
 			await expect(page.locator('.commandline .field')).toHaveCSS('outline-style', 'solid');
 		});
 });
+
+test('under forced colours the open dialog and a tile keep an edge', async ({ page }) => {
+	await page.emulateMedia({ forcedColors: 'active' });
+	await open(page, '/dev/ui');
+	const tile = page.locator('.tile').first();
+	await expect(tile).toHaveCSS('outline-style', 'solid');
+	await expect(tile).toHaveCSS('outline-width', '1px');
+	await expect(tile).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+
+	await page.getByRole('button', { name: 'Dialog öffnen' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Spalte umbenennen' });
+	await expect(dialog).toHaveCSS('border-top-style', 'solid');
+	await expect(dialog).toHaveCSS('border-top-width', '1px');
+	await expect(dialog).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+});
