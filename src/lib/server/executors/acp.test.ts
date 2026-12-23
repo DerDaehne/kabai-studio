@@ -7,7 +7,6 @@ import * as runs from '../domain/runs';
 import { catalogue } from '../../i18n';
 import { mcpEndpoint } from '../mcp';
 import { LOSS_GRACE_MS } from '../runner-channel-runs';
-import { registeredSecret } from './acp.fixture';
 import { acpWorld, user, type AgentTurn, type World } from './acp.fixture';
 import { CANCEL_GRACE_MS } from './acp';
 import { studioTools } from './studio-mcp-client';
@@ -564,7 +563,8 @@ describe('stopping a run', () => {
 		expect(runs.runForToken(world.db, token)).toBeUndefined();
 		const stored = world.events(id).length;
 		await turn.cancelled;
-		await turn.update(chunk('too late'));
+		// a finished tool call would be stored at once
+		await turn.update({ ...calls('completed'), toolCallId: 'late' });
 		expect(await turn.ask(ask('a', file('read', 'a')))).toEqual({ outcome: 'cancelled' });
 		await vi.advanceTimersByTimeAsync(CANCEL_GRACE_MS - 1);
 		expect(sentTypes()).not.toContain('end');
@@ -621,6 +621,7 @@ describe('parking a run', () => {
 		const atWork = Promise.withResolvers<AgentTurn>();
 		world.machine.script.prompt = async (turn) => {
 			await turn.update(calls('in_progress'));
+			await roundTrip(turn);
 			atWork.resolve(turn);
 			await release.promise;
 			await turn.update({
@@ -632,10 +633,11 @@ describe('parking a run', () => {
 			return answers ? { stopReason: 'cancelled' } : new Promise(() => {});
 		};
 		const id = world.start();
-		await atWork.promise;
+		const turn = await atWork.promise;
 		fakeClock();
 
 		world.runner.park(id, 'quota');
+		await roundTrip(turn);
 		expect(sentTypes()).not.toContain('session/cancel');
 		release.resolve();
 		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
