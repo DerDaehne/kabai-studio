@@ -31,7 +31,8 @@
 			{t('keys.overview.singleKeys')}
 			<span class="muted">
 				{t('keys.overview.singleKeys.off')}
-				<Kbd key="Alt" /><Kbd key="j" />. {t('keys.overview.singleKeys.help')}
+				<Kbd key="Alt" />
+				<Kbd key="j" />. {t('keys.overview.singleKeys.help')}
 			</span>
 		</span>
 	</label>
@@ -68,7 +69,8 @@
 	{/each}
 	<p class="muted">
 		{t('keys.overview.count')}
-		<Kbd key="3" /><Kbd key="j" />. {t('keys.overview.decision')}
+		<Kbd key="3" />
+		<Kbd key="j" />. {t('keys.overview.decision')}
 		<Kbd key="1" />–<Kbd key="3" />
 		{t('keys.overview.countRests')}
 		<Kbd key="Escape" />
