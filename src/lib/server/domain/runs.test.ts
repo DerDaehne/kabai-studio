@@ -761,6 +761,15 @@ describe('coding agent profiles and workspaces', () => {
 		runs.updateProfile(db, user, profileId, toAgent);
 	});
 
+	it('moves a profile while only a run of another profile is open', () => {
+		const { db, agentRun, workspace } = withAgent();
+		workspace(HOME);
+		agentRun();
+		const idle = runs.createProfile(db, user, { ...AGENT, name: 'idle' }).id;
+		runs.updateProfile(db, user, idle, { pool: 'runner:laptop' });
+		expect(runs.getProfile(db, idle).pool).toBe('runner:laptop');
+	});
+
 	it('keeps no workspace for a run whose question was answered', () => {
 		const { db, ticketId, agentRun, workspace } = withAgent();
 		workspace(HOME);
