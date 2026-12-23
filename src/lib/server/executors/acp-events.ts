@@ -1,0 +1,269 @@
+// Translates what a coding agent reports over ACP into run events and live phases, shaped like `builtin`'s. The agent
+// is a program studio does not control: every field may be missing or of another type, updates repeat and overtake.
+import type { ContentBlock, SessionUpdate, ToolCallUpdate } from '@agentclientprotocol/sdk';
+// only the unstable schema knows the token usage of a turn
+import type { PromptResponse } from '@agentclientprotocol/sdk/unstable';
+import type { ToolCall } from '../agents/trace';
+import type { Usage } from '../domain/runs';
+import { tooDeep } from '../machine/acp-gate';
+import { mask } from '../secrets';
+import type { ApprovalRequest, ExecutorFacts, ExecutorIo } from './contract';
+import { messageEvent, reasoningEvent, toolCallEvent, toolResultEvent } from './step-events';
+
+export type AcpIo = Pick<ExecutorIo, 'emit' | 'phase'>;
+export type TurnFacts = Pick<ExecutorFacts, 'lastMessage' | 'usage'>;
+
+/** How much of a step's text or thought is kept; of a longer one, the end. */
+export const TEXT_LIMIT = 100_000;
+const TOO_LARGE = '[output too large to transfer]';
+// keys that the run end and the runner write themselves
+const RESERVED_KEYS = new Set(['handoff', 'model_loading']);
+const STUDIO_TOOL = /^(?:mcp__studio__|studio_)(\w+)$/;
+
+type Spoken = { text: string; reasoning: string };
+type Step = Spoken & {
+	number: number;
+	reasoningChars: number;
+	recorded: boolean;
+	hasCall: boolean;
+};
+type Call = {
+	key: string;
+	step: number;
+	spoken: Spoken;
+	title?: string;
+	studioTool?: string;
+	kind?: string;
+	input?: unknown;
+	content?: unknown[];
+	rawOutput?: unknown;
+	/** The gate on the machine dropped output that did not fit into a frame. */
+	truncated?: boolean;
+	/** Set once the `tool_call` event is written. */
+	written?: ToolCall;
+	done: boolean;
+};
+
+/** The translation of one prompt turn. */
+export function acpEvents(io: AcpIo) {
+	const turn = new Turn(io);
+	return {
+		/** Takes the `update` of a `session/update` notification; kinds the trace does not show are ignored. */
+		update: (update: SessionUpdate) => turn.update(update),
+		/**
+		 * Writes the call a permission request is about, before `io.approval` writes the request, and returns what to pass
+		 * to it; undefined when the request names no call.
+		 */
+		permission: (toolCall: ToolCallUpdate) => turn.permission(toolCall),
+		/**
+		 * Writes what the last step still holds; `response` is missing when the agent gave none. Not for a cancelled run:
+		 * `emit` throws then.
+		 */
+		end: (response?: PromptResponse) => turn.end(response)
+	};
+}
+
+class Turn {
+	readonly #io: AcpIo;
+	readonly #calls = new Map<string, Call>();
+	#step = openStep(1);
+	#lastMessage?: string;
+	#cost?: number;
+
+	constructor(io: AcpIo) {
+		this.#io = io;
+	}
+
+	update(update: SessionUpdate) {
+		if (tooDeep(update)) return;
+		switch (update?.sessionUpdate) {
+			case 'agent_thought_chunk':
+				return this.#chunk('reasoning', update.content);
+			case 'agent_message_chunk':
+				return this.#chunk('text', update.content);
+			case 'tool_call':
+			case 'tool_call_update':
+				return this.#toolCall(update);
+			case 'usage_update':
+				if (update.cost?.currency === 'USD')
+					this.#cost = reported(update.cost.amount) ?? this.#cost;
+		}
+	}
+
+	permission(toolCall: ToolCallUpdate): ApprovalRequest | undefined {
+		const call = tooDeep(toolCall) ? undefined : this.#callOf(toolCall);
+		if (!call) return undefined;
+		const { args } = this.#writeCall(call);
+		return { key: call.key, kind: call.kind ?? 'other', title: call.title ?? '', input: args };
+	}
+
+	end(response?: PromptResponse): TurnFacts {
+		const { reasoning, text, hasCall } = this.#step;
+		if (reasoning || text || hasCall) this.#closeStep();
+		const usage = usageOf(response?.usage, this.#cost);
+		return {
+			...(this.#lastMessage && { lastMessage: this.#lastMessage }),
+			...(usage && { usage })
+		};
+	}
+
+	#chunk(part: keyof Spoken, content: ContentBlock) {
+		const piece: unknown = content?.type === 'text' ? content.text : undefined;
+		if (typeof piece !== 'string' || !piece) return;
+		// text or thought after a tool call starts the next step; blank text does not
+		if (this.#step.hasCall) {
+			if (!piece.trim()) return;
+			this.#closeStep();
+		}
+		const step = this.#step;
+		step[part] = keptEnd(step[part] + piece);
+		if (part === 'reasoning') step.reasoningChars += piece.length;
+		const name = part === 'reasoning' ? 'thinking' : 'writing';
+		this.#io.phase({ name, step: step.number, text: step[part] });
+	}
+
+	#toolCall(update: ToolCallUpdate) {
+		const call = this.#callOf(update);
+		if (!call || call.done) return;
+		if (update.status === 'completed' || update.status === 'failed')
+			return this.#writeResult(call, update.status === 'failed');
+		if (hasInput(call.input)) this.#writeCall(call);
+		const output = textOf(update.content);
+		if (output) this.#io.phase({ name: 'tool', step: call.step, text: output, tokens: 0 });
+	}
+
+	/** What is known of the call the update names, the update included; a call starts with the first one naming it. */
+	#callOf(update: ToolCallUpdate): Call | undefined {
+		const id: unknown = update?.toolCallId;
+		if (typeof id !== 'string' || !id) return undefined;
+		const call = this.#calls.get(id) ?? this.#openCall(id);
+		if (!call.done) merge(call, update);
+		return call;
+	}
+
+	#openCall(id: string): Call {
+		this.#recordTexts();
+		const step = this.#step;
+		step.hasCall = true;
+		const spoken = { text: step.text, reasoning: step.reasoning };
+		const call: Call = { key: eventKey(id), step: step.number, spoken, done: false };
+		this.#calls.set(id, call);
+		return call;
+	}
+
+	#writeCall(call: Call): ToolCall {
+		if (call.written) return call.written;
+		const tool = call.studioTool ?? call.kind ?? 'other';
+		call.written = { tool, args: call.input ?? {} };
+		this.#io.emit(toolCallEvent(call.key, call.step, call.written, call.spoken));
+		return call.written;
+	}
+
+	#writeResult(call: Call, isError: boolean) {
+		const written = this.#writeCall(call);
+		const result =
+			textOf(call.content) || jsonText(call.rawOutput) || (call.truncated ? TOO_LARGE : '');
+		this.#io.emit(toolResultEvent(call.key, call.step, written, result, isError));
+		call.done = true;
+		call.content = call.rawOutput = undefined;
+	}
+
+	#recordTexts() {
+		const step = this.#step;
+		if (step.recorded) return;
+		step.recorded = true;
+		if (step.reasoning)
+			this.#io.emit(reasoningEvent(step.number, step.reasoning, step.reasoningChars));
+		const text = step.text.trim();
+		if (!text) return;
+		this.#lastMessage = text;
+		this.#io.emit(messageEvent(step.number, text));
+	}
+
+	/** The domain counts a run's steps by these `log` events. */
+	#closeStep() {
+		this.#recordTexts();
+		const { number } = this.#step;
+		this.#io.emit({ type: 'log', key: `step:${number}`, payload: { kind: 'step', step: number } });
+		this.#step = openStep(number + 1);
+	}
+}
+
+const openStep = (number: number): Step => ({
+	number,
+	reasoning: '',
+	reasoningChars: 0,
+	text: '',
+	recorded: false,
+	hasCall: false
+});
+
+/** Masked before cutting, so that a secret at the cut is still recognised. */
+const keptEnd = (text: string) =>
+	text.length > 2 * TEXT_LIMIT ? mask(text).slice(-TEXT_LIMIT) : text;
+
+/** The event key of a call: its id, which must never take a key studio writes itself, such as `step:1` or `handoff`. */
+function eventKey(id: string): string {
+	const masked = mask(id);
+	if (RESERVED_KEYS.has(masked)) return `%${masked}`;
+	return masked.replaceAll('%', '%25').replaceAll(':', '%3A');
+}
+
+/** Agents announce a call with `{}` and send its input later. */
+const hasInput = (input: unknown) =>
+	typeof input === 'object' && input !== null
+		? Object.keys(input).length > 0
+		: input !== undefined && input !== null;
+
+/** An update carries only what changed. */
+function merge(call: Call, update: ToolCallUpdate & { truncated?: unknown }) {
+	const { title, kind, rawInput, content, rawOutput, truncated } = update;
+	if (typeof title === 'string') {
+		call.title = title;
+		call.studioTool ??= STUDIO_TOOL.exec(title)?.[1];
+	}
+	if (typeof kind === 'string') call.kind = kind;
+	if (hasInput(rawInput)) call.input = rawInput;
+	if (Array.isArray(content)) call.content = content;
+	if (rawOutput !== undefined && rawOutput !== null) call.rawOutput = rawOutput;
+	if (truncated === true) call.truncated = true;
+}
+
+type TextContent = { type?: unknown; content?: { type?: unknown; text?: unknown } } | null;
+
+/** The text of a tool call's content; diffs and terminals carry none. */
+function textOf(content: unknown): string {
+	if (!Array.isArray(content)) return '';
+	return (content as TextContent[])
+		.map((entry) => (entry?.type === 'content' ? entry.content : undefined))
+		.map((block) => (block?.type === 'text' ? block.text : undefined))
+		.filter((text) => typeof text === 'string')
+		.join('\n');
+}
+
+const jsonText = (value: unknown) =>
+	typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
+
+/** A count or amount the agent really reported: agents send 0 for what they do not know. */
+const reported = (value: unknown) =>
+	typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+
+/** The sum of the turn; cached input counts as input. What is unknown stays absent. */
+function usageOf(usage: PromptResponse['usage'], cost: number | undefined): Usage | undefined {
+	const input: unknown = usage?.inputTokens;
+	const tokensIn =
+		typeof input === 'number'
+			? reported(
+					input +
+						(reported(usage?.cachedReadTokens) ?? 0) +
+						(reported(usage?.cachedWriteTokens) ?? 0)
+				)
+			: undefined;
+	const tokensOut = reported(usage?.outputTokens);
+	const sum: Usage = {
+		...(tokensIn && { tokensIn }),
+		...(tokensOut && { tokensOut }),
+		...(cost && { cost })
+	};
+	return Object.keys(sum).length > 0 ? sum : undefined;
+}
