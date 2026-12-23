@@ -269,3 +269,26 @@ test.describe('the key overview on touch', () => {
 		await expect(sheet(page)).toHaveCount(0);
 	});
 });
+
+test.describe('the command line', () => {
+	for (const [mode, media] of [
+		['the normal look', {}],
+		['more contrast', { contrast: 'more' }],
+		['forced colours', { forcedColors: 'active' }]
+	] as const)
+		test(`under ${mode} only the selected command is outlined, and the field wears its ring`, async ({
+			page
+		}) => {
+			await page.emulateMedia(media);
+			await open(page, '/');
+			await page.keyboard.press(':');
+			await page.keyboard.press('ArrowDown');
+			const commands = page.locator('.commandline [role="option"]');
+			await expect(commands.nth(1)).toHaveAttribute('aria-selected', 'true');
+			await expect(commands.nth(1)).toHaveCSS('outline-style', 'solid');
+			await expect(commands.nth(1)).toHaveCSS('outline-width', '2px');
+			await expect(commands.nth(1)).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			await expect(commands.nth(0)).toHaveCSS('outline-style', 'none');
+			await expect(page.locator('.commandline .field')).toHaveCSS('outline-style', 'solid');
+		});
+});

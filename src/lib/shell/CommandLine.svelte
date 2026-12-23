@@ -182,7 +182,9 @@
 		cursor: pointer;
 	}
 	li[aria-selected='true'] {
-		background: var(--fill-sel);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+		background: var(--rk-hover);
 	}
 	.label {
 		font: 600 var(--text-sm) / 1.43 var(--font-mono);
