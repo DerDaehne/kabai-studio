@@ -2,17 +2,23 @@
 // the agent are not trusted: every way out of a run ends the agent and waits for the machine to say so.
 import * as acp from '@agentclientprotocol/sdk';
 import type { DatabaseSync } from 'node:sqlite';
-import { isDeepStrictEqual } from 'node:util';
 import { assemblePrompt, type AssembledPrompt } from '../agents/prompt';
 import * as board from '../domain/board';
 import { getWorkspace, RUNNER_POOL_PREFIX, setRunBranch } from '../domain/runs';
-import type { ApprovalPolicy } from '../runner';
 import { runnerChannel } from '../runner-channel';
-import { endedFailure, runFailure } from './acp-failures';
-import type { MachineRun, RunHooks } from '../runner-channel-runs';
-import type { RunEnd } from '../runner-channel-runs';
+import type { MachineRun, RunEnd, RunHooks } from '../runner-channel-runs';
 import type { SpawnOrder } from '../runner-protocol';
+import { INACTIVITY_LIMIT_MS } from '../../agents/model-catalog';
+import {
+	answerWith,
+	CANCELLED,
+	changes,
+	hasOwnInput,
+	questionAbout,
+	type Question
+} from './acp-approval';
 import { acpEvents } from './acp-events';
+import { endedFailure, runFailure } from './acp-failures';
 import type {
 	ApprovalDecision,
 	ApprovalRequest,
@@ -22,75 +28,12 @@ import type {
 	RunContext
 } from './contract';
 
-export type AcpOptions = Record<string, never>;
+/** How long an agent gets to stop after `session/cancel` before the machine ends it. */
+export const CANCEL_GRACE_MS = 2000;
 
 export function acpExecutor(db: DatabaseSync): Executor {
 	return { execute: (run, io) => new AcpRun(db, run, io).work() };
 }
-
-// ---- the policy
-
-// the kind too: the title of a shell command is the command itself, which the agent chooses
-const STUDIO_TOOL = /^mcp__studio__\w{1,64}$/;
-// `move` is missing: the machine does not check where a file goes to
-const CHANGING: ReadonlySet<string> = new Set(['edit', 'delete']);
-
-/**
- * Deny by default: studio's own tools, reading in the worktree and, in the implement step, changing files there.
- * Shell and network are refused. What the policy sees is what the agent says, not what it then does: this is no sandbox.
- */
-export function acpApproval(db: DatabaseSync): ApprovalPolicy {
-	const implementing = (ticketId: number) => board.ticket(db, ticketId).column_step === 'implement';
-	const ruleFor = (run: RunContext, { kind, title, inWorktree }: ApprovalRequest) => {
-		if (kind === 'other' && STUDIO_TOOL.test(title)) return 'studio_tool';
-		if (!inWorktree) return undefined;
-		if (kind === 'read') return 'worktree';
-		return CHANGING.has(kind) && implementing(run.ticketId) ? 'worktree' : undefined;
-	};
-	return async (run, request) => {
-		const by = ruleFor(run, request);
-		return by ? { decision: 'allow_once', by } : { decision: 'reject', by: 'policy_default' };
-	};
-}
-
-// ---- questions of the agent
-
-/** Which option of the agent answers a decision; never `allow_always`, which would outlive the question. */
-const ANSWERS: Record<ApprovalDecision, string[]> = {
-	allow_once: ['allow_once'],
-	allow_always: ['allow_once'],
-	reject: ['reject_once', 'reject_always'],
-	cancelled: []
-};
-const CANCELLED: acp.RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
-
-function answerWith(decision: ApprovalDecision, options: unknown): acp.RequestPermissionResponse {
-	const offered = (Array.isArray(options) ? options : []) as Partial<acp.PermissionOption>[];
-	const option = ANSWERS[decision]
-		.map((kind) => offered.find((entry) => entry?.kind === kind))
-		.find((entry) => typeof entry?.optionId === 'string');
-	return option ? { outcome: { outcome: 'selected', optionId: option.optionId! } } : CANCELLED;
-}
-
-/** Only the request's own input tells what the machine judged; an older one of the call may name other files. */
-const hasOwnInput = (toolCall: acp.ToolCallUpdate) => {
-	const input: unknown = toolCall.rawInput;
-	return (
-		typeof input === 'object' &&
-		input !== null &&
-		!Array.isArray(input) &&
-		Object.keys(input).length > 0
-	);
-};
-
-type Question = { id: string; input: unknown; title: unknown; kind: unknown; changed: boolean };
-
-const changes = (update: acp.ToolCallUpdate, asked: Question) =>
-	update.status === 'completed' ||
-	update.status === 'failed' ||
-	(update.rawInput != null && !isDeepStrictEqual(update.rawInput, asked.input)) ||
-	(update.title != null && update.title !== asked.title) ||
-	(update.kind != null && update.kind !== asked.kind);
 
 // ---- the run
 
@@ -157,6 +100,13 @@ class AcpRun {
 	/** How the machine ended the run by itself; unset while the agent is still there. */
 	#end?: RunEnd | { lost: unknown };
 
+	/** Tool calls the agent has not finished: silence is normal while one runs. */
+	readonly #openCalls = new Set<string>();
+	#session?: { agent: acp.ClientContext; sessionId: string };
+	#parking = false;
+	#silence?: ReturnType<typeof setTimeout>;
+	#grace?: ReturnType<typeof setTimeout>;
+
 	constructor(db: DatabaseSync, run: RunContext, io: ExecutorIo) {
 		this.#db = db;
 		this.#run = run;
@@ -168,22 +118,71 @@ class AcpRun {
 		const prompt = assemblePrompt(this.#db, this.#run);
 		const { machine, stream } = this.#open();
 		this.#machine = machine;
-		machine.ended.then(
-			(end) => (this.#end = end),
-			(lost) => (this.#end = { lost })
-		);
+		const unwatch = this.#watch(machine);
 		try {
 			await this.#start(machine);
-			const session = (agent: acp.ClientContext) => this.#session(agent, prompt);
+			const session = (agent: acp.ClientContext) => this.#converse(agent, prompt);
 			const facts = await this.#client().connectWith(stream, session);
 			if (this.#failure) throw this.#failure;
 			return facts;
 		} catch (err) {
+			// an agent that does not answer the cancel is ended, and the run is parked all the same
+			if (this.#parking && !this.#failure) return { ending: 'parked', ...this.#turn.end() };
 			throw this.#failure ?? this.#reasonFor(err);
 		} finally {
+			unwatch();
 			machine.end();
 			await machine.ended.catch(() => {});
 		}
+	}
+
+	/** Follows what can end the run from outside; the returned function stops it. */
+	#watch(machine: MachineRun) {
+		machine.ended.then(
+			(end) => (this.#end = end),
+			(lost) => (this.#end = { lost })
+		);
+		const abort = () => this.#abort();
+		const park = () => this.#cancelForPark();
+		this.#io.signal.addEventListener('abort', abort, { once: true });
+		this.#io.park.addEventListener('abort', park, { once: true });
+		this.#awaitSignOfLife();
+		return () => {
+			this.#io.signal.removeEventListener('abort', abort);
+			this.#io.park.removeEventListener('abort', park);
+			clearTimeout(this.#silence);
+			clearTimeout(this.#grace);
+		};
+	}
+
+	#abort() {
+		if (this.#session) this.#cancelSession();
+		else this.#machine.end();
+	}
+
+	/** Parks between tool calls: a tool that runs is finished first. */
+	#cancelForPark() {
+		if (!this.#io.park.aborted || this.#parking) return;
+		if (!this.#session || this.#openCalls.size) return;
+		this.#parking = true;
+		this.#cancelSession();
+	}
+
+	#cancelSession() {
+		const { agent, sessionId } = this.#session!;
+		// the machine may be gone already; `end` follows either way
+		void agent.notify('session/cancel', { sessionId }).catch(() => {});
+		this.#grace ??= setTimeout(() => this.#machine.end(), CANCEL_GRACE_MS);
+	}
+
+	#awaitSignOfLife() {
+		clearTimeout(this.#silence);
+		if (this.#openCalls.size || this.#questions.size) return;
+		const minutes = INACTIVITY_LIMIT_MS / 60_000;
+		this.#silence = setTimeout(
+			() => this.#fail(runFailure('agent_inactive', { minutes })),
+			INACTIVITY_LIMIT_MS
+		);
 	}
 
 	/** What broke the session: the end of the machine's run if it came first, else what the agent answered. */
@@ -210,6 +209,7 @@ class AcpRun {
 		};
 		const machine = profile.pool.slice(RUNNER_POOL_PREFIX.length);
 		return openWire(machine, spawn, this.#io.signal, (message, inWorktree) => {
+			this.#awaitSignOfLife();
 			if (inWorktree === true) this.#inWorktree.add(message.id);
 			else this.#inWorktree.delete(message.id);
 		});
@@ -241,11 +241,21 @@ class AcpRun {
 		if (this.#io.signal.aborted) return; // the run has ended: `emit` throws
 		try {
 			this.#turn.update(update);
-			if (update?.sessionUpdate === 'tool_call' || update?.sessionUpdate === 'tool_call_update')
+			if (update?.sessionUpdate === 'tool_call' || update?.sessionUpdate === 'tool_call_update') {
 				this.#noteChange(update);
+				this.#followCall(update);
+			}
 		} catch (err) {
 			this.#fail(err);
 		}
+	}
+
+	#followCall(update: Extract<acp.SessionUpdate, { toolCallId: string }>) {
+		const { toolCallId, status, sessionUpdate } = update;
+		if (status === 'completed' || status === 'failed') this.#openCalls.delete(toolCallId);
+		else if (status || sessionUpdate === 'tool_call') this.#openCalls.add(toolCallId);
+		this.#awaitSignOfLife();
+		this.#cancelForPark();
 	}
 
 	#noteChange(update: acp.ToolCallUpdate) {
@@ -254,6 +264,7 @@ class AcpRun {
 	}
 
 	async #permission(params: acp.RequestPermissionRequest, requestId: unknown) {
+		if (this.#io.signal.aborted) return CANCELLED;
 		try {
 			const toolCall = params?.toolCall;
 			const asked = this.#turn.permission(toolCall);
@@ -270,35 +281,39 @@ class AcpRun {
 
 	/** `cancelled` when the call changes or ends while the decision is open: it would be about something else. */
 	async #decide(toolCall: acp.ToolCallUpdate, request: ApprovalRequest): Promise<ApprovalDecision> {
-		const question: Question = {
-			id: toolCall.toolCallId,
-			input: toolCall.rawInput ?? request.input,
-			title: toolCall.title ?? request.title,
-			kind: toolCall.kind ?? request.kind,
-			changed: false
-		};
+		const question = questionAbout(toolCall, request);
 		this.#questions.add(question);
+		this.#awaitSignOfLife();
 		try {
 			const decision = await this.#io.approval(request);
 			return question.changed ? 'cancelled' : decision;
 		} finally {
 			this.#questions.delete(question);
+			this.#awaitSignOfLife();
 		}
 	}
 
-	async #session(agent: acp.ClientContext, prompt: AssembledPrompt): Promise<ExecutorFacts> {
+	async #converse(agent: acp.ClientContext, prompt: AssembledPrompt): Promise<ExecutorFacts> {
 		await agent.request('initialize', { protocolVersion: 1, clientCapabilities: {} });
 		// the machine sets the folder and the MCP server itself
 		const session = await agent.request('session/new', { cwd: '.', mcpServers: [] });
 		const { sessionId, modes } = session;
+		this.#session = { agent, sessionId };
 		if (modes && modes.currentModeId !== 'default')
 			await agent.request('session/set_mode', { sessionId, modeId: 'default' });
+		if (this.#io.park.aborted) return { ending: 'parked' };
 		this.#logPrompt(prompt);
 		const response = await agent.request('session/prompt', {
 			sessionId,
 			prompt: [textBlock(prompt.system), textBlock(prompt.user)]
 		});
+		return this.#facts(response);
+	}
+
+	#facts(response: acp.PromptResponse): ExecutorFacts {
 		const report = this.#turn.end(response);
+		if (response.stopReason === 'cancelled' && this.#parking)
+			return { ending: 'parked', ...report };
 		const ending = ENDINGS[response.stopReason];
 		if (ending) return { ending, ...report };
 		throw runFailure(FAILED_STOPS[response.stopReason] ?? 'agent_error');

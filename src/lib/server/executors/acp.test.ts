@@ -1,11 +1,14 @@
 // The ACP executor inside a real run, against a machine with the real channel, the real gate and an SDK agent.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { INACTIVITY_LIMIT_MS } from '../../agents/model-catalog';
 import * as board from '../domain/board';
+import * as runs from '../domain/runs';
 import { catalogue } from '../../i18n';
 import { mcpEndpoint } from '../mcp';
 import { LOSS_GRACE_MS } from '../runner-channel-runs';
 import { registeredSecret } from './acp.fixture';
-import { acpWorld, type AgentTurn, type World } from './acp.fixture';
+import { acpWorld, user, type AgentTurn, type World } from './acp.fixture';
+import { CANCEL_GRACE_MS } from './acp';
 import { studioTools } from './studio-mcp-client';
 
 let world: World;
@@ -507,5 +510,170 @@ describe('the run token an agent repeats', () => {
 		expect(stored).toContain('[run token]');
 		expect(stored).not.toContain(token);
 		expect(logged.join()).not.toContain(token);
+	});
+});
+
+const calls = (status: string) => ({
+	sessionUpdate: 'tool_call',
+	toolCallId: 'a',
+	title: 'npm test',
+	kind: 'execute',
+	status
+});
+const sentTypes = () =>
+	world.machine.frames.map((frame) =>
+		frame.type === 'acp' ? (frame.message as { method?: string }).method : frame.type
+	);
+
+/** An agent that starts a turn and never answers; resolves once it is at work. */
+function silentAgent(before: (turn: AgentTurn) => Promise<unknown> = async () => {}) {
+	const atWork = Promise.withResolvers<AgentTurn>();
+	world.machine.script.prompt = async (turn) => {
+		await before(turn);
+		atWork.resolve(turn);
+		return new Promise(() => {});
+	};
+	return atWork.promise;
+}
+
+/** A question and its answer: what the agent sent before has reached studio. */
+const roundTrip = (turn: AgentTurn) => turn.ask(ask('seen', file('read', 'a')));
+
+const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+describe('stopping a run', () => {
+	it.each([
+		['x on the run', (id: number) => world.runner.cancel(id)],
+		[':stop', () => world.runner.halt()],
+		[':anhalten', (id: number) => world.runner.pause(id)]
+	])('cancels the session after %s and ends the agent 2 s later', async (_name, stop) => {
+		world = await acpWorld();
+		let token = '';
+		const atWork = silentAgent(async (turn) => {
+			token = turn.token;
+			await turn.update(chunk('working'));
+		});
+		const id = world.start();
+		const turn = await atWork;
+		fakeClock();
+
+		stop(id);
+
+		expect(runs.runForToken(world.db, token)).toBeUndefined();
+		const stored = world.events(id).length;
+		await turn.cancelled;
+		await turn.update(chunk('too late'));
+		expect(await turn.ask(ask('a', file('read', 'a')))).toEqual({ outcome: 'cancelled' });
+		await vi.advanceTimersByTimeAsync(CANCEL_GRACE_MS - 1);
+		expect(sentTypes()).not.toContain('end');
+		await vi.advanceTimersByTimeAsync(1);
+		await vi.waitFor(() => expect(sentTypes()).toContain('end'));
+		expect(world.events(id)).toHaveLength(stored);
+	});
+
+	it('ends the agent at once when it has no session yet', async () => {
+		world = await acpWorld();
+		const asked = Promise.withResolvers<void>();
+		world.machine.script.initialize = () => (asked.resolve(), new Promise(() => {}));
+		const id = world.start();
+		await asked.promise;
+		fakeClock();
+
+		world.runner.cancel(id);
+
+		await vi.waitFor(() => expect(sentTypes()).toContain('end'));
+	});
+});
+
+describe('parking a run', () => {
+	const parked = async (id: number) => {
+		await vi.waitFor(() => expect(world.run(id).state).toBe('paused'));
+		return world.db.prepare('SELECT count(*) AS n FROM runs').get()!.n;
+	};
+
+	it.each([
+		['answers the cancel', true],
+		['ignores the cancel', false]
+	])('cancels once the running tool is done, when the agent %s', async (_name, answers) => {
+		world = await acpWorld();
+		const release = Promise.withResolvers<void>();
+		const atWork = Promise.withResolvers<AgentTurn>();
+		world.machine.script.prompt = async (turn) => {
+			await turn.update(calls('in_progress'));
+			atWork.resolve(turn);
+			await release.promise;
+			await turn.update({
+				sessionUpdate: 'tool_call_update',
+				toolCallId: 'a',
+				status: 'completed'
+			});
+			await turn.cancelled;
+			return answers ? { stopReason: 'cancelled' } : new Promise(() => {});
+		};
+		const id = world.start();
+		await atWork.promise;
+		fakeClock();
+
+		world.runner.park(id, 'quota');
+		expect(sentTypes()).not.toContain('session/cancel');
+		release.resolve();
+		await vi.waitFor(() => expect(sentTypes()).toContain('session/cancel'));
+		await vi.advanceTimersByTimeAsync(CANCEL_GRACE_MS);
+		vi.useRealTimers();
+
+		expect(await parked(id)).toBe(2);
+	});
+
+	it('does not prompt an agent when the run is parked before', async () => {
+		world = await acpWorld();
+		const ready = Promise.withResolvers<object>();
+		const asked = Promise.withResolvers<void>();
+		world.machine.script.initialize = () => (asked.resolve(), ready.promise);
+		const id = world.start();
+		await asked.promise;
+
+		world.runner.park(id, 'quota');
+		ready.resolve({});
+
+		expect(await parked(id)).toBe(2);
+		const first = world.machine.frames.filter((frame) => 'run' in frame && frame.run === id);
+		expect(JSON.stringify(first)).not.toContain('session/prompt');
+	});
+});
+
+describe('an agent that falls silent', () => {
+	it('fails the run after five minutes without a message', async () => {
+		world = await acpWorld();
+		const atWork = silentAgent();
+		fakeClock();
+		const id = world.start();
+		await atWork;
+
+		await vi.advanceTimersByTimeAsync(INACTIVITY_LIMIT_MS - 1);
+		expect(world.run(id).state).toBe('running');
+		await vi.advanceTimersByTimeAsync(1);
+
+		await settled(id);
+		expect(failureOf(id).error).toBe('[agent_inactive] Vom Agent kam 5 Minuten lang nichts.');
+		expect(sentTypes()).toContain('end');
+	});
+
+	it('keeps waiting while a tool call is open and counts again after it', async () => {
+		world = await acpWorld();
+		const atWork = silentAgent(async (turn) => {
+			await turn.update(calls('in_progress'));
+			await roundTrip(turn);
+		});
+		fakeClock();
+		const id = world.start();
+		const turn = await atWork;
+		await vi.advanceTimersByTimeAsync(3 * INACTIVITY_LIMIT_MS);
+		expect(world.run(id).state).toBe('running');
+		await turn.update({ sessionUpdate: 'tool_call_update', toolCallId: 'a', status: 'completed' });
+		await roundTrip(turn);
+		await vi.advanceTimersByTimeAsync(INACTIVITY_LIMIT_MS);
+
+		await settled(id);
+		expect(failureOf(id).error).toMatch(/^\[agent_inactive\] /);
 	});
 });

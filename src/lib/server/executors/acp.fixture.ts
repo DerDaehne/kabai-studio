@@ -17,7 +17,8 @@ import { createAcpGate, type AcpGate, type Verdict } from '../machine/acp-gate';
 import { startRunner, type ApprovalPolicy } from '../runner';
 import { installRunnerChannel } from '../runner-channel';
 import { PROTOCOL_VERSION, type ServerFrame, type SpawnFrame } from '../runner-protocol';
-import { acpApproval, acpExecutor, type AcpOptions } from './acp';
+import { acpExecutor } from './acp';
+import { acpApproval } from './acp-approval';
 
 export const MACHINE = 'workstation';
 export const user: Actor = { kind: 'user' };
@@ -226,14 +227,13 @@ function readers(db: Db) {
 export async function acpWorld({
 	step = 'implement' as Step,
 	approve = acpApproval as (db: Db) => ApprovalPolicy,
-	options = {} as AcpOptions,
 	slots = 2
 } = {}) {
 	const db = openDb(':memory:');
 	migrate(db);
 	const channel = await serveMachines(db);
 	const world = seed(db, step);
-	const runner = startRunner(db, { acp: acpExecutor(db, options) }, undefined, undefined, {
+	const runner = startRunner(db, { acp: acpExecutor(db) }, undefined, undefined, {
 		approve: approve(db)
 	});
 	const machine = new FakeMachine();
