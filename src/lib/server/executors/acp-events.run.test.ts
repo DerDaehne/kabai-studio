@@ -131,3 +131,34 @@ describe('a permission request', () => {
 		expect(ofType('tool_call')).toHaveLength(1);
 	});
 });
+
+describe('the token counts of a finished turn', () => {
+	const finish = (count: number, cached = 0) =>
+		inARun((turn) =>
+			turn.end({
+				stopReason: 'end_turn',
+				usage: {
+					totalTokens: 0,
+					inputTokens: count,
+					outputTokens: count,
+					cachedReadTokens: cached
+				}
+			})
+		);
+
+	it.each([1.5, 2 ** 53, 1e19, 1e300, Number.MAX_SAFE_INTEGER])(
+		'stay absent for %s and do not fail the run',
+		async (count) => {
+			const { run } = await finish(count);
+
+			expect(run).toMatchObject({ tokens_in: 0, tokens_out: 0 });
+			expect(String(run.error)).not.toMatch(/executor_error/);
+		}
+	);
+
+	it('stay absent for an input that only its sum makes too large', async () => {
+		const { run } = await finish(1e12, 1);
+
+		expect(run).toMatchObject({ tokens_in: 0, tokens_out: 1e12 });
+	});
+});

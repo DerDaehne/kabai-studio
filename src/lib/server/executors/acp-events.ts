@@ -16,6 +16,8 @@ export type TurnFacts = Pick<ExecutorFacts, 'lastMessage' | 'usage'>;
 /** How much of a step's text or thought is kept; of a longer one, the end. */
 export const TEXT_LIMIT = 100_000;
 const TOO_LARGE = '[output too large to transfer]';
+// studio adds the counts of many runs up in SQLite, and a sum past 2^53 cannot be read back
+const MAX_TOKENS = 1e12;
 // keys that the run end and the runner write themselves
 const RESERVED_KEYS = new Set(['handoff', 'model_loading']);
 const STUDIO_TOOL = /^(?:mcp__studio__|studio_)(\w+)$/;
@@ -262,22 +264,25 @@ function textOf(content: unknown): string {
 const jsonText = (value: unknown) =>
 	typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
 
-/** A count or amount the agent really reported: agents send 0 for what they do not know. */
+/** An amount the agent really reported: agents send 0 for what they do not know. */
 const reported = (value: unknown) =>
 	typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+
+const tokens = (value: unknown) =>
+	Number.isSafeInteger(value) && reported(value) && (value as number) <= MAX_TOKENS
+		? (value as number)
+		: undefined;
 
 /** The sum of the turn; cached input counts as input. What is unknown stays absent. */
 function usageOf(usage: PromptResponse['usage'], cost: number | undefined): Usage | undefined {
 	const input: unknown = usage?.inputTokens;
 	const tokensIn =
 		typeof input === 'number'
-			? reported(
-					input +
-						(reported(usage?.cachedReadTokens) ?? 0) +
-						(reported(usage?.cachedWriteTokens) ?? 0)
+			? tokens(
+					input + (tokens(usage?.cachedReadTokens) ?? 0) + (tokens(usage?.cachedWriteTokens) ?? 0)
 				)
 			: undefined;
-	const tokensOut = reported(usage?.outputTokens);
+	const tokensOut = tokens(usage?.outputTokens);
 	const sum: Usage = {
 		...(tokensIn && { tokensIn }),
 		...(tokensOut && { tokensOut }),
