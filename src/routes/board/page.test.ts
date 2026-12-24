@@ -178,7 +178,7 @@ describe('the board load', () => {
 			requestHuman(db(), { kind: 'agent', runId: run }, ticket.id, { question: 'Weiter?' });
 		}
 		expect(await statements()).toBe(few);
-		expect(few).toBeLessThanOrEqual(4);
+		expect(few).toBeLessThanOrEqual(7);
 	});
 });
 

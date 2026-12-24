@@ -388,7 +388,7 @@
 									animate:flip={{ duration: glide }}
 								>
 									{#if draft?.anchor === row.id && !draft.below}{@render draftForm(draft)}{/if}
-									<TicketRow {row} {flow} {editor} {leadingForm} />
+									<TicketRow {row} {flow} {editor} {leadingForm} selected={row === current} />
 									{#if draft?.anchor === row.id && draft.below}{@render draftForm(draft)}{/if}
 								</li>
 							{/each}

@@ -9,6 +9,7 @@
 	import StepTrack from '#lib/ui/StepTrack.svelte';
 	import ProjectTag from '#lib/ui/ProjectTag.svelte';
 	import Tag from '#lib/ui/rekta/Tag.svelte';
+	import { workerText } from '#lib/worker.ts';
 	import { escapeTo, focusField } from './field';
 	import type { RowEditor } from './row-flows.svelte';
 	import { canAccept, canGiveBack, canStart, type BoardTicket } from './list';
@@ -19,8 +20,18 @@
 		editor: RowEditor;
 		/** The kind of inline form that holds the board's fill. */
 		leadingForm?: 'draft' | 'giveBack' | 'rename';
+		selected: boolean;
 	};
-	let { row, flow, editor, leadingForm }: Props = $props();
+	let { row, flow, editor, leadingForm, selected }: Props = $props();
+
+	const startsNow = $derived(canStart(row) && row.reason.kind !== 'question');
+	/** A ticket with a run at work has nothing to start. */
+	const busy = $derived(['queued', 'running', 'waiting_approval'].includes(row.run?.state ?? ''));
+	const startsWith = $derived(
+		startsNow && !busy && row.next
+			? t('board.startsWith', { worker: workerText(row.next) })
+			: undefined
+	);
 
 	const renaming = $derived(editor.renaming === row.id);
 	const givingBack = $derived(editor.givingBack === row.id);
@@ -94,8 +105,8 @@
 				{t('board.intent.answer')}
 				<Kbd key="Enter" />
 			</Button>
-		{:else if canStart(row)}
-			<Button size="sm" onclick={() => void editor.start(row)}>
+		{:else if startsNow}
+			<Button size="sm" title={startsWith} onclick={() => void editor.start(row)}>
 				{t('board.intent.start')}
 				<Kbd key="s" />
 			</Button>
@@ -153,6 +164,7 @@
 	<p class="meta">
 		{#if flow}{@render flowMeta()}{:else}{@render lageMeta()}{/if}
 	</p>
+	{#if selected && startsWith}<p class="meta">{startsWith}</p>{/if}
 	{@render intents()}
 	{#if givingBack}{@render giveBackForm()}{/if}
 	{#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}

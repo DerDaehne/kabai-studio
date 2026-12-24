@@ -10,7 +10,9 @@ import { attempt } from '#lib/server/domain-failure.ts';
 import { projectRef } from '#lib/server/live.ts';
 import { ticketLagen, type TicketLage } from '#lib/server/lagen.ts';
 import { STEP_ORDER, VARIANTS, type Variant } from '#lib/server/domain/variants.ts';
-import { type BoardColumn, type BoardTicket, type ColumnPhase } from './list';
+import { announceRun, projectStaffs, stepToStart, workerOf } from '#lib/server/domain/staffing.ts';
+import type { Worker } from '#lib/worker.ts';
+import { canStart, type BoardColumn, type BoardTicket, type ColumnPhase } from './list';
 import type { RunTraceState } from '#lib/trace/trace.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,6 +33,7 @@ type TicketRow = {
 	projectId: number;
 	key: string;
 	name: string;
+	variant: Variant;
 	columnId: number;
 	columnPhase: ColumnPhase;
 	columnPosition: number;
@@ -43,7 +46,7 @@ type TicketRow = {
 };
 
 const TICKETS = `
-	SELECT t.id, t.number, t.title, p.id AS projectId, p.key, p.name,
+	SELECT t.id, t.number, t.title, p.id AS projectId, p.key, p.name, p.variant,
 		c.id AS columnId, c.phase AS columnPhase, c.position AS columnPosition,
 		(SELECT count(*) FROM tasks k WHERE k.ticket_id = t.id AND k.done_at IS NOT NULL) AS tasksDone,
 		(SELECT count(*) FROM tasks k WHERE k.ticket_id = t.id) AS tasksTotal,
@@ -66,7 +69,16 @@ const VARIANT_ORDER = Object.keys(VARIANTS) as Variant[];
 const stepIndex = (column: BoardColumn) => STEP_ORDER.indexOf(column.step);
 const variantIndex = (column: BoardColumn) => VARIANT_ORDER.indexOf(column.variant);
 
-function boardTicket(row: TicketRow, lage: TicketLage): BoardTicket {
+/** Who „Starten“ would put to work on each row, from one read of the staff of all projects. */
+function nextWorkers() {
+	const staffs = projectStaffs(db());
+	return (row: TicketRow, step: TicketLage['step']): Worker | null => {
+		const profile = staffs.get(row.projectId)!.worker(stepToStart(row.variant, step));
+		return profile ? workerOf(profile) : null;
+	};
+}
+
+function boardTicket(row: TicketRow, lage: TicketLage): Omit<BoardTicket, 'next'> {
 	return {
 		id: row.id,
 		ref: `${row.key}-${row.number}`,
@@ -101,8 +113,12 @@ export const load: PageServerLoad = ({ depends, cookies }): BoardPage => {
 	depends(LIVE_DEPENDENCY, BOARD_DEPENDENCY);
 	const rows = db().prepare(TICKETS).all() as TicketRow[];
 	const lagen = new Map(ticketLagen(db()).map((lage) => [lage.ticketId, lage]));
+	const nextWorker = nextWorkers();
 	return {
-		tickets: rows.map((row) => boardTicket(row, lagen.get(row.id)!)),
+		tickets: rows.map((row) => {
+			const ticket = boardTicket(row, lagen.get(row.id)!);
+			return { ...ticket, next: canStart(ticket) ? nextWorker(row, ticket.step) : null };
+		}),
 		columns: boardColumns(),
 		flow: cookies.get(FLOW_COOKIE) === 'flow'
 	};
@@ -147,8 +163,11 @@ export const actions: Actions = {
 	start: async ({ request }) => {
 		const form = await request.formData();
 		return attempt(() => {
-			const { predecessors } = startTicket(db(), HUMAN, numberField(form, 'ticketId'));
-			return { predecessors: predecessors.map((predecessor) => predecessor.ref) };
+			const { runId, predecessors } = startTicket(db(), HUMAN, numberField(form, 'ticketId'));
+			return {
+				predecessors: predecessors.map((predecessor) => predecessor.ref),
+				...announceRun(db(), runId)
+			};
 		});
 	},
 	accept: async ({ request, locals }) => {

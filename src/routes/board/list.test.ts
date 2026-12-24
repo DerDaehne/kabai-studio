@@ -50,6 +50,7 @@ const ticket = (
 	reason: { kind: 'ready' },
 	step: at.step,
 	progress: { index: 1, total: 5 },
+	next: null,
 	run: null,
 	updatedAt
 });

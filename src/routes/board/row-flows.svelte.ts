@@ -2,6 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { t } from '#lib/i18n/t.ts';
 import { undoStack, type Undoable } from '#lib/shell/undo.svelte.ts';
 import { dismiss, isHeld, toast, toastMs } from '#lib/ui/toast.svelte.ts';
+import { workerText, type Worker } from '#lib/worker.ts';
 import * as actions from './board-actions';
 import type { BoardTicket } from './list';
 
@@ -13,6 +14,8 @@ export type FlowDeps = {
 	selectQuietly: (row: BoardTicket) => void;
 	plural: () => Intl.PluralRules;
 };
+
+type StartResult = { predecessors: string[]; worker: Worker; implementer: Worker | null };
 
 /** The inline editors of a row and the human's intents on it. */
 export class RowEditor {
@@ -55,18 +58,23 @@ export class RowEditor {
 		this.#deps.selectQuietly(row);
 		const result = await this.#intend(row, 'start');
 		if (!result) return;
-		const waitingFor = result.type === 'success' ? (result.data?.predecessors as string[]) : [];
-		toast(
-			waitingFor.length
-				? t(
-						this.#deps.plural().select(waitingFor.length) === 'one'
-							? 'board.startedBlocked.one'
-							: 'board.startedBlocked.other',
-						{ ref: row.ref, refs: waitingFor.join(', ') }
-					)
-				: t('board.started', { ref: row.ref }),
-			'success'
-		);
+		if (result.type !== 'success') return;
+		const { predecessors, worker, implementer } = result.data as StartResult;
+		const sentences = [
+			this.#startedSentence(row.ref, predecessors),
+			t('board.worksWith', { worker: workerText(worker) }),
+			implementer && t('board.implementsWith', { worker: workerText(implementer) })
+		];
+		toast(sentences.filter(Boolean).join('. '), 'success');
+	}
+
+	#startedSentence(ref: string, waitingFor: string[]) {
+		if (!waitingFor.length) return t('board.started', { ref });
+		const one = this.#deps.plural().select(waitingFor.length) === 'one';
+		return t(one ? 'board.startedBlocked.one' : 'board.startedBlocked.other', {
+			ref,
+			refs: waitingFor.join(', ')
+		});
 	}
 
 	async accept(row: BoardTicket) {
