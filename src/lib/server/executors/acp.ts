@@ -297,9 +297,13 @@ class AcpRun {
 
 	/** A call that does not run keeps neither the silence limit nor parking waiting. */
 	#noteAnswer(toolCallId: string, runs: boolean) {
-		if (runs) return void this.#refused.delete(toolCallId);
-		this.#refused.add(toolCallId);
-		this.#openCalls.delete(toolCallId);
+		// an allowed call counts as open already, unless it was refused before
+		if (runs && !this.#refused.delete(toolCallId)) return;
+		if (runs) this.#openCalls.add(toolCallId);
+		else {
+			this.#refused.add(toolCallId);
+			this.#openCalls.delete(toolCallId);
+		}
 		this.#awaitSignOfLife();
 		this.#cancelForPark();
 	}

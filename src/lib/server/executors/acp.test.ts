@@ -1049,6 +1049,34 @@ describe('a silence limit', () => {
 		expect(failureOf(id).error).toMatch(/^\[agent_tool_inactive\] /);
 	});
 
+	it('counts a call refused first and allowed on the second request as open', async () => {
+		world = await acpWorld();
+		const atWork = silentAgent(async (turn) => {
+			await turn.update(calls('pending'));
+			await turn.ask(ask('a', file('read', '/etc/hostname')));
+			expect(await turn.ask(ask('a', file('read', 'a')))).toEqual(ALLOWED);
+			await roundTrip(turn);
+		});
+		fakeClock();
+		const id = world.start();
+		await atWork;
+
+		await vi.advanceTimersByTimeAsync(INACTIVITY_LIMIT_MS + 1000);
+
+		expect(world.run(id).state).toBe('running');
+	});
+
+	it('leaves no timer after a normal end', async () => {
+		world = await acpWorld();
+		fakeClock();
+		const before = vi.getTimerCount();
+
+		await settled(world.start());
+
+		expect(world.run(1).state).toBe('succeeded');
+		await vi.waitFor(() => expect(vi.getTimerCount()).toBe(before));
+	});
+
 	it('does not count while a question is open', async () => {
 		const decision = Promise.withResolvers<{ decision: 'allow_once'; by: string }>();
 		world = await acpWorld({ approve: () => () => decision.promise });
