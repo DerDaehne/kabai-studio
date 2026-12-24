@@ -173,8 +173,8 @@ const recordStepResult = (db: DatabaseSync, actor: Actor, result: StepResult) =>
 
 /**
  * The chain: after a run finished its step with done or back, queues the run for the work step the ticket is in now,
- * with the staffed profile of that step and a fresh context. Nothing is queued once the ticket left the work phase, while it has an
- * open question, while another run of it is active or waiting, or while an open `blocks` predecessor stands before it.
+ * with the staffed profile of that step and a fresh context. Nothing is queued once the ticket left the work phase,
+ * while it has an open question or another run active or waiting, or while an open `blocks` predecessor stands before it.
  */
 export function queueNextStep(db: DatabaseSync, runId: number): { id: number } | undefined {
 	return tx(db, (emit) => {
