@@ -295,6 +295,10 @@ describe('the permission policy of a coding agent', () => {
 			'thinking that reports a diff outside',
 			{ kind: 'think', content: [{ type: 'diff', path: '/etc/hosts', newText: '' }] }
 		],
+		[
+			'a command with a location whose path is not text',
+			{ kind: 'execute', rawInput: { command: 'ls' }, locations: [{ path: 5 }] }
+		],
 		['a call whose own input is missing', { kind: 'read', locations: [{ path: 'a.ts' }] }],
 		[
 			'a call whose own input is empty',
@@ -383,6 +387,38 @@ describe('the permission policy of a coding agent', () => {
 		const outcome = await outcomeOf(async (turn) => {
 			await reported(turn, { title: 'write_file', kind: 'other', ...named });
 			return turn.ask(ask('a', { title: 'write_file' }));
+		});
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it.each([
+		['a folder below', '/packages/app', ALLOWED],
+		['a folder outside', '/../..', REJECTED]
+	])(
+		'judges a command announced in the worktree and then asked for in %s',
+		async (_name, sub, expected) => {
+			const outcome = await outcomeOf(async (turn) => {
+				const root = world.machine.worktree;
+				const workdir = `${root}${sub}`;
+				const call = { title: 'npm test', kind: 'execute' };
+				await reported(turn, { ...call, locations: [{ path: root }], rawInput: { cwd: root } });
+				const rawInput = { command: 'npm test', workdir };
+				const known = { ...call, locations: [{ path: workdir }], rawInput };
+				await updated(turn, known);
+				return turn.ask(ask('a', known));
+			});
+
+			expect(outcome).toEqual(expected);
+		}
+	);
+
+	it('refuses a question without paths after the worktree and then a file outside were named', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			const locations = [{ path: world.machine.worktree }];
+			await reported(turn, { kind: 'execute', locations });
+			await updated(turn, outside);
+			return turn.ask(ask('a', { rawInput: { command: 'ls' } }));
 		});
 
 		expect(outcome).toEqual(REJECTED);

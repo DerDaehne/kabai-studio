@@ -158,7 +158,9 @@ class Turn {
 		const paths = pathsOf(toolCall);
 		// a question without paths is about the files of the one before
 		if (paths.length > 0) judged.asked = paths;
-		const named = [...judged.reported, ...judged.asked];
+		// the worktree itself: agents name it before they know the folder of a command
+		const elsewhere = [...judged.reported].filter((path) => path !== '.');
+		const named = [...elsewhere, ...judged.asked];
 		if (call) this.#writeCall(call);
 		const question = (this.#questions.get(key) ?? 0) + 1;
 		this.#questions.set(key, question);

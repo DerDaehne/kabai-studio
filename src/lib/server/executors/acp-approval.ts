@@ -108,9 +108,13 @@ const INPUT: InputRules = new Map([
 export const namesEveryPath = ({ rawInput }: acp.ToolCallUpdate) =>
 	follows(rawInput, INPUT) && PATH_KEYS.some((key) => Object.hasOwn(rawInput as object, key));
 
+// an entry without a path as text names a file nobody can confirm
+const listedPath = (location: acp.ToolCallLocation) =>
+	typeof location?.path === 'string' ? location.path : null;
+
 /** Every path a call names, where the machine looks for them. */
 export function pathsOf({ locations, content, rawInput }: acp.ToolCallUpdate): unknown[] {
-	const listed = Array.isArray(locations) ? locations.map((location) => location?.path) : [];
+	const listed = Array.isArray(locations) ? locations.map(listedPath) : [];
 	const entries = Array.isArray(content) ? content : [];
 	const diffs = entries.map((entry) => (entry?.type === 'diff' ? entry.path : undefined));
 	const input = isRecord(rawInput) ? PATH_KEYS.map((key) => rawInput[key]) : [];
