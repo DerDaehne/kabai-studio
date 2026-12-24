@@ -16,6 +16,7 @@ import {
 	CLOSE,
 	DEAD_AFTER_MS,
 	DEAD_MAN_MS,
+	END_AGENTS_TIMEOUT_MS,
 	MAX_FRAME_BYTES,
 	PROTOCOL_VERSION,
 	RUNNER_PATH,
@@ -33,8 +34,7 @@ import { killTree, processTable, type watchTree } from './tree-kill.ts';
 const MAX_REFUSAL_BODY = 4096;
 export const MIN_BACKOFF_MS = 1_000;
 export const MAX_BACKOFF_MS = 30_000;
-/** How long ending every agent may take; well under the server's time for our hello. */
-export const END_AGENTS_TIMEOUT_MS = 5_000;
+export { END_AGENTS_TIMEOUT_MS };
 
 /**
  * Reaches studio on the connection the run was spawned on, and nothing once that one is gone. Returns the bytes it has

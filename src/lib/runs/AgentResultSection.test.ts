@@ -46,8 +46,9 @@ describe('the result section of a ticket', () => {
 	});
 
 	it('builds the merge command from the ticket, whatever branch the machine reports', () => {
-		expect(show()).toContain('<code>git merge studio/STU-1</code>');
+		expect(show()).toContain('<code>git merge heads/studio/STU-1</code>');
 		expect(show()).toContain('Approving merges nothing');
+		expect(show()).toContain('project folder on “box”, switch to your own branch');
 	});
 
 	it('offers no command without a commit', () => {

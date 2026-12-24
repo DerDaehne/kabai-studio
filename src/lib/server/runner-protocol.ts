@@ -1,5 +1,5 @@
 // What the runner channel's two ends agree on. Dependency-free: both server.ts (runner side) and the bundle load it.
-import { MAX_COMMITS, MAX_STAT_LINES, type AgentResult } from '../agent-result.ts';
+import { MAX_COMMITS, MAX_RESULT_TEXT, MAX_STAT_LINES, type AgentResult } from '../agent-result.ts';
 
 export const RUNNER_PATH = '/runner';
 export const PROTOCOL_VERSION = 2;
@@ -13,6 +13,8 @@ export const DEAD_AFTER_MS = 30_000;
  */
 export const DEAD_MAN_MS = 30_000;
 export const DEAD_MAN_GRACE_MS = 10_000;
+/** How long a runner waits for its agents to end before it gives up and drops the connection. */
+export const END_AGENTS_TIMEOUT_MS = 5_000;
 
 /** WebSocket close codes in the application range (4000-4999). */
 export const CLOSE = {
@@ -78,8 +80,6 @@ export const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\u034F]/u;
 const COMMIT_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const MAX_STDERR_TAIL = 4096;
 const REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;
-/** Generous: the server masks secrets first and cuts for good afterwards. */
-const MAX_RESULT_TEXT = 2000;
 
 type Fields = Record<string, unknown>;
 

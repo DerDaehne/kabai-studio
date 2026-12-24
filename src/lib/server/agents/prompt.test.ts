@@ -1298,6 +1298,16 @@ describe('the result of a coding agent in the prompt', () => {
 		expect(resultBlockOf(withResult('Prüfen').prompt(profile))).toMatchSnapshot();
 	});
 
+	it('puts every count behind its word, so that one of a kind reads right', () => {
+		const { prompt } = withResult('Prüfen', { commitTotal: 3, fileTotal: 2 });
+
+		const text = resultBlockOf(prompt())!;
+
+		expect(text).toContain('Commits: 3, uncommitted changes: 1.');
+		expect(text).toMatch(/^… more commits: \d$/m);
+		expect(text).toMatch(/^… more files: 1$/m);
+	});
+
 	it('is left out of every other step', () => {
 		expect(resultBlockOf(withResult('Umsetzen').prompt())).toBeUndefined();
 	});

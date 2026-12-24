@@ -10,6 +10,7 @@ import type { MessageKey } from '../../i18n/index.ts';
 import { defaultDataDir } from '../data-dir.ts';
 import type { AgentCommand, Floor, Workspace } from '../runner-floor.ts';
 import {
+	END_AGENTS_TIMEOUT_MS,
 	MAX_FRAME_BYTES,
 	errorKind,
 	type RunnerAcpFrame,
@@ -17,7 +18,7 @@ import {
 	type SpawnFrame
 } from '../runner-protocol.ts';
 import type { AgentRuns, Processes, Reply } from '../runner-start.ts';
-import { watchTree, type AgentProcess, type ProcessEntry } from '../tree-kill.ts';
+import { KILL_GRACE_MS, watchTree, type AgentProcess, type ProcessEntry } from '../tree-kill.ts';
 import { createAcpGate, Secrets, type AcpGate, type Verdict } from './acp-gate.ts';
 import {
 	agentEnvironment,
@@ -28,7 +29,7 @@ import {
 	secretValues,
 	studioMcpAnswers
 } from './agent-process.ts';
-import { readResult } from './result.ts';
+import { readResult, sendable } from './result.ts';
 import {
 	prepareWorktree,
 	WorktreeError,
@@ -44,9 +45,12 @@ const PAUSE_OUTPUT_BYTES = MAX_FRAME_BYTES / 4;
 const MAX_UNSENT_BYTES = 4 * MAX_FRAME_BYTES;
 const MAX_UNREAD_BYTES = 2 * MAX_FRAME_BYTES;
 /** How long the output of an ended agent may take to arrive. */
-const DRAIN_MS = 500;
-/** Well under the time studio waits for the end of a run. */
-const RESULT_TIMEOUT_MS = 3000;
+export const DRAIN_MS = 500;
+/** Ending the tree, draining and reading together stay this much under the time the runner waits for an end. */
+const END_ROOM_MS = 500;
+export const RESULT_TIMEOUT_MS = END_AGENTS_TIMEOUT_MS - KILL_GRACE_MS - DRAIN_MS - END_ROOM_MS;
+/** How much of a git message the terminal shows. */
+const MAX_REASON_LENGTH = 500;
 /** The pause before a failed end is tried again, doubled each time up to the maximum. */
 const FIRST_RETRY_MS = 500;
 const MAX_RETRY_MS = 30_000;
@@ -80,6 +84,9 @@ type LiveAgent = {
 	/** Undefined when its PID was someone else's by the time it was looked up. */
 	process?: AgentProcess;
 };
+
+/** Takes the secrets and private paths of this machine out of a text. */
+type Clean = (raw: string) => string;
 
 type EndReason = 'exited' | 'killed';
 
@@ -280,7 +287,7 @@ class MachineRuns implements AgentRuns {
 			gate,
 			stderr: new OutputTail(),
 			clean,
-			result: this.resultReader(token, agent, worktree, env),
+			result: this.resultReader(run.id, worktree, clean, [token, ...secretValues(env, agent)]),
 			unsent: 0,
 			closed: new Promise((resolve) => child.once('close', () => resolve()))
 		};
@@ -315,23 +322,24 @@ class MachineRuns implements AgentRuns {
 		return (raw: string) => cleanOutput(raw, (text) => secrets.scrub(text) as string, names);
 	}
 
-	private resultReader(
-		token: string,
-		agent: AgentCommand,
-		worktree: Worktree,
-		env: Record<string, string>
-	) {
+	private resultReader(run: number, worktree: Worktree, clean: Clean, secrets: string[]) {
 		const { resultTimeoutMs = RESULT_TIMEOUT_MS } = this.context;
-		const secrets = [token, ...secretValues(env, agent)];
-		const scrub = (_: string, value: unknown) =>
-			typeof value === 'string'
-				? secrets.reduce((text, secret) => text.replaceAll(secret, '[secret]'), value)
-				: value;
+		const withoutSecrets = (text: string) =>
+			secrets.reduce((rest, secret) => rest.replaceAll(secret, '[secret]'), text);
 		return async (cancelled: AbortSignal): Promise<AgentResult | null> => {
 			const signal = AbortSignal.any([cancelled, AbortSignal.timeout(resultTimeoutMs)]);
-			const result = await readResult(worktree, signal);
-			return JSON.parse(JSON.stringify(result), scrub);
+			const result = await readResult(worktree, signal, (err) => {
+				if (!cancelled.aborted) this.sayNoResult(run, clean, err as Error);
+			});
+			return result && sendable(result, withoutSecrets);
 		};
+	}
+
+	private sayNoResult(run: number, clean: Clean, { message }: Error) {
+		// the message can quote the repository's git configuration, which may hold escape sequences
+		const printable = message.replace(/[^\P{Cc}\n\t]/gu, '');
+		const reason = clean(printable).slice(0, MAX_REASON_LENGTH);
+		this.context.log(this.context.say('cli.runner.start.noResult', { run, reason }));
 	}
 
 	/** Records the agent by PID and start time, then tells studio that it runs. */

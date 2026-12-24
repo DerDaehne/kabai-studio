@@ -14,7 +14,8 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readResult } from './result.ts';
+import type { AgentResult } from '../../agent-result.ts';
+import { MAX_RESULT_BYTES, readResult, sendable } from './result.ts';
 import { prepareWorktree, type Worktree } from './worktree.ts';
 
 let sandbox: string;
@@ -120,6 +121,47 @@ describe('the result on the ticket branch', () => {
 		expect([result.stat.length, result.fileTotal]).toEqual([50, 52]);
 	});
 
+	it('takes a tag named like the branch for neither the branch nor another one', async () => {
+		git(worktree.path, 'tag', 'studio/KS-12');
+		commitFile('one.txt');
+
+		const result = await read();
+
+		expect(result).toMatchObject({ commitTotal: 1 });
+		expect(result).not.toHaveProperty('otherBranch');
+	});
+
+	it('cuts a long subject to the longest text of a result', async () => {
+		git(worktree.path, 'commit', '-qm', 'x'.repeat(5000), '--allow-empty');
+
+		const [{ subject }] = (await read())!.commits;
+
+		expect(subject).toMatch(/^x{1900,}\.\.$/);
+		expect(subject.length).toBeLessThanOrEqual(2000);
+	});
+
+	it('shows file names and subjects in UTF-8, whatever the repository asks for', async () => {
+		config('i18n.logOutputEncoding', 'latin1');
+		commitFile('übersicht.txt', 'a\n', 'add Übersicht');
+
+		const result = (await read())!;
+
+		expect(result.commits[0].subject).toBe('add Übersicht');
+		expect(result.stat[0]).toContain('übersicht.txt');
+	});
+
+	it('compares the changes with where the branch left the base', async () => {
+		commitFile('base-only.txt', 'a\n', 'moved on', workspace);
+		commitFile('one.txt');
+
+		const result = await readResult(
+			{ ...worktree, base: git(workspace, 'rev-parse', 'HEAD') },
+			AbortSignal.timeout(10_000)
+		);
+
+		expect(result).toMatchObject({ fileTotal: 1, commitTotal: 1 });
+	});
+
 	it('names the branch the worktree was left on', async () => {
 		git(worktree.path, 'switch', '-qc', 'elsewhere');
 
@@ -220,6 +262,14 @@ describe('a repository that wants to run programs while it is read', () => {
 		expect(existsSync(marker)).toBe(false);
 	});
 
+	it('reads despite an include of the worktree settings, which only a checkout would carry elsewhere', async () => {
+		config('extensions.worktreeConfig', 'true');
+		writeFileSync(join(sandbox, 'harmless.cfg'), '[core]\n\tabbrev = 9\n');
+		git(worktree.path, 'config', '--worktree', 'include.path', join(sandbox, 'harmless.cfg'));
+
+		expect(await read()).not.toBeNull();
+	});
+
 	it('still reads a repository with the standard git-lfs lines', async () => {
 		config('filter.lfs.clean', 'git-lfs clean -- %f');
 		config('filter.lfs.smudge', 'git-lfs smudge -- %f');
@@ -255,5 +305,48 @@ describe('a worktree that cannot be read', () => {
 
 		expect(await read(500)).toBeNull();
 		expect(Date.now() - begin).toBeLessThan(5_000);
+	});
+});
+
+describe('a result on its way out of the machine', () => {
+	const huge = (text: string): AgentResult => ({
+		branch: text,
+		base: text,
+		commits: Array.from({ length: 20 }, () => ({ hash: 'abc1234', subject: text })),
+		commitTotal: 30,
+		stat: Array.from({ length: 50 }, () => text),
+		fileTotal: 60,
+		statSummary: text,
+		uncommitted: 0,
+		otherBranch: text
+	});
+
+	it('has every text rewritten first and cut afterwards', () => {
+		const sent = sendable(huge(`secret${'x'.repeat(5000)}`), (text) =>
+			text.replace('secret', '[gone]')
+		);
+
+		const texts = [sent.branch, sent.base, sent.statSummary, sent.otherBranch!, sent.stat[0]];
+		for (const text of [...texts, sent.commits[0].subject]) {
+			expect(text).toHaveLength(2000);
+			expect(text.startsWith('[gone]')).toBe(true);
+		}
+	});
+
+	it('loses file lines, then commits, until it fits, and keeps the totals', () => {
+		const wide = sendable(huge('€'.repeat(2000)), (text) => text);
+		// control characters take six bytes each in the frame
+		const widest = sendable(huge('\u0001'.repeat(2000)), (text) => text);
+
+		for (const sent of [wide, widest]) {
+			expect(Buffer.byteLength(JSON.stringify(sent))).toBeLessThanOrEqual(MAX_RESULT_BYTES);
+			expect(sent).toMatchObject({ commitTotal: 30, fileTotal: 60 });
+		}
+		expect([wide.commits.length, wide.stat.length]).toEqual([20, expect.any(Number)]);
+		expect(wide.stat.length).toBeGreaterThan(0);
+		expect(wide.stat.length).toBeLessThan(50);
+		expect(widest.stat).toEqual([]);
+		expect(widest.commits.length).toBeLessThan(20);
+		expect(widest.commits.length).toBeGreaterThan(0);
 	});
 });

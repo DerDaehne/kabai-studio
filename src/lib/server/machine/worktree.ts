@@ -77,7 +77,8 @@ async function execGit(
 	cwd: string,
 	args: string[],
 	overrides: [string, string][] = [],
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	maxBuffer = MAX_OUTPUT_BYTES
 ) {
 	const hardened = [
 		'-c',
@@ -92,7 +93,7 @@ async function execGit(
 		env: gitEnvironment(overrides),
 		timeout: GIT_TIMEOUT_MS,
 		signal,
-		maxBuffer: MAX_OUTPUT_BYTES
+		maxBuffer
 	});
 	return stdout;
 }
@@ -127,9 +128,15 @@ const failureDetail = (error: unknown) => {
 };
 
 /** git without hooks, fsmonitor, network or inherited GIT_* variables. Filters still apply: see `refuseRepoCommands`. */
-export async function git(cwd: string, args: string[], signal?: AbortSignal): Promise<string> {
+export async function git(
+	cwd: string,
+	args: string[],
+	signal?: AbortSignal,
+	maxBytes?: number
+): Promise<string> {
 	try {
-		return await execGit(cwd, args, await disabledConfigHooks(cwd, signal), signal);
+		const hooks = await disabledConfigHooks(cwd, signal);
+		return await execGit(cwd, args, hooks, signal, maxBytes);
 	} catch (error) {
 		throw new WorktreeError('git_failed', `git ${args[0]} failed: ${failureDetail(error)}`);
 	}

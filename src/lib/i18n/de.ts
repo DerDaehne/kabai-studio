@@ -459,6 +459,7 @@ export const de: Catalogue = {
 	'cli.runner.start.agentStopped': 'Durchlauf {run}: Agent beendet.',
 	'cli.runner.start.agentFailed': 'Durchlauf {run}: Agent wegen eines Fehlers beendet ({code}).',
 	'cli.runner.start.runRefused': 'Durchlauf {run}: nicht gestartet ({code}). {wayOut}',
+	'cli.runner.start.noResult': 'Durchlauf {run}: endet ohne Ergebnis: {reason}',
 	'cli.runner.start.refusedReason': 'Durchlauf {run}: {reason}',
 	'cli.runner.start.wayOut.workspace_unknown':
 		'Trage den Workspace in runner.json unter „workspaces“ ein und starte den Runner neu.',
@@ -988,7 +989,7 @@ export const de: Catalogue = {
 	'result.missing':
 		'Durchlauf {run} endete ohne Ergebnis. Der Stand liegt im Worktree auf dem Rechner, ein neuer Durchlauf setzt dort an.',
 	'result.merge':
-		'Freigeben führt nichts zusammen, das machst du selbst. Führ das in deinem Checkout aus:',
+		'Freigeben führt nichts zusammen, das machst du selbst. Wechsle im Projektordner auf „{machine}“ auf deinen Branch, in den es soll, und führ aus:',
 	'result.copy': 'Befehl kopieren',
 	'result.copied': 'Befehl kopiert.',
 	'result.copyFailed': 'Ich konnte nicht kopieren. Markier den Befehl und kopier ihn selbst.',

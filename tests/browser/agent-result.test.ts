@@ -12,7 +12,16 @@ import {
 	issuePairingCode,
 	pairRunner
 } from '../../src/lib/server/domain/runners.ts';
-import { createProfile, createRun, setWorkspace } from '../../src/lib/server/domain/runs.ts';
+import { resultPayload } from '../../src/lib/server/domain/agent-result.ts';
+import {
+	appendEvent,
+	createProfile,
+	createRun,
+	finishRun,
+	setRunBranch,
+	setWorkspace,
+	startRun
+} from '../../src/lib/server/domain/runs.ts';
 import { expect, intoWorkStep, open, sidewaysScrollers, test } from './fixtures.ts';
 
 const ROOT = new URL('../..', import.meta.url);
@@ -144,7 +153,7 @@ test('the ticket shows what a coding agent committed, also once its machine is g
 
 		await section.getByRole('button', { name: 'Befehl kopieren' }).click();
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-			`git merge studio/${ticket.ref}`
+			`git merge heads/studio/${ticket.ref}`
 		);
 
 		await expect.poll(() => stateOf(db, run)).toBe('succeeded');
@@ -219,4 +228,53 @@ test('after a cancelled run the ticket says there is no result and where the wor
 	} finally {
 		stopMachine(db, machine);
 	}
+});
+
+test('the ticket stays readable when a machine reports one commit hash twice', async ({
+	page,
+	db,
+	seedTicket
+}) => {
+	const ticket = seedTicket('Twice the same hash');
+	const human = { kind: 'user' } as const;
+	const system = { kind: 'system' } as const;
+	intoWorkStep(db, ticket.id);
+	const machine = pairRunner(db, { code: issuePairingCode().code, name: MACHINE });
+	setWorkspace(db, human, Number(process.env.STUDIO_BROWSER_PROJECT_ID), {
+		machine: MACHINE,
+		workspace: 'app'
+	});
+	const profile = createProfile(db, human, {
+		name: `Doubling coder ${performance.now()}`,
+		executor: 'acp',
+		agent: 'fake',
+		pool: `runner:${MACHINE}`
+	});
+	const run = createRun(db, human, { ticketId: ticket.id, profileId: profile.id }).id;
+	startRun(db, system, run);
+	setRunBranch(db, run, `studio/${ticket.ref}`);
+	const commit = (subject: string) => ({ hash: 'abc1234', subject });
+	appendEvent(db, system, run, {
+		type: 'log',
+		key: 'result',
+		payload: resultPayload(MACHINE, {
+			branch: `studio/${ticket.ref}`,
+			base: 'abc',
+			commits: [commit('the first of two'), commit('the second of two')],
+			commitTotal: 2,
+			stat: [],
+			fileTotal: 0,
+			statSummary: '',
+			uncommitted: 0
+		})
+	});
+	finishRun(db, system, run, { state: 'succeeded' });
+	disconnectRunner(db, machine.id);
+	db.prepare('UPDATE projects SET machine = NULL, workspace = NULL').run();
+
+	await open(page, `${ticket.path}?facet=akte`);
+
+	const section = page.getByRole('region', { name: 'Ergebnis' });
+	await expect(section).toContainText('the first of two');
+	await expect(section).toContainText('the second of two');
 });

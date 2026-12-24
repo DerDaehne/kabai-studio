@@ -12,13 +12,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { migrate, openDb } from '../db';
 import { issuePairingCode, pairRunner } from '../domain/runners';
-import type { RunnerFrame, SpawnFrame, SpawnedFrame } from '../runner-protocol';
+import {
+	END_AGENTS_TIMEOUT_MS,
+	type RunnerFrame,
+	type SpawnFrame,
+	type SpawnedFrame
+} from '../runner-protocol';
 import { createRunnerChannel, type RunnerChannel } from '../runner-channel';
 import type { RunEnd } from '../runner-channel-runs';
 import { CREDENTIAL_FILE, FLOOR_FILE } from '../runner-pair';
 import { runnerStartCommand, type StartContext } from '../runner-start';
-import { killTree, processTable, watchTree, type TreeKill } from '../tree-kill';
-import { createAgentRuns, type AgentRunsContext } from './agent-runs';
+import { KILL_GRACE_MS, killTree, processTable, watchTree, type TreeKill } from '../tree-kill';
+import { createAgentRuns, DRAIN_MS, RESULT_TIMEOUT_MS, type AgentRunsContext } from './agent-runs';
 
 // no input makes the real gate throw, so this one does when the agent says so
 vi.mock('./acp-gate', async (importOriginal) => {
@@ -1133,6 +1138,63 @@ describe('the result of a run', () => {
 		});
 	});
 
+	/** Commits a message of 5 MiB in one line, more than a frame may hold. */
+	async function endWithHugeSubject(subject: string) {
+		const run = openRun();
+		await run.prompt('write a.txt one', 'commit x');
+		await run.answer(3);
+		writeFileSync(join(home, 'message'), subject);
+		const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid'];
+		const commit = ['commit', '--allow-empty', '-qF', join(home, 'message')];
+		gitIn(worktreeOf(`KS-${run.run}`), ...identity, ...commit);
+		run.end();
+		return run;
+	}
+
+	// git works through megabytes here, slowly on a busy machine
+	const HUGE_SUBJECT_TEST_MS = 30_000;
+
+	it(
+		'is shortened for a huge subject, and the channel and the other runs stay',
+		async () => {
+			await startMachine();
+			const bystander = openRun();
+			await bystander.prompt('hang');
+
+			const run = await endWithHugeSubject('x'.repeat(5 * 1024 * 1024));
+
+			const result = await endedResult(run);
+			expect(result).toMatchObject({ commitTotal: 2 });
+			expect(result!.commits[0].subject).toMatch(/^x{1900,2000}/);
+			expect(channel.connected().size).toBe(1);
+			bystander.end();
+			expect(await bystander.ended).toMatchObject({ type: 'ended', reason: 'killed' });
+		},
+		HUGE_SUBJECT_TEST_MS
+	);
+
+	it(
+		'is missing, with the reason in the terminal, when git prints more than the runner reads',
+		async () => {
+			await startMachine();
+
+			// combining marks have no width, so git does not cut them
+			const run = await endWithHugeSubject(`x${'\u0301'.repeat(3 * 1024 * 1024)}`);
+
+			expect(await endedResult(run)).toBeNull();
+			expect(channel.connected().size).toBe(1);
+			expect(lines.join('\n')).toMatch(/ending without a result: git log failed: .*maxBuffer/);
+			expect(lines.join('\n')).not.toContain(home);
+		},
+		HUGE_SUBJECT_TEST_MS
+	);
+
+	it('is read within the time the runner waits for the end of a run, with room to spare', () => {
+		const slowestEnd = KILL_GRACE_MS + DRAIN_MS + RESULT_TIMEOUT_MS;
+
+		expect(END_AGENTS_TIMEOUT_MS - slowestEnd).toBeGreaterThanOrEqual(500);
+	});
+
 	it('is null, and the run still ends, when reading takes too long', async () => {
 		const { runs, order, collect, types, sent } = directRuns({ resultTimeoutMs: 0 });
 		await runs.spawn(order(1), collect);
@@ -1141,6 +1203,7 @@ describe('the result of a run', () => {
 
 		expect(types()).toEqual(['spawned', 'ended']);
 		expect(sent.at(-1)).toMatchObject({ result: null });
+		expect(lines).toContain('cli.runner.start.noResult');
 	});
 
 	it('is not read any more when everything is ended at once', async () => {
@@ -1150,5 +1213,6 @@ describe('the result of a run', () => {
 		await runs.endAll();
 
 		expect(sent.at(-1)).toMatchObject({ type: 'ended', result: null });
+		expect(lines).not.toContain('cli.runner.start.noResult');
 	});
 });

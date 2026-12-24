@@ -18,3 +18,5 @@ export type AgentResult = {
 
 export const MAX_COMMITS = 20;
 export const MAX_STAT_LINES = 50;
+/** Per text of a result, generous: the server masks secrets first and cuts for good afterwards. */
+export const MAX_RESULT_TEXT = 2000;

@@ -9,7 +9,8 @@
 	const result = $derived(latest?.result);
 	// built from the ticket, never from what the machine reports: safe to paste into any shell
 	const branch = $derived(`studio/${ticketRef}`);
-	const command = $derived(`git merge ${branch}`);
+	// `heads/` keeps git from taking a tag of the same name
+	const command = $derived(`git merge heads/${branch}`);
 	const count = (key: 'result.commits' | 'result.uncommitted', n: number) =>
 		t(`${key}.${n === 1 ? 'one' : 'other'}`, { count: n });
 
@@ -40,7 +41,8 @@
 			{#if result.commitTotal}
 				<p>{count('result.commits', result.commitTotal)}</p>
 				<ul class="commits">
-					{#each result.commits as commit (commit.hash)}
+					<!-- by position: a machine may report one hash twice -->
+					{#each result.commits as commit, position (position)}
 						<li><code>{commit.hash}</code> {commit.subject}</li>
 					{/each}
 					{#if result.commitTotal > result.commits.length}
@@ -56,7 +58,7 @@
 							: []),
 						result.statSummary
 					].join('\n')}</pre>
-				<p>{t('result.merge')}</p>
+				<p>{t('result.merge', { machine: latest.machine })}</p>
 				<p class="command">
 					<code>{command}</code>
 					<Button size="sm" onclick={copy}>{t('result.copy')}</Button>

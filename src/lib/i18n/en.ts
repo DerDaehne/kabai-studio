@@ -447,6 +447,7 @@ export const en = {
 	'cli.runner.start.agentStopped': 'Run {run}: agent ended.',
 	'cli.runner.start.agentFailed': 'Run {run}: agent ended because of an error ({code}).',
 	'cli.runner.start.runRefused': 'Run {run}: not started ({code}). {wayOut}',
+	'cli.runner.start.noResult': 'Run {run}: ending without a result: {reason}',
 	'cli.runner.start.refusedReason': 'Run {run}: {reason}',
 	'cli.runner.start.wayOut.workspace_unknown':
 		'Add the workspace to "workspaces" in runner.json and restart the runner.',
@@ -961,7 +962,8 @@ export const en = {
 		'The worktree is on “{branch}”, not on “{expected}”. Commits there are not listed here and the command does not merge them.',
 	'result.missing':
 		'Run {run} ended without a result. Its work is in the worktree on the machine; a new run picks up there.',
-	'result.merge': 'Approving merges nothing, you do that yourself. Run this in your checkout:',
+	'result.merge':
+		'Approving merges nothing, you do that yourself. In your project folder on “{machine}”, switch to your own branch it should go into and run:',
 	'result.copy': 'copy command',
 	'result.copied': 'Command copied.',
 	'result.copyFailed': 'I could not copy. Select the command and copy it yourself.',
