@@ -2852,3 +2852,18 @@ describe('taking an answer back through the real runner', () => {
 		]);
 	});
 });
+
+it('does not execute a run whose profile the human did not see at the start, but asks', async () => {
+	const s = setup();
+	const { executor, calls } = fakeExecutor();
+	s.db.prepare('UPDATE projects SET model_profile_id = ? WHERE id = ?').run(s.local, s.projectId);
+	startTicket(s.db, user, s.ticketId);
+	runs.updateProfile(s.db, user, s.local, { pool: 'cloud' });
+
+	start(s.db, { builtin: executor });
+	await vi.waitFor(() => expect(haveQuestion(s.db, s.ticketId)).toBe(true));
+	expect(calls).toEqual([]);
+});
+
+const haveQuestion = (db: ReturnType<typeof openDb>, ticketId: number) =>
+	db.prepare('SELECT 1 FROM questions WHERE ticket_id = ?').get(ticketId) !== undefined;

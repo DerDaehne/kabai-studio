@@ -1,16 +1,10 @@
 import { t } from '#lib/i18n/t.ts';
-import type { PlannedWorker, Worker } from '#lib/worker.ts';
+import { workerLabel, type PlannedWorker, type Worker } from '#lib/worker.ts';
 
 /** The server passes its own translator, as it knows the language of the request. */
 type Say = typeof t;
 
-const placeText = ({ machine, local }: Worker, say: Say) => {
-	if (machine !== null) return say('worker.onMachine', { machine });
-	return say(local ? 'start.location.lokal' : 'start.location.online');
-};
-
-export const workerText = (worker: Worker, say: Say = t) =>
-	`${worker.name} · ${placeText(worker, say)}`;
+export const workerText = (worker: Worker, say: Say = t) => workerLabel(worker, say);
 
 /** Who starts, who implements and who else goes on, as far as a plan names them. */
 export function planText(

@@ -927,6 +927,14 @@ export const de: Catalogue = {
 	'board.worksWith': 'Es arbeitet {worker}',
 	'board.implementsWith': 'Umsetzen: {worker}',
 	'board.thenWith': 'Danach: {workers}',
+	'announced.question':
+		'Jetzt wäre {worker} dran. Beim Start hast du das so nicht gesehen. Soll ich damit weitermachen? Bis du antwortest, läuft nichts.',
+	'announced.yes': 'Ja, damit weitermachen',
+	'announced.no': 'Nein, anhalten',
+	'announced.noEffect':
+		'Das Ticket bleibt stehen. Ändere bei Bedarf die Besetzung und drück „Starten“: Vorher siehst du, wer arbeitet.',
+	'announced.local':
+		'Ab jetzt arbeitet {worker} an diesem Ticket. Das Modell läuft lokal und kostet nichts, darum geht es ohne Rückfrage weiter.',
 
 	'ticket.title': '{ref} {title} – kabai studio',
 	'ticket.facets': 'Bereiche des Tickets',

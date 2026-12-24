@@ -136,7 +136,7 @@ export const actions: Actions = {
 		const refusal = staffingRefusal(locals.locale);
 		const refused = mutate(
 			'start',
-			() => startTicket(db(), HUMAN, id, profileId, field(form, 'shown')),
+			() => startTicket(db(), HUMAN, id, profileId, field(form, 'shown'), locals.locale),
 			// the translated sentence already names the way out
 			(err) => ('message' in refusal(err) ? { ...refusal(err), hint: '' } : {})
 		);

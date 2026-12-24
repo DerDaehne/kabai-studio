@@ -181,7 +181,7 @@ export function noProfile(db: DatabaseSync, projectId: number): DomainError {
 
 /** Only the human: it decides who spends money and who changes files. */
 export function setStaffing(db: DatabaseSync, actor: Actor, projectId: number, next: Staffing) {
-	tx(db, () => {
+	tx(db, (emit) => {
 		if (actor.kind !== 'user')
 			throw new DomainError(
 				'requires_human',
@@ -194,6 +194,7 @@ export function setStaffing(db: DatabaseSync, actor: Actor, projectId: number, n
 			`UPDATE projects SET model_profile_id = ?, coding_profile_id = ?, critique_profile_id = ?
 			WHERE id = ?`
 		).run(next.model, next.coding, next.critique, projectId);
+		emit({ type: 'project.staffed', projectId, actor });
 	});
 }
 

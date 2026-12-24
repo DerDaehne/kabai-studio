@@ -902,6 +902,14 @@ export const en = {
 	'board.worksWith': 'Working: {worker}',
 	'board.implementsWith': 'Implementing: {worker}',
 	'board.thenWith': 'Then: {workers}',
+	'announced.question':
+		'{worker} would work next. You did not see this when you started. Go on with it? Nothing runs until you answer.',
+	'announced.yes': 'Yes, go on with it',
+	'announced.no': 'No, stop here',
+	'announced.noEffect':
+		'The ticket stays where it is. Change the staffing if you like and press “Start”: you see who works before anything runs.',
+	'announced.local':
+		'{worker} works on this ticket from now on. The model runs locally and costs nothing, so I go on without asking.',
 
 	'ticket.title': '{ref} {title} – kabai studio',
 	'ticket.facets': 'Sections of the ticket',

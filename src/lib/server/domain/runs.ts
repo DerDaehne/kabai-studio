@@ -585,17 +585,20 @@ ORDER BY ${rank('r.priority')}, r.id LIMIT 1`;
  * Starts the most urgent queued run (oldest among equal priorities) whose pool and the global limit have room and whose not_before
  * has passed, or returns undefined — always while the kill switch is set. Selection and start share one write transaction, so concurrent runners never claim the same run or exceed a limit.
  */
-export function claimRun(db: DatabaseSync, actor: Actor, limits: Limits, now = new Date()) {
+/** `holds` may keep a queued run back before it starts: it ends as paused, waiting for the question `holds` asked. */
+export function claimRun(
+	db: DatabaseSync,
+	actor: Actor,
+	limits: Limits,
+	now = new Date(),
+	holds: (db: DatabaseSync, runId: number) => boolean = () => false
+) {
 	return tx(db, (emit) => {
-		const next = db
-			.prepare(CLAIM)
-			.get(
-				limits.global,
-				JSON.stringify(limits.pools),
-				now.toISOString(),
-				DEFAULT_POOL_SLOTS,
-				RUNNER_POOL_PREFIX
-			) as { id: number; ticketId: number; projectId: number; profileId: number } | undefined;
+		let next = nextQueued(db, limits, now);
+		while (next && holds(db, next.id)) {
+			endHeld(db, emit, actor, next.id);
+			next = nextQueued(db, limits, now);
+		}
 		if (!next) return undefined;
 		const { profileId, ...claimed } = next;
 		return {
@@ -603,6 +606,36 @@ export function claimRun(db: DatabaseSync, actor: Actor, limits: Limits, now = n
 			profile: getProfile(db, profileId),
 			...start(db, emit, actor, claimed.id)
 		};
+	});
+}
+
+type Queued = { id: number; ticketId: number; projectId: number; profileId: number };
+
+const nextQueued = (db: DatabaseSync, limits: Limits, now: Date) =>
+	db
+		.prepare(CLAIM)
+		.get(
+			limits.global,
+			JSON.stringify(limits.pools),
+			now.toISOString(),
+			DEFAULT_POOL_SLOTS,
+			RUNNER_POOL_PREFIX
+		) as Queued | undefined;
+
+// not a step of the state machine: the run never started, and only paused lets an answer continue it
+function endHeld(db: DatabaseSync, emit: Emit, actor: Actor, runId: number) {
+	const { ticket_id: ticketId, project_id: projectId } = run(db, runId);
+	db.prepare("UPDATE runs SET state = 'paused', finished_at = CURRENT_TIMESTAMP WHERE id = ?").run(
+		runId
+	);
+	emit({
+		type: 'run.state_changed',
+		projectId,
+		ticketId,
+		actor,
+		runId,
+		from: 'queued',
+		to: 'paused'
 	});
 }
 

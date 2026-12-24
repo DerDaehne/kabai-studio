@@ -5,6 +5,7 @@ import { DomainError, tx, type Actor } from './domain/core';
 import { haltRuns, pauseRun, pauseRuns } from './domain/halt';
 import { collectShownAnswer, retractAnswer } from './domain/questions';
 import { endExecutedRun, failRun } from './domain/run-end';
+import { holdsUnannounced } from './domain/announced';
 import { queueUnblockedSuccessors } from './domain/steps';
 import {
 	appendEvent,
@@ -533,7 +534,9 @@ class Runner {
 		try {
 			const now = new Date(); // the claims and the timer share one instant, so a not_before between two clock reads cannot fall through both
 			const next = () =>
-				this.stopped ? undefined : claimRun(this.db, SYSTEM, this.readLimits(), now);
+				this.stopped
+					? undefined
+					: claimRun(this.db, SYSTEM, this.readLimits(), now, holdsUnannounced);
 			for (let run = next(); run; run = next()) {
 				const runId = run.id;
 				this.execute(run).catch((err) =>

@@ -1,5 +1,19 @@
+import type { MessageKey, MessageParams } from './i18n/index.ts';
+
 /** A profile as the human reads it: its name and where it works; `machine` is set for coding agents. */
 export type Worker = { name: string; machine: string | null; local: boolean };
+
+/** Takes its translator, so that code without a page, such as the domain, can name a worker too. */
+export function workerLabel(
+	{ name, machine, local }: Worker,
+	say: (key: MessageKey, params?: MessageParams) => string
+) {
+	const place =
+		machine === null
+			? say(local ? 'start.location.lokal' : 'start.location.online')
+			: say('worker.onMachine', { machine });
+	return `${name} · ${place}`;
+}
 
 export type PlannedWorker = Worker & { id: number };
 

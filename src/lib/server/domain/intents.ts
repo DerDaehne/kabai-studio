@@ -12,7 +12,9 @@ import {
 } from './board';
 import { DomainError, stepName, tx, type Actor } from './core';
 import { abandonHaltedRuns, createRun, notInWork, prioritizeRun } from './runs';
+import { FALLBACK_LOCALE, type Locale } from '../../i18n/index.ts';
 import type { PlannedWorker } from '#lib/worker.ts';
+import { announce } from './announced';
 import { assertShown, noProfile, projectStaff } from './staffing';
 
 type Emit = (event: StudioEvent) => void;
@@ -38,7 +40,8 @@ export function startTicket(
 	actor: Actor,
 	ticketId: number,
 	profileId?: number,
-	shown?: string
+	shown?: string,
+	language: Locale = FALLBACK_LOCALE
 ): { runId: number; plan: PlannedWorker[]; predecessors: Predecessor[] } {
 	return tx(db, (emit) => {
 		requireHuman(actor, '„Starten“');
@@ -54,7 +57,7 @@ export function startTicket(
 				cols.find((c) => c.phase === 'work')!
 			);
 		}
-		const run = queueRunForHuman(db, emit, actor, t, profileId, shown);
+		const run = queueRunForHuman(db, emit, actor, t, language, profileId, shown);
 		return { ...run, predecessors: blockingPredecessors(db, t.id) };
 	});
 }
@@ -85,7 +88,8 @@ export function returnTicket(
 	actor: Actor,
 	ticketId: number,
 	comment: string,
-	shown?: string
+	shown?: string,
+	language: Locale = FALLBACK_LOCALE
 ): { runId: number; plan: PlannedWorker[] } {
 	return tx(db, (emit) => {
 		requireHuman(actor, 'Zurückgeben');
@@ -95,7 +99,7 @@ export function returnTicket(
 		const beforeCritique = cols[cols.findIndex((c) => c.step === 'critique') - 1];
 		appendComment(db, emit, actor, t, comment);
 		writeMove(db, emit, actor, t, beforeCritique);
-		return queueRunForHuman(db, emit, actor, t, undefined, shown);
+		return queueRunForHuman(db, emit, actor, t, language, undefined, shown);
 	});
 }
 
@@ -120,6 +124,7 @@ function queueRunForHuman(
 	emit: Emit,
 	actor: Actor,
 	t: Ticket,
+	language: Locale,
 	chosen?: number,
 	shown?: string
 ): { runId: number; plan: PlannedWorker[] } {
@@ -133,5 +138,6 @@ function queueRunForHuman(
 	if (profileId === undefined) throw noProfile(db, t.project_id);
 	const { id } = createRun(db, actor, { ticketId: t.id, profileId, oneOff: profileId !== usual });
 	prioritizeRun(db, actor, id);
+	announce(db, id, plan, language);
 	return { runId: id, plan };
 }

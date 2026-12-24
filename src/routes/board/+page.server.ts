@@ -174,7 +174,7 @@ export const actions: Actions = {
 		return attempt(() => {
 			const id = numberField(form, 'ticketId');
 			const shown = textField(form, 'shown');
-			const { plan, predecessors } = startTicket(db(), HUMAN, id, undefined, shown);
+			const { plan, predecessors } = startTicket(db(), HUMAN, id, undefined, shown, locals.locale);
 			return { plan, predecessors: predecessors.map((predecessor) => predecessor.ref) };
 		}, staffingRefusal(locals.locale));
 	},
@@ -190,7 +190,14 @@ export const actions: Actions = {
 		return attempt(() => {
 			const id = numberField(form, 'ticketId');
 			const comment = textField(form, 'comment');
-			const { plan } = returnTicket(db(), HUMAN, id, comment, textField(form, 'shown'));
+			const { plan } = returnTicket(
+				db(),
+				HUMAN,
+				id,
+				comment,
+				textField(form, 'shown'),
+				locals.locale
+			);
 			return { plan };
 		}, staffingRefusal(locals.locale));
 	},
