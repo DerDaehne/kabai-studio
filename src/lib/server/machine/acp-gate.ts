@@ -332,11 +332,9 @@ function isInside(worktree: string, realWorktree: string, path: unknown): boolea
 	return !namesGit(relative(worktree, full)) && !namesGit(relative(realWorktree, real));
 }
 
-/** Every path a tool call names; null when it may touch paths it does not name. */
+/** Every path a tool call names, also next to a command, which may reach further; null when a list is none. */
 function namedPaths(toolCall: unknown): unknown[] | null {
 	const rawInput = own(toolCall, 'rawInput');
-	// a command can reach anything, whatever paths are listed next to it
-	if (own(toolCall, 'kind') === 'execute' || own(rawInput, 'command') !== undefined) return null;
 	const locations = own(toolCall, 'locations') ?? [];
 	const diffs = own(toolCall, 'content') ?? [];
 	if (!Array.isArray(locations) || !Array.isArray(diffs)) return null;

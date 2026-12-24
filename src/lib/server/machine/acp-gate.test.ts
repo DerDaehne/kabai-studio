@@ -837,8 +837,7 @@ describe('inWorktree', () => {
 		['a link named .git', () => at('odd/.git/a.ts')],
 		['a home path', () => at('~/.ssh/id')],
 		['a file URL', (root) => at(`file://${root}/src/a.ts`)],
-		['a shell command', () => ({ kind: 'execute', ...at('src/a.ts') })],
-		['a command without kind', () => ({ ...at('src/a.ts'), rawInput: { command: 'rm -rf /' } })]
+		['a shell command naming a path outside', () => ({ kind: 'execute', ...at('/etc/hosts') })]
 	])('is false for %s', (_name, fields) => {
 		expect(judged(fields(worktree))).toBe(false);
 	});
@@ -861,6 +860,13 @@ describe('inWorktree', () => {
 		} finally {
 			chmodSync(locked, 0o700);
 		}
+	});
+
+	it('is true for the working folder a shell command names', () => {
+		const locations = [{ path: worktree }];
+		const command = { command: 'git commit -m x', cwd: worktree };
+
+		expect(judged({ kind: 'execute', locations, rawInput: command })).toBe(true);
 	});
 
 	it('comes with permission requests only', () => {
