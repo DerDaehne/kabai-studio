@@ -14,6 +14,7 @@ import type { Usage } from '../domain/runs';
 import { tooDeep } from '../machine/acp-gate';
 import { UNPRINTABLE } from '../runner-protocol';
 import { mask } from '../secrets';
+import { pathsOf } from './acp-approval';
 import type { ApprovalRequest, ExecutorFacts, ExecutorIo } from './contract';
 import { messageEvent, reasoningEvent, toolCallEvent, toolResultEvent } from './step-events';
 
@@ -59,15 +60,22 @@ type CallFields = {
 	title?: string;
 	studioTool?: string;
 	kind?: string;
-	/** Once reported as changing files; a diff counts as that. */
-	changingKind?: string;
-	/** Once reported as a kind that is never allowed. */
-	barredKind?: string;
 	input?: unknown;
 	content?: unknown[];
 	rawOutput?: unknown;
 	/** The gate on the machine dropped output that did not fit into a frame. */
 	truncated?: boolean;
+};
+/** What a question about a call is judged by, also after the call has finished. */
+type Judged = {
+	/** Once reported as changing files; a diff counts as that. */
+	changingKind?: string;
+	/** Once reported as a kind that is never allowed. */
+	barredKind?: string;
+	/** Every path an update named. */
+	reported: Set<unknown>;
+	/** The paths of the last question that named any. */
+	asked: unknown[];
 };
 type Call = CallFields & {
 	key: string;
@@ -86,8 +94,10 @@ export function acpEvents(io: AcpIo) {
 		/**
 		 * Writes the call a permission request is about, before `io.approval` writes the request, and returns what to pass
 		 * to it: the call as asked for now, under a key of its own per request; undefined when the request names no call.
+		 * `confirmed` are the paths of this request that the machine found inside the worktree.
 		 */
-		permission: (toolCall: ToolCallUpdate) => turn.permission(toolCall),
+		permission: (toolCall: ToolCallUpdate, confirmed?: readonly unknown[]) =>
+			turn.permission(toolCall, confirmed),
 		/**
 		 * Writes what the last step still holds; `response` is missing when the agent gave none. Not for a cancelled run:
 		 * `emit` throws then.
@@ -101,6 +111,7 @@ class Turn {
 	/** The calls still running; of a finished one only its key stays, so that its input and output are freed. */
 	readonly #calls = new Map<string, Call>();
 	readonly #finished = new Set<string>();
+	readonly #judged = new Map<string, Judged>();
 	/** Permission requests per call; the runner stores each under a key of its own. */
 	readonly #questions = new Map<string, number>();
 	#step = openStep(1);
@@ -127,7 +138,10 @@ class Turn {
 		}
 	}
 
-	permission(toolCall: ToolCallUpdate): ApprovalRequest | undefined {
+	permission(
+		toolCall: ToolCallUpdate,
+		confirmed: readonly unknown[] = []
+	): ApprovalRequest | undefined {
 		// a request's content and output explain the question; they are not output of the tool
 		const asked = tooDeep(toolCall)
 			? undefined
@@ -138,8 +152,13 @@ class Turn {
 		// nothing of a finished call carries over to a new question about it
 		const now: CallFields = call ?? {};
 		merge(now, asked);
+		const judged = this.#judgedBy(key);
 		// `asked` has no content, but a diff in the question is a change all the same
-		noteStrictKind(now, undefined, toolCall.content);
+		noteStrictKind(judged, toolCall.kind, toolCall.content);
+		const paths = pathsOf(toolCall);
+		// a question without paths is about the files of the one before
+		if (paths.length > 0) judged.asked = paths;
+		const named = [...judged.reported, ...judged.asked];
 		if (call) this.#writeCall(call);
 		const question = (this.#questions.get(key) ?? 0) + 1;
 		this.#questions.set(key, question);
@@ -147,7 +166,8 @@ class Turn {
 			// `eventKey` never ends a key like this
 			key: question === 1 ? key : `${key}%r${question}`,
 			kind: now.kind ?? 'other',
-			judgedKind: now.barredKind ?? now.changingKind,
+			judgedKind: judged.barredKind ?? judged.changingKind,
+			...(named.some((path) => !confirmed.includes(path)) && { namesUnconfirmed: true }),
 			title: printable(now.title ?? ''),
 			input: asked.rawInput ?? now.input ?? {}
 		};
@@ -180,7 +200,9 @@ class Turn {
 
 	#toolCall(update: ToolCallUpdate) {
 		const key = keyOf(update);
-		const call = key && this.#runningCall(key);
+		if (!key) return;
+		this.#noteReported(key, update);
+		const call = this.#runningCall(key);
 		if (!call) return;
 		merge(call, update);
 		if (update.status === 'completed' || update.status === 'failed')
@@ -188,6 +210,18 @@ class Turn {
 		if (hasInput(call.input)) this.#writeCall(call);
 		const output = textOf(update.content);
 		if (output) this.#io.phase({ name: 'tool', step: call.step, text: output, tokens: 0 });
+	}
+
+	#judgedBy(key: string): Judged {
+		const judged = this.#judged.get(key) ?? { reported: new Set(), asked: [] };
+		this.#judged.set(key, judged);
+		return judged;
+	}
+
+	#noteReported(key: string, update: ToolCallUpdate) {
+		const judged = this.#judgedBy(key);
+		noteStrictKind(judged, update.kind, update.content);
+		for (const path of pathsOf(update)) judged.reported.add(path);
 	}
 
 	/** A call starts with the first update naming it; undefined once it has finished. */
@@ -290,7 +324,6 @@ function merge(call: CallFields, update: ToolCallUpdate & { truncated?: unknown 
 		call.studioTool ??= STUDIO_TOOL.exec(title)?.[1];
 	}
 	if (typeof kind === 'string') call.kind = TOOL_KINDS.has(kind) ? kind : 'other';
-	noteStrictKind(call, kind, content);
 	if (hasInput(rawInput)) call.input = rawInput;
 	if (Array.isArray(content)) call.content = content;
 	if (rawOutput !== undefined && rawOutput !== null) call.rawOutput = rawOutput;
@@ -299,7 +332,7 @@ function merge(call: CallFields, update: ToolCallUpdate & { truncated?: unknown 
 
 const isDiff = (entry: unknown) => (entry as { type?: unknown } | null)?.type === 'diff';
 
-function noteStrictKind(call: CallFields, kind: unknown, content: unknown) {
+function noteStrictKind(call: Judged, kind: unknown, content: unknown) {
 	if (typeof kind === 'string') {
 		if (!TOOL_KINDS.has(kind)) call.barredKind = 'unknown';
 		else if (NEVER_ALLOWED.has(kind)) call.barredKind = kind;

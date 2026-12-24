@@ -282,12 +282,12 @@ class AcpRun {
 		if (this.#io.signal.aborted) return CANCELLED;
 		try {
 			const toolCall = params?.toolCall;
-			const asked = this.#turn.permission(toolCall);
+			const confirmed = this.#inWorktree.has(requestId) ? pathsOf(toolCall) : [];
+			const asked = this.#turn.permission(toolCall, confirmed);
 			if (!asked) return CANCELLED;
 			this.#noteChange(toolCall);
 			const inWorktree = this.#inWorktree.has(requestId) && namesEveryPath(toolCall);
-			const namesFiles = pathsOf(toolCall).length > 0;
-			const decision = await this.#decide(toolCall, { ...asked, inWorktree, namesFiles });
+			const decision = await this.#decide(toolCall, { ...asked, inWorktree });
 			const answer = answerWith(decision, params.options);
 			this.#noteAnswer(toolCall.toolCallId, decision.startsWith('allow') && answer !== CANCELLED);
 			return answer;

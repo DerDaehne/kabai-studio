@@ -22,11 +22,12 @@ const UNATTENDED: ReadonlySet<string> = new Set(['execute', 'fetch', 'think', 'o
 export function acpApproval(db: DatabaseSync): ApprovalPolicy {
 	const implementing = (ticketId: number) => board.ticket(db, ticketId).column_step === 'implement';
 	const ruleFor = (run: RunContext, request: ApprovalRequest) => {
-		const { title, inWorktree, namesFiles } = request;
+		const { title, inWorktree, namesUnconfirmed } = request;
 		const kind = request.judgedKind ?? request.kind;
 		if (kind === 'other' && STUDIO_TOOL.test(title)) return 'studio_tool';
+		if (namesUnconfirmed) return undefined;
 		// a machine starts agents only in workspaces with `unattended: true`, so every run here has it
-		if (UNATTENDED.has(kind)) return inWorktree || !namesFiles ? 'unattended' : undefined;
+		if (UNATTENDED.has(kind)) return 'unattended';
 		if (!inWorktree) return undefined;
 		if (READING.has(kind)) return 'worktree';
 		return CHANGING.has(kind) && implementing(run.ticketId) ? 'worktree' : undefined;

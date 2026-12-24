@@ -312,7 +312,6 @@ describe('the permission policy of a coding agent', () => {
 		['edit', 'execute'],
 		['delete', 'other'],
 		['switch_mode', 'other'],
-		['switch_mode', 'edit'],
 		['move', 'execute'],
 		['change_mode', 'other']
 	])('judges a call first reported as %s by that, although it asks as %s', async (first, asked) => {
@@ -325,6 +324,136 @@ describe('the permission policy of a coding agent', () => {
 		};
 
 		await settled(world.start());
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	/** What an agent gets that runs these steps in one turn. */
+	async function outcomeOf(steps: (turn: AgentTurn) => Promise<object>) {
+		world = await acpWorld();
+		let outcome: object = {};
+		world.machine.script.prompt = async (turn) => {
+			outcome = await steps(turn);
+			return {};
+		};
+		await settled(world.start());
+		return outcome;
+	}
+	const reported = (turn: AgentTurn, fields: object) =>
+		turn.update({ sessionUpdate: 'tool_call', toolCallId: 'a', title: 't', ...fields });
+	const updated = (turn: AgentTurn, fields: object) =>
+		turn.update({ sessionUpdate: 'tool_call_update', toolCallId: 'a', ...fields });
+	const outside = { locations: [{ path: '/etc/hosts' }] };
+
+	it.each([
+		['execute', ''],
+		['execute', '/packages'],
+		['fetch', '']
+	])('allows %s that names its working folder %j', async (kind, sub) => {
+		const outcome = await outcomeOf((turn) => {
+			const cwd = `${world.machine.worktree}${sub}`;
+			const rawInput = { command: 'git commit -m x', cwd };
+			return turn.ask(ask('a', { title: 'x', kind, locations: [{ path: cwd }], rawInput }));
+		});
+
+		expect(outcome).toEqual(ALLOWED);
+	});
+
+	it('refuses a command naming its working folder through a machine that confirms nothing', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = async () => {
+			const locations = [{ path: '.' }];
+			const toolCall = { toolCallId: 'a', title: 'ls', kind: 'execute', locations };
+			const params = { sessionId: 'session-1', toolCall, options: OPTIONS };
+			const message = { jsonrpc: '2.0', id: 'p', method: 'session/request_permission' };
+			world.machine.sendUnchecked(1, { ...message, params });
+			await expect.poll(() => decisions(1).length).toBe(1);
+			return {};
+		};
+
+		await settled(world.start());
+
+		expect(decisions(1)).toEqual([{ decision: 'reject', by: 'policy_default' }]);
+	});
+
+	it.each([
+		['locations', outside],
+		['input', { rawInput: { path: '/etc/hosts' } }]
+	])('refuses a tool whose call named a file outside in its %s before', async (_name, named) => {
+		const outcome = await outcomeOf(async (turn) => {
+			await reported(turn, { title: 'write_file', kind: 'other', ...named });
+			return turn.ask(ask('a', { title: 'write_file' }));
+		});
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it('refuses a call whose later update named a file outside', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			await reported(turn, { kind: 'execute' });
+			await updated(turn, outside);
+			return turn.ask(ask('a', { locations: [{ path: 'a.ts' }] }));
+		});
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it('refuses a read in the worktree of a call that named a file outside before', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			await reported(turn, { kind: 'read', ...outside });
+			return turn.ask(ask('a', file('read', 'a.ts')));
+		});
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it('allows a command that repeats the path its call named before', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			const locations = [{ path: world.machine.worktree }];
+			await reported(turn, { kind: 'execute', locations });
+			return turn.ask(ask('a', { locations }));
+		});
+
+		expect(outcome).toEqual(ALLOWED);
+	});
+
+	it('refuses a question that omits the outside path of the question before', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			await turn.ask(ask('a', { title: 't', kind: 'execute', ...outside }));
+			return turn.ask(ask('a', { title: 't', kind: 'execute' }));
+		});
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it.each(['completed', 'failed'])(
+		'refuses a %s edit that is asked about again as another tool',
+		async (status) => {
+			const outcome = await outcomeOf(async (turn) => {
+				await reported(turn, { kind: 'edit' });
+				await updated(turn, { status });
+				return turn.ask(ask('a', { title: 't', rawInput: {} }));
+			});
+
+			expect(outcome).toEqual(REJECTED);
+		}
+	);
+
+	it('refuses a finished call that is asked about after naming a file outside', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			await reported(turn, { kind: 'other', status: 'completed' });
+			await updated(turn, outside);
+			return turn.ask(ask('a', { title: 't' }));
+		});
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it('refuses an edit in the worktree of a call first reported as a mode switch', async () => {
+		const outcome = await outcomeOf(async (turn) => {
+			await reported(turn, { kind: 'switch_mode' });
+			return turn.ask(ask('a', file('edit', 'a.ts')));
+		});
 
 		expect(outcome).toEqual(REJECTED);
 	});
