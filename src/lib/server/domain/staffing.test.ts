@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { migrate, openDb } from '../db';
 import * as board from './board';
+import * as notes from './notes';
 import { DomainError, type Actor } from './core';
 import { resumeRun, pauseRun } from './halt';
 import { returnTicket, startTicket } from './intents';
 import { answerQuestion, latestOpenQuestion } from './questions';
 import * as runs from './runs';
+import { planFrom, shownKey } from '#lib/worker.ts';
 import {
-	announceRun,
 	profileForStep,
 	projectStaff,
 	projectStaffs,
 	setStaffing,
 	STAFF_ROLES,
+	StaffingChanged,
 	type Staffing
 } from './staffing';
 import { finishStep, queueNextStep, type StepResult } from './steps';
@@ -405,28 +407,201 @@ describe('choosing the staffing', () => {
 	});
 });
 
-describe('the announcement of a start', () => {
-	it('names who works now and, for software with a coding agent, who implements later', () => {
+describe('the plan of a start', () => {
+	const names = (plan: { name: string }[]) => plan.map((worker) => worker.name);
+	const cloud = (s: ReturnType<typeof setup>, name: string) =>
+		runs.createProfile(s.db, user, {
+			name,
+			executor: 'builtin',
+			provider: 'anthropic',
+			model: 'm',
+			pool: 'cloud'
+		}).id;
+
+	it('names who starts and who implements later', () => {
 		const s = setup();
 		s.model('Lokal');
 		s.agent('Coder');
-		const { runId } = startTicket(s.db, user, s.ticket());
 
-		expect(announceRun(s.db, runId)).toEqual({
-			worker: { name: 'Lokal', machine: null, local: true },
-			implementer: { name: 'Coder', machine: 'box', local: false }
-		});
+		const { plan } = startTicket(s.db, user, s.ticket());
+
+		expect(plan.map(({ name, machine, local }) => ({ name, machine, local }))).toEqual([
+			{ name: 'Lokal', machine: null, local: true },
+			{ name: 'Coder', machine: 'box', local: false }
+		]);
 	});
 
-	it('names no implementer where a model implements, or when implementing is what starts', () => {
-		const models = setup();
-		models.model('Lokal');
-		const first = startTicket(models.db, user, models.ticket()).runId;
-		const agents = setup();
-		agents.agent('Coder');
-		const second = startTicket(agents.db, user, agents.ticket('implement')).runId;
+	it('names an online reviewer behind a local start', () => {
+		const s = setup();
+		const model = s.model('Lokal');
+		setStaffing(s.db, user, s.projectId, { model, coding: null, critique: cloud(s, 'Wolke') });
 
-		expect(announceRun(models.db, first).implementer).toBeNull();
-		expect(announceRun(agents.db, second).implementer).toBeNull();
+		expect(names(startTicket(s.db, user, s.ticket()).plan)).toEqual(['Lokal', 'Wolke']);
+	});
+
+	it('names the online profile that goes on after a local pick', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		setStaffing(s.db, user, s.projectId, { ...NOBODY, model: cloud(s, 'Wolke') });
+
+		expect(names(startTicket(s.db, user, s.ticket(), local).plan)).toEqual(['Lokal', 'Wolke']);
+	});
+
+	it('names the steps a review can send the ticket back to', () => {
+		const s = setup();
+		const model = cloud(s, 'Wolke');
+		setStaffing(s.db, user, s.projectId, { ...NOBODY, model });
+		s.agent('Coder');
+
+		expect(names(startTicket(s.db, user, s.ticket('implement')).plan)).toEqual(['Coder', 'Wolke']);
+	});
+
+	const shownFor = (s: ReturnType<typeof setup>, step: Step) => {
+		const staff = projectStaff(s.db, s.projectId);
+		return shownKey(planFrom(undefined, staff.chain(step)));
+	};
+	const queued = (s: ReturnType<typeof setup>) =>
+		s.db.prepare('SELECT count(*) AS n FROM runs').get()!.n;
+
+	it('starts what was shown', () => {
+		const s = setup();
+		s.model('Lokal');
+		const id = s.ticket();
+
+		startTicket(s.db, user, id, undefined, shownFor(s, 'backlog'));
+
+		expect(queued(s)).toBe(1);
+	});
+
+	it.each([
+		['the staffing changed', (s: ReturnType<typeof setup>) => cloudStaff(s)],
+		[
+			'the shown profile went online',
+			(s: ReturnType<typeof setup>) => s.db.exec("UPDATE agent_profiles SET pool = 'cloud'")
+		]
+	])('starts nothing and moves nothing once %s', (_, change) => {
+		const s = setup();
+		s.model('Lokal');
+		const id = s.ticket();
+		const shown = shownFor(s, 'backlog');
+		change(s);
+
+		expect(() => startTicket(s.db, user, id, undefined, shown)).toThrow(StaffingChanged);
+		expect(queued(s)).toBe(0);
+		expect(board.ticket(s.db, id).column_step).toBe('backlog');
+	});
+
+	function cloudStaff(s: ReturnType<typeof setup>) {
+		setStaffing(s.db, user, s.projectId, { ...NOBODY, model: cloud(s, 'Wolke') });
+	}
+
+	it('refuses a picked profile that was deleted after it was shown, with a way out for a human', () => {
+		const s = setup();
+		s.model('Alpha');
+		const picked = s.model('Zeta');
+		const id = s.ticket();
+		const staff = projectStaff(s.db, s.projectId);
+		const shown = shownKey(planFrom(staff.planned(picked), staff.chain('backlog')));
+		runs.deleteProfile(s.db, user, picked);
+
+		expect(() => startTicket(s.db, user, id, picked, shown)).toThrow(
+			expect.objectContaining({
+				code: 'staffing_changed',
+				hint: expect.stringContaining('starte dann noch einmal')
+			})
+		);
+	});
+
+	it('gives nothing back once the shown implementer changed', () => {
+		const s = setup();
+		s.model('Lokal');
+		const id = s.ticket('acceptance');
+		const shown = shownFor(s, 'implement');
+		s.agent('Coder');
+
+		expect(() => returnTicket(s.db, user, id, 'Spalte fehlt', shown)).toThrow(StaffingChanged);
+		expect(queued(s)).toBe(0);
+		expect(board.ticket(s.db, id).column_step).toBe('acceptance');
+		expect(s.db.prepare('SELECT count(*) AS n FROM comments').get()).toEqual({ n: 0 });
+	});
+});
+
+describe('no profile at all', () => {
+	it('points a software project with only a coding agent at the workspace', () => {
+		const s = setup();
+		runs.setWorkspace(s.db, user, s.projectId, null);
+		s.agent('Coder');
+
+		expect(() => startTicket(s.db, user, s.ticket())).toThrow(
+			expect.objectContaining({
+				code: 'no_profile',
+				hint: expect.stringContaining('unter „Workspace“')
+			})
+		);
+	});
+});
+
+describe('the review handoff across rounds', () => {
+	const NOTE = 'Geprüft hat dasselbe Profil';
+
+	it('counts a draft as the work that was reviewed', () => {
+		const s = setup('knowledge');
+		s.model('Lokal');
+		const id = s.ticket('draft');
+		const noteId = notes.createNote(s.db, user, {
+			slug: 'ergebnis',
+			title: 'Ergebnis',
+			body: 'Text',
+			projectIds: [s.projectId]
+		}).id;
+		notes.linkTicket(s.db, user, noteId, id, 'documents');
+		startTicket(s.db, user, id);
+		s.work(id);
+
+		s.work(id);
+
+		expect(s.lastComment(id)).toContain(NOTE);
+	});
+
+	it('compares with whoever did the work last', () => {
+		const s = setup();
+		const alpha = s.model('Alpha');
+		const zeta = s.model('Zeta');
+		setStaffing(s.db, user, s.projectId, { ...NOBODY, model: alpha });
+		const id = s.ticket('implement');
+		startTicket(s.db, user, id);
+		s.work(id);
+		s.work(id, 'back');
+		// the queued rework runs on Zeta, the review after it on Alpha again
+		s.db
+			.prepare("UPDATE runs SET agent_profile_id = ? WHERE ticket_id = ? AND state = 'queued'")
+			.run(zeta, id);
+		s.work(id);
+
+		s.work(id);
+
+		expect(s.lastComment(id)).not.toContain(NOTE);
+	});
+
+	it('does not count an implementing run that never finished its step', () => {
+		const s = setup();
+		s.model('Alpha');
+		const zeta = s.model('Zeta');
+		const id = s.ticket('implement');
+		startTicket(s.db, user, id);
+		s.work(id);
+		const fail = (runId: number) => {
+			runs.startRun(s.db, system, runId);
+			runs.finishRun(s.db, system, runId, { state: 'failed', error: 'weg' });
+		};
+		fail(s.newest(id).id);
+		board.moveTicket(s.db, user, id, s.columnOf('implement'));
+		fail(startTicket(s.db, user, id, zeta).runId);
+		board.moveTicket(s.db, user, id, s.columnOf('critique'));
+		startTicket(s.db, user, id);
+
+		s.work(id);
+
+		expect(s.lastComment(id)).toContain(NOTE);
 	});
 });

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { planFrom, shownKey } from '#lib/worker.ts';
 import type { RunStart, RunTab } from '#lib/runs/run-control.ts';
 import { db } from '#lib/server/db.ts';
 import * as board from '#lib/server/domain/board.ts';
@@ -54,11 +55,25 @@ const newTicket = (step: Step = 'implement') =>
 const params = (number: number) => ({ key: 'RUN', number: String(number) });
 const urlOf = (number: number) => new URL(`http://localhost/p/RUN/t/${number}`);
 
+/** What the start form sends along: who the page named for this pick. */
+function shownFor(number: number, profileId: number) {
+	const { profiles, chain } = shown(number).start;
+	return shownKey(
+		planFrom(
+			profiles.find((p) => p.id === profileId),
+			chain
+		)
+	);
+}
+
 async function post(action: 'start' | 'stop', number: number, fields: Record<string, string>) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
+	if (action === 'start') body.set('shown', shownFor(number, Number(fields.profileId)));
 	const request = new Request(urlOf(number), { method: 'POST', body });
-	return actions[action]({ request, params: params(number), url: urlOf(number) } as never);
+	const locals = { locale: 'de' };
+	const event = { request, locals, params: params(number), url: urlOf(number) };
+	return actions[action](event as never);
 }
 
 type Shown = { runs: RunTab[]; start: RunStart; trace?: RunTrace };

@@ -12,7 +12,8 @@ import {
 } from './board';
 import { DomainError, stepName, tx, type Actor } from './core';
 import { abandonHaltedRuns, createRun, notInWork, prioritizeRun } from './runs';
-import { noProfile, profileForStep } from './staffing';
+import type { PlannedWorker } from '#lib/worker.ts';
+import { assertShown, noProfile, projectStaff } from './staffing';
 
 type Emit = (event: StudioEvent) => void;
 
@@ -36,8 +37,9 @@ export function startTicket(
 	db: DatabaseSync,
 	actor: Actor,
 	ticketId: number,
-	profileId?: number
-): { runId: number; predecessors: Predecessor[] } {
+	profileId?: number,
+	shown?: string
+): { runId: number; plan: PlannedWorker[]; predecessors: Predecessor[] } {
 	return tx(db, (emit) => {
 		requireHuman(actor, '„Starten“');
 		const t = ticket(db, ticketId);
@@ -52,8 +54,8 @@ export function startTicket(
 				cols.find((c) => c.phase === 'work')!
 			);
 		}
-		const runId = queueRunForHuman(db, emit, actor, t, profileId);
-		return { runId, predecessors: blockingPredecessors(db, t.id) };
+		const run = queueRunForHuman(db, emit, actor, t, profileId, shown);
+		return { ...run, predecessors: blockingPredecessors(db, t.id) };
 	});
 }
 
@@ -82,8 +84,9 @@ export function returnTicket(
 	db: DatabaseSync,
 	actor: Actor,
 	ticketId: number,
-	comment: string
-): { runId: number } {
+	comment: string,
+	shown?: string
+): { runId: number; plan: PlannedWorker[] } {
 	return tx(db, (emit) => {
 		requireHuman(actor, 'Zurückgeben');
 		const t = ticket(db, ticketId);
@@ -92,7 +95,7 @@ export function returnTicket(
 		const beforeCritique = cols[cols.findIndex((c) => c.step === 'critique') - 1];
 		appendComment(db, emit, actor, t, comment);
 		writeMove(db, emit, actor, t, beforeCritique);
-		return { runId: queueRunForHuman(db, emit, actor, t) };
+		return queueRunForHuman(db, emit, actor, t, undefined, shown);
 	});
 }
 
@@ -117,14 +120,18 @@ function queueRunForHuman(
 	emit: Emit,
 	actor: Actor,
 	t: Ticket,
-	chosen?: number
-): number {
+	chosen?: number,
+	shown?: string
+): { runId: number; plan: PlannedWorker[] } {
 	if (t.column_phase !== 'work')
 		abandonHaltedRuns(db, emit, actor, t, `du hast ${t.ref} neu gestartet`);
-	const usual = profileForStep(db, t.project_id, ticket(db, t.id).column_step);
+	const staff = projectStaff(db, t.project_id);
+	const step = ticket(db, t.id).column_step;
+	const usual = staff.worker(step)?.id;
 	const profileId = chosen ?? usual;
+	const plan = assertShown(staff, step, profileId, shown);
 	if (profileId === undefined) throw noProfile(db, t.project_id);
 	const { id } = createRun(db, actor, { ticketId: t.id, profileId, oneOff: profileId !== usual });
 	prioritizeRun(db, actor, id);
-	return id;
+	return { runId: id, plan };
 }

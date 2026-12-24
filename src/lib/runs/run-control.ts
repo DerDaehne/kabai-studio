@@ -1,7 +1,7 @@
 import type { MessageKey } from '#lib/i18n/index.ts';
 import { t } from '#lib/i18n/t.ts';
 import { page } from '$app/state';
-import type { Worker } from '#lib/worker.ts';
+import type { PlannedWorker } from '#lib/worker.ts';
 import type { Suggestion } from '#lib/shell/commands.ts';
 import { clock, formatCount, type RunTraceState } from '#lib/trace/trace.ts';
 
@@ -27,10 +27,13 @@ export type RunTab = {
 	waitText?: string;
 };
 
-export type StartProfile = Worker & { id: number };
+export type StartProfile = PlannedWorker;
 
-/** The profiles a run can start with; `preselected` is the one staffed for the ticket's next step. */
-export type RunStart = { profiles: StartProfile[]; preselected?: number };
+/**
+ * The profiles a run can start with; `preselected` is the one staffed for the ticket's next step, `chain` who the
+ * staffing puts to work from that step on.
+ */
+export type RunStart = { profiles: StartProfile[]; preselected?: number; chain: PlannedWorker[] };
 
 const ORIGINS: Record<NonNullable<RunTab['resumeReason']>, MessageKey> = {
 	context_budget: 'runs.origin.contextBudget',

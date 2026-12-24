@@ -453,7 +453,7 @@ describe('runStart', () => {
 	it('offers no profile and preselects none before the first profile exists', () => {
 		const { db, projectId } = setup();
 		const ticketId = newTicket(db, projectId);
-		expect(runStart(db, ticketId)).toEqual({ profiles: [], preselected: undefined });
+		expect(runStart(db, ticketId)).toEqual({ profiles: [], preselected: undefined, chain: [] });
 	});
 
 	it('preselects the first profile by name before the project has run', () => {
@@ -465,7 +465,8 @@ describe('runStart', () => {
 				{ id: alpha, name: 'Alpha', machine: null, local: true },
 				{ id: zeta, name: 'Zeta', machine: null, local: true }
 			],
-			preselected: alpha
+			preselected: alpha,
+			chain: [{ id: alpha, name: 'Alpha', machine: null, local: true }]
 		});
 	});
 

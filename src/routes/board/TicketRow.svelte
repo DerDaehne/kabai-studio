@@ -9,7 +9,7 @@
 	import StepTrack from '#lib/ui/StepTrack.svelte';
 	import ProjectTag from '#lib/ui/ProjectTag.svelte';
 	import Tag from '#lib/ui/rekta/Tag.svelte';
-	import { workerText } from '#lib/worker.ts';
+	import { planText } from '#lib/worker-text.ts';
 	import { escapeTo, focusField } from './field';
 	import type { RowEditor } from './row-flows.svelte';
 	import { canAccept, canGiveBack, canStart, type BoardTicket } from './list';
@@ -20,18 +20,16 @@
 		editor: RowEditor;
 		/** The kind of inline form that holds the board's fill. */
 		leadingForm?: 'draft' | 'giveBack' | 'rename';
-		selected: boolean;
 	};
-	let { row, flow, editor, leadingForm, selected }: Props = $props();
+	let { row, flow, editor, leadingForm }: Props = $props();
 
 	const startsNow = $derived(canStart(row) && row.reason.kind !== 'question');
 	/** A ticket with a run at work has nothing to start. */
 	const busy = $derived(['queued', 'running', 'waiting_approval'].includes(row.run?.state ?? ''));
-	const startsWith = $derived(
-		startsNow && !busy && row.next
-			? t('board.startsWith', { worker: workerText(row.next) })
-			: undefined
-	);
+	/** Who the row's start or give back puts to work; shown before either can be pressed. */
+	const startsWith = $derived(planText('board.startsWith', row.next ?? []));
+	const startLine = $derived(startsNow && !busy && startsWith);
+	const planId = $derived(`starts-${row.id}`);
 
 	const renaming = $derived(editor.renaming === row.id);
 	const givingBack = $derived(editor.givingBack === row.id);
@@ -84,10 +82,16 @@
 			placeholder={t('board.giveBack.placeholder')}
 			autocomplete="off"
 			bind:value={editor.giveBackComment}
+			aria-describedby={startsWith ? planId : undefined}
 			onkeydown={escapeTo(() => editor.cancelGivingBack(row))}
 			{@attach focusField}
 		/>
-		<Button type="submit" size="sm" variant={leadingForm === 'giveBack' ? 'primary' : 'secondary'}>
+		<Button
+			type="submit"
+			size="sm"
+			variant={leadingForm === 'giveBack' ? 'primary' : 'secondary'}
+			aria-describedby={startsWith ? planId : undefined}
+		>
 			{t('board.giveBack.send')}
 		</Button>
 		<span class="hint">
@@ -95,6 +99,7 @@
 			{t('board.giveBack.hintSend')} · <Kbd key="Escape" />
 			{t('board.giveBack.hintDiscard')}
 		</span>
+		{#if startsWith}<p class="meta" id={planId}>{startsWith}</p>{/if}
 	</form>
 {/snippet}
 
@@ -106,7 +111,11 @@
 				<Kbd key="Enter" />
 			</Button>
 		{:else if startsNow}
-			<Button size="sm" title={startsWith} onclick={() => void editor.start(row)}>
+			<Button
+				size="sm"
+				aria-describedby={startLine ? planId : undefined}
+				onclick={() => void editor.start(row)}
+			>
 				{t('board.intent.start')}
 				<Kbd key="s" />
 			</Button>
@@ -164,7 +173,7 @@
 	<p class="meta">
 		{#if flow}{@render flowMeta()}{:else}{@render lageMeta()}{/if}
 	</p>
-	{#if selected && startsWith}<p class="meta">{startsWith}</p>{/if}
+	{#if startLine}<p class="meta" id={planId}>{startLine}</p>{/if}
 	{@render intents()}
 	{#if givingBack}{@render giveBackForm()}{/if}
 	{#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
@@ -252,6 +261,9 @@
 	}
 	.field-row.give-back {
 		grid-column: 1 / -1;
+	}
+	.field-row.give-back .meta {
+		flex-basis: 100%;
 	}
 	.field-row.rename {
 		padding: 0;

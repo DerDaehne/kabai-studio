@@ -600,8 +600,11 @@ export const en = {
 	'start.stop.body':
 		'The agent stops at once. This cannot be undone — for another attempt you start a new run.',
 	'start.stop.keep': 'Let it run',
+	'start.staffingChanged':
+		'Who works has changed. Nothing has started: check who works now, then start again.',
 	'start.stop.confirm': 'Cancel run (y)',
 	'worker.onMachine': 'on {machine}',
+	'runs.onlyThisRun': 'Your pick counts for this run only.',
 
 	'takt.title': 'Activity – kabai studio',
 	'takt.heading': 'Activity',
@@ -881,6 +884,7 @@ export const en = {
 	'board.startsWith': 'Starts with {worker}',
 	'board.worksWith': 'Working: {worker}',
 	'board.implementsWith': 'Implementing: {worker}',
+	'board.thenWith': 'Then: {workers}',
 
 	'ticket.title': '{ref} {title} – kabai studio',
 	'ticket.facets': 'Sections of the ticket',

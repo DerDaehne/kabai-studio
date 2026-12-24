@@ -6,13 +6,19 @@ import type { Actor } from '#lib/server/domain/core.ts';
 import type { DomainError } from '#lib/server/domain/error.ts';
 import { translate, type Locale } from '#lib/i18n/index.ts';
 import { acceptTicket, returnTicket, startTicket } from '#lib/server/domain/intents.ts';
-import { attempt } from '#lib/server/domain-failure.ts';
+import { attempt, staffingRefusal } from '#lib/server/domain-failure.ts';
 import { projectRef } from '#lib/server/live.ts';
 import { ticketLagen, type TicketLage } from '#lib/server/lagen.ts';
 import { STEP_ORDER, VARIANTS, type Variant } from '#lib/server/domain/variants.ts';
-import { announceRun, projectStaffs, workerOf } from '#lib/server/domain/staffing.ts';
-import type { Worker } from '#lib/worker.ts';
-import { canStart, type BoardColumn, type BoardTicket, type ColumnPhase } from './list';
+import { projectStaffs, returnStep } from '#lib/server/domain/staffing.ts';
+import type { PlannedWorker } from '#lib/worker.ts';
+import {
+	canGiveBack,
+	canStart,
+	type BoardColumn,
+	type BoardTicket,
+	type ColumnPhase
+} from './list';
 import type { RunTraceState } from '#lib/trace/trace.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -68,12 +74,13 @@ const VARIANT_ORDER = Object.keys(VARIANTS) as Variant[];
 const stepIndex = (column: BoardColumn) => STEP_ORDER.indexOf(column.step);
 const variantIndex = (column: BoardColumn) => VARIANT_ORDER.indexOf(column.variant);
 
-/** Who „Starten“ would put to work on each row, from one read of the staff of all projects. */
-function nextWorkers() {
+/** Who „Starten“ or „Zurückgeben“ would put to work on each row, from one read of the staff of all projects. */
+function nextPlans() {
 	const staffs = projectStaffs(db());
-	return (row: TicketRow, step: TicketLage['step']): Worker | null => {
-		const profile = staffs.get(row.projectId)!.worker(step);
-		return profile ? workerOf(profile) : null;
+	return (row: TicketRow, ticket: Omit<BoardTicket, 'next'>): PlannedWorker[] | null => {
+		const staff = staffs.get(row.projectId)!;
+		if (canGiveBack(ticket)) return staff.chain(returnStep(staff.variant));
+		return canStart(ticket) ? staff.chain(ticket.step) : null;
 	};
 }
 
@@ -112,11 +119,11 @@ export const load: PageServerLoad = ({ depends, cookies }): BoardPage => {
 	depends(LIVE_DEPENDENCY, BOARD_DEPENDENCY);
 	const rows = db().prepare(TICKETS).all() as TicketRow[];
 	const lagen = new Map(ticketLagen(db()).map((lage) => [lage.ticketId, lage]));
-	const nextWorker = nextWorkers();
+	const nextPlan = nextPlans();
 	return {
 		tickets: rows.map((row) => {
 			const ticket = boardTicket(row, lagen.get(row.id)!);
-			return { ...ticket, next: canStart(ticket) ? nextWorker(row, ticket.step) : null };
+			return { ...ticket, next: nextPlan(row, ticket) };
 		}),
 		columns: boardColumns(),
 		flow: cookies.get(FLOW_COOKIE) === 'flow'
@@ -159,15 +166,14 @@ export const actions: Actions = {
 		const title = textField(form, 'title');
 		return attempt(() => board.updateTicket(db(), HUMAN, numberField(form, 'ticketId'), { title }));
 	},
-	start: async ({ request }) => {
+	start: async ({ request, locals }) => {
 		const form = await request.formData();
 		return attempt(() => {
-			const { runId, predecessors } = startTicket(db(), HUMAN, numberField(form, 'ticketId'));
-			return {
-				predecessors: predecessors.map((predecessor) => predecessor.ref),
-				...announceRun(db(), runId)
-			};
-		});
+			const id = numberField(form, 'ticketId');
+			const shown = textField(form, 'shown');
+			const { plan, predecessors } = startTicket(db(), HUMAN, id, undefined, shown);
+			return { plan, predecessors: predecessors.map((predecessor) => predecessor.ref) };
+		}, staffingRefusal(locals.locale));
 	},
 	accept: async ({ request, locals }) => {
 		const form = await request.formData();
@@ -176,11 +182,14 @@ export const actions: Actions = {
 			humanWayOut(locals.locale)
 		);
 	},
-	giveBack: async ({ request }) => {
+	giveBack: async ({ request, locals }) => {
 		const form = await request.formData();
-		return attempt(() =>
-			returnTicket(db(), HUMAN, numberField(form, 'ticketId'), textField(form, 'comment'))
-		);
+		return attempt(() => {
+			const id = numberField(form, 'ticketId');
+			const comment = textField(form, 'comment');
+			const { plan } = returnTicket(db(), HUMAN, id, comment, textField(form, 'shown'));
+			return { plan };
+		}, staffingRefusal(locals.locale));
 	},
 	delete: async ({ request }) => {
 		const form = await request.formData();

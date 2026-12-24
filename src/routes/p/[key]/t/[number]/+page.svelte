@@ -415,7 +415,10 @@
 		<Button size="sm" onclick={() => (editOpen = true)}>{t('ticket.edit')} <Kbd key="i" /></Button>
 	</div>
 </header>
-<RunControl runs={data.runs} start={data.start} selected={data.trace?.id} {startable} {form} />
+<!-- a picked profile and an open dialog belong to one ticket -->
+{#key data.ticket.id}
+	<RunControl runs={data.runs} start={data.start} selected={data.trace?.id} {startable} {form} />
+{/key}
 
 <Pivot narrow {facets} bind:active onchange={rememberFacet} label={t('ticket.facets')}>
 	{#snippet panel(facet)}

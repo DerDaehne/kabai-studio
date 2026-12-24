@@ -2,7 +2,7 @@ import type { Lage, LageReason, Progress } from '#lib/lage.ts';
 import type { Step, Variant } from '#lib/variant.ts';
 import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
 import type { RunTraceState } from '#lib/trace/trace.ts';
-import type { Worker } from '#lib/worker.ts';
+import type { PlannedWorker } from '#lib/worker.ts';
 
 export { BOARD_DEPENDENCY } from '#lib/live.ts';
 
@@ -34,8 +34,8 @@ export type BoardTicket = {
 	/** The step of the column, e.g. `implement`. */
 	step: Step;
 	progress: Progress;
-	/** Who „Starten“ would put to work; null where there is nothing to start or no profile. */
-	next: Worker | null;
+	/** Who „Starten“ or „Zurückgeben“ would put to work, first worker first; null where neither applies. */
+	next: PlannedWorker[] | null;
 	/** The ticket's newest run. */
 	run: { state: RunTraceState; profile: string | null } | null;
 	updatedAt: string;
@@ -138,5 +138,5 @@ export function sideJump(starts: number[], index: number, forward: boolean, coun
 export const canStart = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'open' || column.phase === 'work';
 export const canAccept = ({ column }: BoardTicket) => column.phase === 'acceptance';
-export const canGiveBack = ({ column }: BoardTicket) =>
+export const canGiveBack = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'acceptance' || column.phase === 'done';

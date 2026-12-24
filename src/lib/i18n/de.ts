@@ -618,8 +618,11 @@ export const de: Catalogue = {
 	'start.stop.body':
 		'Der Agent bricht sofort ab. Das lässt sich nicht rückgängig machen — für einen neuen Versuch startest du einen neuen Durchlauf.',
 	'start.stop.keep': 'Weiterlaufen lassen',
+	'start.staffingChanged':
+		'Die Besetzung hat sich geändert. Nichts ist gestartet: Sieh dir an, wer jetzt arbeitet, und starte noch einmal.',
 	'start.stop.confirm': 'Durchlauf abbrechen (y)',
 	'worker.onMachine': 'auf {machine}',
+	'runs.onlyThisRun': 'Die Auswahl gilt nur für diesen Durchlauf.',
 
 	'takt.title': 'Aktivität – kabai studio',
 	'takt.heading': 'Aktivität',
@@ -905,6 +908,7 @@ export const de: Catalogue = {
 	'board.startsWith': 'Startet mit {worker}',
 	'board.worksWith': 'Es arbeitet {worker}',
 	'board.implementsWith': 'Umsetzen: {worker}',
+	'board.thenWith': 'Danach: {workers}',
 
 	'ticket.title': '{ref} {title} – kabai studio',
 	'ticket.facets': 'Bereiche des Tickets',

@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Worker } from '#lib/worker.ts';
+import { planFrom, shownKey, type PlannedWorker, type Worker } from '#lib/worker.ts';
 import { DomainError, tx, type Actor } from './core';
 import { getProfile, listProfiles, RUNNER_POOL_PREFIX, type Profile } from './runs';
-import type { Step, Variant } from './variants';
+import { VARIANTS, type Step, type Variant } from './variants';
 
 /** The three places a project can fill by hand: thinking steps, implementing and reviewing. */
 export const STAFF_ROLES = ['model', 'coding', 'critique'] as const;
@@ -87,6 +87,54 @@ export class ProjectStaff {
 		if (step === 'critique') return filled('critique') ?? model ?? coding;
 		return model ?? coding;
 	}
+
+	planned(profileId: number): PlannedWorker | undefined {
+		const profile = this.#profiles.find((candidate) => candidate.id === profileId);
+		return profile && { id: profile.id, ...workerOf(profile) };
+	}
+
+	/**
+	 * Everyone the runs from `step` on can put to work, each once. A step can send the ticket back, so the work steps
+	 * before it count too.
+	 */
+	chain(step: Step): PlannedWorker[] {
+		const work = VARIANTS[this.variant].slice(1, -2);
+		const from = Math.max(0, work.indexOf(step));
+		const ids = [...work.slice(from), ...work.slice(0, from)].map((s) => this.worker(s)?.id);
+		return [...new Set(ids)].flatMap((id) => (id === undefined ? [] : [this.planned(id)!]));
+	}
+}
+
+/** The step „Zurückgeben“ sends a ticket to: the work step before the review. */
+export const returnStep = (variant: Variant) =>
+	VARIANTS[variant][VARIANTS[variant].indexOf('critique') - 1];
+
+/** Refuses a start whose page named others than it would now put to work: nobody starts unseen. */
+export class StaffingChanged extends DomainError {
+	readonly plan: PlannedWorker[];
+
+	constructor(plan: PlannedWorker[]) {
+		const names = plan.map((worker) => `„${worker.name}“`).join(', ');
+		super(
+			'staffing_changed',
+			`Die Besetzung hat sich geändert, jetzt ${names ? `arbeiten ${names}` : 'gibt es kein Profil'}. Nichts ist gestartet.`,
+			'Sieh dir an, wer jetzt arbeitet, und starte dann noch einmal.'
+		);
+		this.plan = plan;
+	}
+}
+
+/** `shown` is what the page sent; callers that show nothing, such as scripts, pass none. */
+export function assertShown(
+	staff: ProjectStaff,
+	step: Step,
+	first: number | undefined,
+	shown: string | undefined
+): PlannedWorker[] {
+	const picked = first === undefined ? undefined : staff.planned(first);
+	const plan = planFrom(picked, staff.chain(step));
+	if (shown !== undefined && shown !== shownKey(plan)) throw new StaffingChanged(plan);
+	return plan;
 }
 
 /** The staff of one project, or of all of them. */
@@ -161,23 +209,4 @@ function assertFits(db: DatabaseSync, staff: ProjectStaff, role: StaffRole, id: 
 export function workerOf({ name, executor, pool }: Profile): Worker {
 	const machine = executor === 'acp' ? pool.slice(RUNNER_POOL_PREFIX.length) : null;
 	return { name, machine, local: pool === 'local' };
-}
-
-/**
- * Who works the run that „Starten“ queued and, when a coding agent implements later, who that is: a chain that costs
- * money must not start silently.
- */
-export function announceRun(db: DatabaseSync, runId: number) {
-	const run = db
-		.prepare(
-			`SELECT r.agent_profile_id AS profile, t.project_id AS project, c.step FROM runs r
-			JOIN tickets t ON t.id = r.ticket_id JOIN columns c ON c.id = r.column_id WHERE r.id = ?`
-		)
-		.get(runId) as { profile: number; project: number; step: Step };
-	const later =
-		run.step === 'implement' ? undefined : projectStaff(db, run.project).worker('implement');
-	return {
-		worker: workerOf(getProfile(db, run.profile)),
-		implementer: later?.executor === 'acp' ? workerOf(later) : null
-	};
 }

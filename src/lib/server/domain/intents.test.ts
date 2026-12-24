@@ -67,7 +67,7 @@ describe('startTicket („los“)', () => {
 
 			const started = startTicket(s.db, user, id, profileId);
 
-			expect(started).toEqual({ runId: expect.any(Number), predecessors: [] });
+			expect(started).toMatchObject({ runId: expect.any(Number), predecessors: [] });
 			expect(s.stepOf(id)).toBe(firstWorkStep);
 			expect(s.runsOf(id)).toEqual([
 				{ state: 'queued', trigger: 'manual', priority: 'human', profileId, step: firstWorkStep }

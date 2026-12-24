@@ -1,5 +1,8 @@
 import { fail, json, type ActionFailure } from '@sveltejs/kit';
+import { translate, type Locale } from '#lib/i18n/index.ts';
+import { planText } from '#lib/worker-text.ts';
 import { DomainError } from './domain/error';
+import { StaffingChanged } from './domain/staffing';
 
 /** Narrows `unknown` to `DomainError`, or re-throws — a rule violation is the only error every caller here expects. */
 function assertDomainError(err: unknown): asserts err is DomainError {
@@ -22,6 +25,16 @@ export function attempt<T, E extends Record<string, unknown> = Record<never, nev
 		const status = err.code === 'not_found' ? 404 : 409;
 		return fail(status, { message: `${err.message} ${err.hint}`, ...extra?.(err) });
 	}
+}
+
+/** A start refused for a changed staffing names, in the human's language, who it would put to work now. */
+export function staffingRefusal(locale: Locale) {
+	return (err: DomainError) => {
+		if (!(err instanceof StaffingChanged)) return {};
+		const say: Parameters<typeof planText>[2] = (key, params) => translate(locale, key, params);
+		const now = planText('board.startsWith', err.plan, say);
+		return { message: [say('start.staffingChanged'), now].filter(Boolean).join(' ') };
+	};
 }
 
 /**

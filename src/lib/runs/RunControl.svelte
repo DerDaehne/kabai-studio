@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { t } from '#lib/i18n/t.ts';
 	import { pauseRun, resumeRun } from '#lib/shell/halt.ts';
 	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
@@ -12,7 +13,8 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import FormField from '#lib/ui/FormField.svelte';
 	import { toast } from '#lib/ui/toast.svelte.ts';
-	import { workerText } from '#lib/worker.ts';
+	import { planText, workerText } from '#lib/worker-text.ts';
+	import { planFrom, shownKey } from '#lib/worker.ts';
 	import {
 		durationText,
 		haltCommands,
@@ -44,7 +46,18 @@
 		form?: FormError;
 	} = $props();
 
-	let profileId = $derived(start.preselected);
+	/** The human's pick; live reloads keep it, until the run starts or the profile is gone. */
+	let picked = $state<number>();
+	const profileId = $derived(
+		start.profiles.some((profile) => profile.id === picked) ? picked : start.preselected
+	);
+	const plan = $derived(
+		planFrom(
+			start.profiles.find((profile) => profile.id === profileId),
+			start.chain
+		)
+	);
+	const planId = $props.id();
 	let startForm: HTMLFormElement | undefined = $state();
 	let stopForm: HTMLFormElement | undefined = $state();
 	/** The run the open confirmation would cancel. */
@@ -55,7 +68,7 @@
 	const startLeads = $derived(startable && !runs.some((tab) => isStoppable(tab) || tab.resumable));
 
 	async function startWith(id: number) {
-		profileId = id;
+		picked = id;
 		await tick();
 		startForm?.requestSubmit();
 	}
@@ -108,17 +121,44 @@
 
 <section class="runs" aria-label={t('runs.region')}>
 	{#if start.profiles.length}
-		<form class="start" method="POST" action="?/start" use:enhance bind:this={startForm}>
+		<form
+			class="start"
+			method="POST"
+			action="?/start"
+			bind:this={startForm}
+			use:enhance={({ formData }) => {
+				// without a pick the server takes the staffed profile, so a refusal names what the reloaded page shows
+				if (picked === undefined) formData.delete('profileId');
+				return async ({ result, update }) => {
+					await update();
+					// a refusal means the page is out of date
+					if (result.type === 'failure') await invalidateAll();
+					else picked = undefined;
+				};
+			}}
+		>
+			<input type="hidden" name="shown" value={shownKey(plan)} />
 			<FormField label={t('runs.profile')}>
-				{#snippet children(a)}<select {...a} name="profileId" bind:value={profileId}>
+				{#snippet children(a)}<select
+						{...a}
+						name="profileId"
+						aria-describedby={planId}
+						bind:value={() => profileId, (id) => (picked = id)}
+					>
 						{#each start.profiles as profile (profile.id)}
 							<option value={profile.id}>{workerText(profile)}</option>
 						{/each}
 					</select>{/snippet}
 			</FormField>
-			<Button type="submit" variant={startLeads ? 'primary' : 'secondary'} size="sm">
+			<Button
+				type="submit"
+				variant={startLeads ? 'primary' : 'secondary'}
+				size="sm"
+				aria-describedby={planId}
+			>
 				{t('runs.start')}
 			</Button>
+			<p class="plan" id={planId}>{planText('board.startsWith', plan)}. {t('runs.onlyThisRun')}</p>
 		</form>
 		{@render formError('start')}
 	{:else}
@@ -233,6 +273,13 @@
 		flex-wrap: wrap;
 		align-items: end;
 		gap: var(--space-2);
+	}
+	.plan {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+		overflow-wrap: anywhere;
 	}
 	.tabs {
 		display: flex;

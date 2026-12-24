@@ -1,9 +1,10 @@
 import { error, redirect } from '@sveltejs/kit';
 import { ticketHref } from '#lib/links.ts';
 import { LIVE_DEPENDENCY, ticketDependency } from '#lib/live.ts';
-import { domainFail } from '#lib/server/domain-failure.ts';
+import { domainFail, staffingRefusal } from '#lib/server/domain-failure.ts';
 import * as board from '#lib/server/domain/board.ts';
 import type { Actor } from '#lib/server/domain/core.ts';
+import type { DomainError } from '#lib/server/domain/error.ts';
 import { db } from '#lib/server/db.ts';
 import { startTicket } from '#lib/server/domain/intents.ts';
 import { runner } from '#lib/server/runner.ts';
@@ -59,11 +60,21 @@ function selectedTrace(ticketId: number, url: URL) {
  * a way out). `action` tags the failure so the page shows it only at the form that caused it — several forms
  * share one `form` prop.
  */
-function mutate(action: string, fn: () => void) {
+function mutate(
+	action: string,
+	fn: () => void,
+	wording: (err: DomainError) => { message?: string; hint?: string } = () => ({})
+) {
 	try {
 		fn();
 	} catch (err) {
-		return domainFail(err, (e) => ({ action, code: e.code, message: e.message, hint: e.hint }));
+		return domainFail(err, (e) => ({
+			action,
+			code: e.code,
+			message: e.message,
+			hint: e.hint,
+			...wording(e)
+		}));
 	}
 }
 
@@ -115,10 +126,18 @@ export const actions: Actions = {
 		const columnId = Number(field(await request.formData(), 'columnId'));
 		return mutate('move', () => board.moveTicket(db(), HUMAN, id, columnId));
 	},
-	start: async ({ request, params }) => {
+	start: async ({ request, params, locals }) => {
 		const id = requireTicketId(params);
-		const profileId = Number(field(await request.formData(), 'profileId'));
-		const refused = mutate('start', () => startTicket(db(), HUMAN, id, profileId));
+		const form = await request.formData();
+		// absent while the human picked nobody
+		const profileId = Number(field(form, 'profileId')) || undefined;
+		const refusal = staffingRefusal(locals.locale);
+		const refused = mutate(
+			'start',
+			() => startTicket(db(), HUMAN, id, profileId, field(form, 'shown')),
+			// the translated sentence already names the way out
+			(err) => ('message' in refusal(err) ? { ...refusal(err), hint: '' } : {})
+		);
 		if (refused) return refused;
 		// without ?run= the trace shows the newest run, the one just started
 		redirect(303, ticketHref(params.key, params.number, { facet: 'spur' }));

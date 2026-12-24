@@ -383,12 +383,13 @@
 									data-ticket={row.id}
 									tabindex="-1"
 									aria-current={row === current ? 'true' : undefined}
+									aria-describedby={row.next?.length ? `starts-${row.id}` : undefined}
 									in:receive={{ key: row.id }}
 									out:send={{ key: row.id }}
 									animate:flip={{ duration: glide }}
 								>
 									{#if draft?.anchor === row.id && !draft.below}{@render draftForm(draft)}{/if}
-									<TicketRow {row} {flow} {editor} {leadingForm} selected={row === current} />
+									<TicketRow {row} {flow} {editor} {leadingForm} />
 									{#if draft?.anchor === row.id && draft.below}{@render draftForm(draft)}{/if}
 								</li>
 							{/each}

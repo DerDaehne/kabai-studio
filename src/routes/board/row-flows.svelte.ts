@@ -2,7 +2,8 @@ import { SvelteSet } from 'svelte/reactivity';
 import { t } from '#lib/i18n/t.ts';
 import { undoStack, type Undoable } from '#lib/shell/undo.svelte.ts';
 import { dismiss, isHeld, toast, toastMs } from '#lib/ui/toast.svelte.ts';
-import { workerText, type Worker } from '#lib/worker.ts';
+import { planText } from '#lib/worker-text.ts';
+import { shownKey, type PlannedWorker } from '#lib/worker.ts';
 import * as actions from './board-actions';
 import type { BoardTicket } from './list';
 
@@ -15,7 +16,10 @@ export type FlowDeps = {
 	plural: () => Intl.PluralRules;
 };
 
-type StartResult = { predecessors: string[]; worker: Worker; implementer: Worker | null };
+type StartResult = { plan: PlannedWorker[]; predecessors: string[] };
+
+/** What the row showed goes with the intent, so that the server starts nobody else. */
+const shownBy = (row: BoardTicket) => ({ shown: shownKey(row.next ?? []) });
 
 /** The inline editors of a row and the human's intents on it. */
 export class RowEditor {
@@ -43,6 +47,8 @@ export class RowEditor {
 	async #intend(row: BoardTicket, action: actions.Intent, fields: Record<string, string> = {}) {
 		const outcome = await actions.intend(row.id, action, fields);
 		if ('failure' in outcome) {
+			// a refused start may mean the row is out of date
+			await this.#deps.reload();
 			this.refusal = { id: row.id, text: outcome.failure };
 			// an open comment field keeps the focus, or the next keys would act on the row instead of the text
 			if (this.givingBack !== row.id) void this.#deps.focusRow(row.id);
@@ -56,16 +62,15 @@ export class RowEditor {
 
 	async start(row: BoardTicket) {
 		this.#deps.selectQuietly(row);
-		const result = await this.#intend(row, 'start');
+		const result = await this.#intend(row, 'start', shownBy(row));
 		if (!result) return;
 		if (result.type !== 'success') return;
-		const { predecessors, worker, implementer } = result.data as StartResult;
-		const sentences = [
-			this.#startedSentence(row.ref, predecessors),
-			t('board.worksWith', { worker: workerText(worker) }),
-			implementer && t('board.implementsWith', { worker: workerText(implementer) })
-		];
-		toast(sentences.filter(Boolean).join('. '), 'success');
+		const { predecessors, plan } = result.data as StartResult;
+		this.#announce(this.#startedSentence(row.ref, predecessors), plan);
+	}
+
+	#announce(done: string, plan: PlannedWorker[]) {
+		toast([done, planText('board.worksWith', plan)].filter(Boolean).join('. '), 'success');
 	}
 
 	#startedSentence(ref: string, waitingFor: string[]) {
@@ -95,10 +100,13 @@ export class RowEditor {
 	}
 
 	async giveBack(row: BoardTicket) {
-		if (!(await this.#intend(row, 'giveBack', { comment: this.giveBackComment }))) return;
+		const fields = { comment: this.giveBackComment, ...shownBy(row) };
+		const result = await this.#intend(row, 'giveBack', fields);
+		if (!result) return;
 		this.givingBack = null;
 		void this.#deps.focusRow(row.id);
-		toast(t('board.returned', { ref: row.ref }), 'success');
+		if (result.type !== 'success') return;
+		this.#announce(t('board.returned', { ref: row.ref }), (result.data as StartResult).plan);
 	}
 
 	startRenaming(row: BoardTicket) {

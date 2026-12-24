@@ -47,6 +47,11 @@ function staffedProject(db: DatabaseSync) {
 		db
 			.prepare('UPDATE projects SET model_profile_id = ?, coding_profile_id = ? WHERE id = ?')
 			.run(values.model ?? null, values.coding ?? null, project.id);
+	/** The profile of the ticket's newest run; undefined while it has none. */
+	const startedBy = (ticketId: number) =>
+		db
+			.prepare('SELECT agent_profile_id AS id FROM runs WHERE ticket_id = ? ORDER BY id DESC')
+			.get(ticketId)?.id;
 	const cleanUp = () => {
 		for (const ticket of tickets) board.deleteTicket(db, HUMAN, ticket.id);
 		for (const profile of [model, cloud, coder]) deleteProfile(db, HUMAN, profile.id);
@@ -60,7 +65,9 @@ function staffedProject(db: DatabaseSync) {
 		model: model.id,
 		cloud: cloud.id,
 		coder: coder.id,
+		tickets: tickets.map((ticket) => ticket.id),
 		staff,
+		startedBy,
 		cleanUp
 	};
 }
@@ -71,24 +78,28 @@ async function openFocusedBoard(page: Page, name: string) {
 }
 
 const selected = (page: Page) => page.locator('[data-ticket][aria-current="true"]:not([inert])');
+const row = (page: Page, ticketId: number) =>
+	page.locator(`[data-ticket="${ticketId}"]:not([inert])`);
 
-test('the selected ticket says who s will put to work, and the toast adds who implements', async ({
+test('every row says who its start puts to work, and the toast repeats it', async ({
 	page,
 	db
 }) => {
 	const project = staffedProject(db);
 	project.staff({ model: project.cloud, coding: project.coder });
+	const [planning, building] = project.tickets;
+	const thinking = `Startet mit Wolke ${project.id} · online. Umsetzen: Coder ${project.id} · auf box`;
+	const implementing = `Startet mit Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online`;
 	try {
 		await openFocusedBoard(page, project.name);
-		await expect(selected(page)).toContainText(`Startet mit Wolke ${project.id} · online`);
-		await expect(page.getByText(/^Startet mit /)).toHaveCount(1);
-		await page.keyboard.press('g');
-		await page.keyboard.press('g');
-		await page.keyboard.press('j');
-		await expect(selected(page)).toContainText(`Startet mit Coder ${project.id} · auf box`);
-		await expect(page.getByText(/^Startet mit /)).toHaveCount(1);
+		await expect(row(page, planning)).toContainText(thinking);
+		await expect(row(page, building)).toContainText(implementing);
+		await expect(row(page, building)).toHaveAccessibleDescription(implementing);
+		await expect(
+			row(page, building).getByRole('button', { name: /^Starten/ })
+		).toHaveAccessibleDescription(implementing);
+		await expect(selected(page)).toHaveAttribute('data-ticket', String(planning));
 
-		await page.keyboard.press('k');
 		await page.keyboard.press('s');
 
 		await expect(
@@ -96,6 +107,207 @@ test('the selected ticket says who s will put to work, and the toast adds who im
 				`${project.key}-1 gestartet. Es arbeitet Wolke ${project.id} · online. Umsetzen: Coder ${project.id} · auf box`
 			)
 		).toBeVisible();
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test.describe('on a touch phone', () => {
+	test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
+
+	test('a row that is not selected shows who starts before its button is tapped', async ({
+		page,
+		db
+	}) => {
+		const project = staffedProject(db);
+		project.staff({ model: project.cloud, coding: project.coder });
+		const [, building] = project.tickets;
+		try {
+			await openFocusedBoard(page, project.name);
+			await expect(row(page, building)).not.toHaveAttribute('aria-current', 'true');
+			await expect(row(page, building).getByText(`Coder ${project.id}`)).toBeVisible();
+			await expect(row(page, building).getByText(`Wolke ${project.id} · online`)).toBeVisible();
+
+			await row(page, building)
+				.getByRole('button', { name: /^Starten/ })
+				.tap();
+
+			await expect.poll(() => project.startedBy(building)).toBe(project.coder);
+		} finally {
+			project.cleanUp();
+		}
+	});
+});
+
+test('s on a board that is out of date starts nothing and names who would work now', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning] = project.tickets;
+	try {
+		await openFocusedBoard(page, project.name);
+		await expect(row(page, planning)).toContainText(`Startet mit Modell ${project.id} · lokal`);
+		// saving the staffing sends no live event, so the open board keeps what it showed
+		project.staff({ model: project.cloud });
+
+		await page.keyboard.press('s');
+
+		await expect(row(page, planning).getByRole('alert')).toContainText(
+			`Die Besetzung hat sich geändert. Nichts ist gestartet: Sieh dir an, wer jetzt arbeitet, und starte noch einmal. Startet mit Wolke ${project.id} · online`
+		);
+		expect(project.startedBy(planning)).toBeUndefined();
+
+		await page.keyboard.press('s');
+
+		await expect.poll(() => project.startedBy(planning)).toBe(project.cloud);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('giving back names who works in the form and the toast, and refuses a changed staffing', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [, building] = project.tickets;
+	const { project_id } = db.prepare('SELECT project_id FROM tickets WHERE id = ?').get(building)!;
+	const acceptance = board
+		.columns(db, project_id as number)
+		.find((c) => c.step === 'acceptance')!.id;
+	db.prepare('UPDATE tickets SET column_id = ? WHERE id = ?').run(acceptance, building);
+	const implementing = `Startet mit Coder ${project.id} · auf box. Danach: Modell ${project.id} · lokal`;
+	try {
+		await openFocusedBoard(page, project.name);
+		await row(page, building)
+			.getByRole('button', { name: /^Zurückgeben/ })
+			.click();
+		const comment = row(page, building).getByRole('textbox');
+		await expect(comment).toHaveAccessibleDescription(implementing);
+		project.staff({ model: project.cloud });
+
+		await comment.fill('Spalte fehlt');
+		await comment.press('Enter');
+
+		const changed = implementing.replace(
+			`Modell ${project.id} · lokal`,
+			`Wolke ${project.id} · online`
+		);
+		await expect(comment).toHaveAccessibleDescription(changed);
+		await expect(row(page, building).getByRole('alert')).toBeVisible();
+		expect(project.startedBy(building)).toBeUndefined();
+
+		await comment.press('Enter');
+
+		await expect(
+			page.getByText(
+				`${project.key}-2 zurückgegeben, der nächste Durchlauf startet. Es arbeitet Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online`
+			)
+		).toBeVisible();
+		expect(project.startedBy(building)).toBe(project.coder);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('the ticket page says who starts and who goes on, also for a pick with a long name', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	const long = `Lokal ${project.id} mit einem wirklich sehr langen Namen für das große Sprachmodell`;
+	const local = createProfile(db, HUMAN, {
+		name: long,
+		executor: 'builtin',
+		provider: 'openai-compatible',
+		model: 'none'
+	}).id;
+	project.staff({ model: project.cloud, coding: project.coder });
+	try {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await open(page, `/p/${project.key}/t/1`);
+		await page.getByLabel('Agent-Profil').selectOption(String(local));
+
+		const start = page.getByRole('button', { name: /^Starten/ });
+		const plan = `Startet mit ${long} · lokal. Umsetzen: Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online. Die Auswahl gilt nur für diesen Durchlauf.`;
+		await expect(page.getByText(plan)).toBeVisible();
+		await expect(start).toHaveAccessibleDescription(plan);
+		expect(await pageOverflowX(page)).toBeLessThanOrEqual(0);
+	} finally {
+		project.cleanUp();
+		deleteProfile(db, HUMAN, local);
+	}
+});
+
+test('a ticket page that is out of date starts nothing and then names the new worker', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning] = project.tickets;
+	try {
+		await open(page, `/p/${project.key}/t/1`);
+		project.staff({ model: project.cloud });
+
+		await page.getByRole('button', { name: /^Starten/ }).click();
+
+		await expect(page.getByRole('alert').filter({ hasText: 'Besetzung' })).toContainText(
+			`Die Besetzung hat sich geändert. Nichts ist gestartet: Sieh dir an, wer jetzt arbeitet, und starte noch einmal. Startet mit Wolke ${project.id} · online`
+		);
+		await expect(page.getByLabel('Agent-Profil')).toHaveValue(String(project.cloud));
+		await expect(page.getByText(/Die Auswahl gilt nur/)).toContainText(
+			`Wolke ${project.id} · online`
+		);
+		expect(project.startedBy(planning)).toBeUndefined();
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('a picked profile survives live events, until the run starts or the ticket changes', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.cloud });
+	const [planning] = project.tickets;
+	const select = page.getByLabel('Agent-Profil');
+	const comment = async (body: string) => {
+		const other = await page.context().newPage();
+		await open(other, `/p/${project.key}/t/1`);
+		await other.getByLabel('Kommentar').fill(body);
+		await other.getByRole('button', { name: /^Schreiben/ }).click();
+		await expect(page.getByText(body)).toBeAttached();
+		await other.close();
+	};
+	try {
+		await open(page, `/p/${project.key}/t/1`);
+		await select.selectOption(String(project.model));
+		await comment('Erster Hinweis');
+		await expect(select).toHaveValue(String(project.model));
+
+		// a link inside the app keeps the page's component; another ticket must not inherit the pick
+		const follow = (number: number) =>
+			page.evaluate((href) => {
+				const link = document.body.appendChild(document.createElement('a'));
+				link.href = href;
+				link.click();
+				link.remove();
+			}, `/p/${project.key}/t/${number}`);
+		await follow(2);
+		await expect(page).toHaveURL(new RegExp(`/t/2$`));
+		await expect(select).not.toHaveValue(String(project.model));
+		await follow(1);
+		await expect(page).toHaveURL(new RegExp(`/t/1$`));
+
+		await select.selectOption(String(project.model));
+		await page.getByRole('button', { name: /^Starten/ }).click();
+		await expect.poll(() => project.startedBy(planning)).toBe(project.model);
+		await expect(select).toHaveValue(String(project.cloud));
 	} finally {
 		project.cleanUp();
 	}

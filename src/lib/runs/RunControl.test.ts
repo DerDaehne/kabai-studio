@@ -28,7 +28,8 @@ const profiles: RunStart = {
 		{ id: 1, name: 'Cloud', machine: null, local: false },
 		{ id: 2, name: 'Lokal', machine: null, local: true }
 	],
-	preselected: 2
+	preselected: 2,
+	chain: [{ id: 2, name: 'Lokal', machine: null, local: true }]
 };
 
 type Props = { runs?: RunTab[]; start?: RunStart; selected?: number; form?: unknown };
@@ -48,8 +49,21 @@ it('offers to start a run with the preselected profile chosen', () => {
 	expect(text(body)).toContain('Starten');
 });
 
+it('names who a start puts to work and who goes on, outside the closed select', () => {
+	const body = html({
+		start: {
+			...profiles,
+			preselected: 1,
+			chain: [profiles.profiles[0], { id: 3, name: 'Coder', machine: 'box', local: false }]
+		}
+	});
+	expect(text(body)).toContain(
+		'Startet mit Cloud · online. Umsetzen: Coder · auf box. Die Auswahl gilt nur für diesen Durchlauf.'
+	);
+});
+
 it('leads to creating a profile instead of a start without any profile', () => {
-	const body = html({ start: { profiles: [] } });
+	const body = html({ start: { profiles: [], chain: [] } });
 	expect(text(body)).toContain('Noch kein Agent-Profil');
 	expect(body).toMatch(/<a[^>]*href="\/settings\/profiles"[^>]*>Agent-Profil anlegen<\/a>/);
 	expect(body).not.toContain('?/start');

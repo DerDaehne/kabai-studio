@@ -4,7 +4,7 @@ import type { RunStart, RunTab, StartProfile } from '#lib/runs/run-control.ts';
 import type { RunTrace, TraceEvent } from '#lib/trace/trace.ts';
 import type { Step } from '../variant';
 import * as board from './domain/board';
-import { profileForStep, workerOf } from './domain/staffing';
+import { projectStaff, workerOf } from './domain/staffing';
 import type { Actor } from './domain/core';
 import type { Phase, Variant } from './domain/variants';
 import { latestOpenQuestion, type LatestQuestion } from './domain/questions';
@@ -254,7 +254,8 @@ export function runStart(db: DatabaseSync, ticketId: number): RunStart {
 		)
 		.get(ticketId) as { projectId: number; step: Step };
 	const profiles: StartProfile[] = listProfiles(db).map((p) => ({ id: p.id, ...workerOf(p) }));
-	return { profiles, preselected: profileForStep(db, projectId, step) };
+	const staff = projectStaff(db, projectId);
+	return { profiles, preselected: staff.worker(step)?.id, chain: staff.chain(step) };
 }
 
 export const isRunOf = (db: DatabaseSync, ticketId: number, runId: number): boolean =>
