@@ -44,7 +44,7 @@ export const ACTIVE_RUNS = `
 	ORDER BY runId`;
 
 const OPEN_QUESTIONS = `
-	SELECT count(*) AS count FROM questions q
+	SELECT q.run_id AS runId, p.id AS projectId FROM questions q
 	JOIN tickets t ON t.id = q.ticket_id
 	JOIN projects p ON p.id = t.project_id
 	WHERE p.archived = 0 AND ${OPEN_QUESTION}`;
@@ -59,13 +59,18 @@ export function liveState(db: DatabaseSync): LiveState {
 		.prepare('SELECT id, key, name FROM projects WHERE archived = 0 ORDER BY key')
 		.all() as ProjectRow[];
 	const runs = db.prepare(ACTIVE_RUNS).all() as RunRow[];
-	const count = (sql: string) => (db.prepare(sql).get() as { count: number }).count;
+	const open = db.prepare(OPEN_QUESTIONS).all() as { runId: number | null; projectId: number }[];
+	const live = runs.map(liveRun);
+	const waitingRuns = new Set(live.filter((run) => run.state === 'waiting').map((run) => run.id));
 	return {
 		projects: projects.map(projectRef),
-		runs: runs.map(liveRun),
-		openQuestions: count(OPEN_QUESTIONS),
+		runs: live,
+		openQuestions: open.length,
+		strayQuestions: open
+			.filter((question) => !waitingRuns.has(question.runId!))
+			.map((question) => question.projectId),
 		halt: haltKind(db),
-		activeRuns: count(ACTIVE_RUN_COUNT)
+		activeRuns: (db.prepare(ACTIVE_RUN_COUNT).get() as { count: number }).count
 	};
 }
 

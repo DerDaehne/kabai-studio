@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { agentCounts } from '#lib/agent-counts.ts';
 	import { t } from '#lib/i18n/t.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Kbd from '#lib/ui/Kbd.svelte';
@@ -17,9 +18,15 @@
 		openKeys
 	}: { openCommandLine: (mode: string) => void; openKeys: () => void } = $props();
 
-	const runner = $derived(runnerState(live.halt, shell.agents, connection.lost));
+	const counts = $derived(agentCounts(shell.agents, live.strayQuestions));
+	const runner = $derived(runnerState(live.halt, counts, connection.lost));
 	const pending = $derived(splitPending(shell.pendingKeys));
 	const banner = $derived(standingBanner());
+	// Rekta's pulse is green and pulsing without a state, a calm yellow or red square with one
+	const barState = $derived.by(() => {
+		if (banner?.status === 'error' || runner.tone === 'error') return 'halted';
+		return banner || runner.tone === 'warning' ? 'paused' : undefined;
+	});
 
 	/** Back where you came from; a page opened directly goes back to the start. */
 	function back() {
@@ -31,17 +38,12 @@
 	$effect(() => appbar(bar).destroy);
 </script>
 
-<footer
-	class="rk-appbar"
-	aria-label={t('shell.bar')}
-	bind:this={bar}
-	data-rk-state={banner?.status === 'error' ? 'halted' : banner ? 'paused' : undefined}
->
+<footer class="rk-appbar" aria-label={t('shell.bar')} bind:this={bar} data-rk-state={barState}>
 	<button type="button" class="rk-ab rk-ab-back" onclick={back}>
 		<Icon name="back" size={20} /><span>{t('shell.back')}</span>
 	</button>
-	<span class="rk-ab-status" data-tone={runner.tone}>
-		<i class="rk-pulse" aria-hidden="true"></i>
+	<span class="rk-ab-status">
+		{#if barState || runner.tone === 'info'}<i class="rk-pulse" aria-hidden="true"></i>{/if}
 		<span class="rk-ab-k">{runner.word}</span>
 	</span>
 	<div class="rk-ab-mid">

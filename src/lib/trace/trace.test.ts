@@ -14,7 +14,8 @@ import {
 	withLiveEvent,
 	type LivePhase,
 	type TraceEvent,
-	type TraceStep
+	type TraceStep,
+	spokenDuration
 } from './trace';
 
 vi.mock('$app/state', () => ({ page: { data: { locale: 'de' } } }));
@@ -252,5 +253,17 @@ describe('run tokens', () => {
 		const format = (n: number) => String(n);
 		expect(tokenFigure(0, format)).toBe('–');
 		expect(tokenFigure(110, format)).toBe('110');
+	});
+});
+
+describe('spokenDuration', () => {
+	it.each([
+		[40_000, '40 Sek.', '40 sec'],
+		[420_000, '7 Min.', '7 min'],
+		[3_600_000, '1 Std.', '1 hr'],
+		[3_900_000, '1 Std. 5 Min.', '1 hr 5 min']
+	])('says %i ms in words', (ms, de, en) => {
+		expect(spokenDuration(ms, 'de')).toBe(de);
+		expect(spokenDuration(ms, 'en')).toBe(en);
 	});
 });

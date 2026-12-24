@@ -90,18 +90,18 @@ const phaseOf = (page: Page, ref: string, word: string) =>
 	tileOf(page, ref)
 		.locator('span.muted')
 		.filter({ hasText: new RegExp(`^${word}$`) });
+/** The tile's state tag and its phase line may name the same word; it stands there once. */
+const workingWordOf = (page: Page, ref: string) =>
+	tileOf(page, ref).getByText('arbeitet', { exact: true });
 const runIdOf = (db: DatabaseSync, ticketId: number) =>
 	(db.prepare('SELECT max(id) AS id FROM runs WHERE ticket_id = ?').get(ticketId) as { id: number })
 		.id;
 
-test('without an active run the status line says no agent is at work and leads to the board', async ({
-	page
-}) => {
+test('without an active run the sentence says it is quiet and nothing waits', async ({ page }) => {
 	await open(page, '/');
-	await expect(page.getByRole('status').filter({ hasText: 'Kein Agent arbeitet.' })).toBeVisible();
-
-	await page.getByRole('link', { name: 'Zum Board' }).click();
-	await expect(page).toHaveURL('/board');
+	await expect(
+		page.getByRole('status').filter({ hasText: 'ruhig, nichts wartet auf dich' })
+	).toBeVisible();
 });
 
 test.describe('at 1440 px', () => {
@@ -137,7 +137,7 @@ test.describe('at 1440 px', () => {
 		const box = (await tile.boundingBox())!;
 		expect(Math.round(box.width)).toBe(308); // two units of 150 px and one gap
 		expect(Math.round(box.height)).toBe(308);
-		await expect(page.getByRole('status').filter({ hasText: ticket.ref })).toBeVisible();
+		await expect(page.getByRole('status').filter({ hasText: '1 wartet auf dich' })).toBeVisible();
 
 		await page.keyboard.press('1');
 		const notice = page.locator('.rk-toast', { hasText: 'Antwort gesendet' });
@@ -179,7 +179,6 @@ test.describe('at 1440 px', () => {
 			expect(lefts).toHaveLength(4);
 			for (const [, right] of lefts.slice(0, 3)) expect(right).toBeLessThanOrEqual(1440);
 			expect(lefts[3][0]).toBeLessThan(1440);
-			await expect(page.getByText('← → oder seitlich scrollen')).toBeVisible();
 
 			const panorama = page.locator('.panorama');
 			const bottom = await panorama.evaluate((el) => el.getBoundingClientRect().bottom);
@@ -369,7 +368,7 @@ test.describe('at 1440 px', () => {
 		try {
 			await open(page, '/');
 			const row = section(page, 'projekte').getByRole('link').filter({ hasText: 'Held project' });
-			await expect(row).toContainText(/(^|\s)0\s*Agents aktiv/);
+			await expect(row.locator('[data-counts]')).toHaveText('ruhig');
 		} finally {
 			deleteTicket(db, HUMAN, ticket);
 			db.prepare('DELETE FROM projects WHERE id = ?').run(project);
@@ -445,10 +444,10 @@ test.describe('at 1440 px', () => {
 		const ticket = seedTicket('Wait for the first chunk');
 		await open(page, '/');
 		await queueRun(db, page, ticket.id, fakeModel);
-		await expect(phaseOf(page, ticket.ref, 'arbeitet')).toBeVisible();
+		await expect(workingWordOf(page, ticket.ref)).toHaveCount(1);
 
 		await page.reload();
-		await expect(phaseOf(page, ticket.ref, 'arbeitet')).toBeVisible();
+		await expect(workingWordOf(page, ticket.ref)).toHaveCount(1);
 		await expect(page.locator('main')).not.toContainText('zwischen zwei Schritten');
 		await cancelRun(page, db, ticket.id);
 	});
@@ -484,7 +483,7 @@ test.describe('at 1440 px', () => {
 		await expect(
 			tileOf(page, ticket.ref).locator('.stat').filter({ hasText: 'Tokens' }).locator('.value')
 		).toHaveText('110');
-		await expect(phaseOf(page, ticket.ref, 'arbeitet')).toBeVisible();
+		await expect(workingWordOf(page, ticket.ref)).toHaveCount(1);
 		await expect(phaseOf(page, ticket.ref, 'schreibt')).toHaveCount(0);
 		await cancelRun(page, db, ticket.id);
 	});
@@ -529,7 +528,7 @@ test.describe('at 1440 px', () => {
 		await open(page, '/');
 		await queueRun(db, page, ticket.id, fakeModel);
 
-		const inTile = phaseOf(page, ticket.ref, 'arbeitet');
+		const inTile = workingWordOf(page, ticket.ref);
 		const inTrace = section(page, 'verlauf')
 			.locator('article')
 			.filter({ hasText: ticket.ref })
@@ -818,7 +817,7 @@ test.describe('at 1440 px', () => {
 			await expect(row).toContainText('[provider_unreachable] Timeout talking to the model');
 			expect((await row.textContent())!.split('[provider_unreachable]')).toHaveLength(2); // the code shows once
 			await expect(row).toContainText('Ausweg: Modellserver starten.');
-			await expect(row).toContainText(/\d+:\d\d · keine/);
+			await expect(row).toContainText(/\d+ (Sek|Min)\., ohne Kosten/);
 			await expect(row.getByRole('link', { name: failedTicket.ref })).toHaveAttribute(
 				'href',
 				`${failedTicket.path}?run=${failed}`
@@ -847,7 +846,6 @@ test('at 1920 px all four sections fit, at 2560 px the tiles take six columns an
 		.locator('.panorama > section')
 		.evaluateAll((sections) => sections.map((s) => s.getBoundingClientRect().right));
 	for (const right of rights) expect(right).toBeLessThanOrEqual(1920);
-	await expect(page.getByText('← → oder seitlich scrollen')).toBeHidden();
 	await expect(tile.getByRole('img', { name: /Schritte je Minute/ })).toBeHidden();
 
 	await page.setViewportSize({ width: 2560, height: 1440 });

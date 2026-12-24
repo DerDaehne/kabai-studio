@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { agentCounts, countsText, overviewSentence } from '#lib/agent-counts.ts';
 	import NoProject from '#lib/components/NoProject.svelte';
 	import { failureOf, postAction } from '#lib/form-action.ts';
 	import type { MessageKey } from '#lib/i18n/index.ts';
@@ -29,6 +30,7 @@
 		gist,
 		liveTraceEvent,
 		phaseName,
+		spokenDuration,
 		tokenFigure,
 		type LivePhase,
 		type TraceEvent,
@@ -94,32 +96,15 @@
 		return t(key, { count: hiddenTiles.length, projects: others });
 	});
 
-	const lageLine = $derived(
-		runs
-			.filter((run) => run.state === 'running' || run.state === 'waiting')
-			.map((run) =>
-				t('start.lage.run', {
-					profile: run.profile,
-					location: t(`start.location.${run.location}` as MessageKey),
-					project: run.project.name,
-					ticket: run.ticket
-				})
-			)
-			.join(' · ')
-	);
-
-	const countFor = (projectId: number) => ({
-		questions: questions.filter((question) => question.project.id === projectId).length,
-		agents: runs.filter(
-			(run) => run.project.id === projectId && (run.state === 'running' || run.state === 'waiting')
-		).length
-	});
+	const strayQuestions = $derived(data.live?.strayQuestions ?? []);
+	const counts = $derived(agentCounts(runs, strayQuestions));
+	const countsOf = (projectId: number) =>
+		countsText(agentCounts(runs, strayQuestions, projectId), t('agents.quiet'));
 
 	const runnerLine = $derived.by(() => {
 		if (data.live?.halt === 'stop') return t('start.ops.runnerStop');
 		if (data.live?.halt === 'pause') return t('start.ops.runnerPause');
-		const active = data.live?.activeRuns ?? 0;
-		return active ? t('start.ops.runnerActive', { count: active }) : t('start.ops.runnerFree');
+		return countsText(counts, t('start.ops.runnerFree'));
 	});
 
 	const lastSteps = (runId: number): TraceStep[] =>
@@ -154,6 +139,13 @@
 			: '–';
 
 	const costText = (cost: number) => (cost > 0 ? dollars.format(cost) : t('start.today.noCost'));
+
+	const finishedLine = (run: (typeof data.finished)[number]) => {
+		const took = run.startedAt
+			? spokenDuration(Date.parse(run.finishedAt) - Date.parse(run.startedAt), locale)
+			: t('start.ops.notStarted');
+		return `${took}, ${run.cost > 0 ? dollars.format(run.cost) : t('start.ops.noCost')}`;
+	};
 
 	const tokensOf = (points: SeriesPoint[]) =>
 		points.map((point) => (point.tokensIn ?? 0) + (point.tokensOut ?? 0));
@@ -323,14 +315,10 @@
 {:else}
 	<div class="start" data-rk-arriving={arriving ? '' : undefined}>
 		<header class="titles">
-			<p class="lage" role="status">
-				{#if lageLine}{lageLine}{:else}{t('start.lage.none')}
-					<a href="/board">{t('start.lage.toBoard')}</a>{/if}
-			</p>
+			<p class="says" role="status">{overviewSentence(counts, data.live?.halt ?? null)}</p>
 			<p class="today">
 				<span>{t('start.today.tokens')}: {numbers.format(data.today.tokens)}</span>
 				<span>{t('start.today.cost')}: {costText(data.today.cost)}</span>
-				<span class="hint">{t('start.sidewaysHint')}</span>
 			</p>
 		</header>
 
@@ -358,11 +346,8 @@
 
 			<section aria-labelledby="section-projects" tabindex="-1">
 				<h2 id="section-projects">{t('start.section.projects')}</h2>
-				<!-- ponytail: open questions and agents at work stand in for the derived states per project;
-				     show their counts from the per-ticket read model once it exists. -->
 				<ul class="rows">
 					{#each projects as project (project.id)}
-						{@const count = countFor(project.id)}
 						<li>
 							<a
 								class="row"
@@ -375,16 +360,7 @@
 									<ProjectTag code={project.code} palette={project.palette} />
 									<span class="name">{project.name}</span>
 								</span>
-								<span class="stats">
-									<StatPair
-										label={t('start.projects.questions')}
-										value={numbers.format(count.questions)}
-									/>
-									<StatPair
-										label={t('start.projects.agents')}
-										value={numbers.format(count.agents)}
-									/>
-								</span>
+								<span class="detail" data-counts>{countsOf(project.id)}</span>
 							</a>
 						</li>
 					{/each}
@@ -449,7 +425,7 @@
 									</Tag>
 								</span>
 								<span class="detail">
-									{duration(run.startedAt, run.finishedAt)} · {costText(run.cost)}
+									{finishedLine(run)}
 								</span>
 								{#if run.summary}
 									<span class="detail failure">
@@ -566,7 +542,9 @@
 					</span>{/if}
 				{#if tile.failed?.summary}<span class="failure">{tile.failed.summary}</span>{/if}
 				{#if track}
-					<span class="muted">{phaseWord(track.id)}</span>
+					{#if phaseWord(track.id) !== stateWord(tile)}
+						<span class="muted">{phaseWord(track.id)}</span>
+					{/if}
 					<span class="figures">
 						<StatPair label={t('start.tile.steps')} value={numbers.format(steps[track.id])} />
 						<StatPair
@@ -629,7 +607,10 @@
 	.titles p {
 		margin: 0;
 	}
-	.lage,
+	.says {
+		font-size: var(--rk-font-size-lead);
+		line-height: var(--rk-line-height-compact);
+	}
 	.today,
 	.detail,
 	.muted {
@@ -641,9 +622,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-1) var(--space-4);
 		font-variant-numeric: tabular-nums;
-	}
-	.hint {
-		display: none;
 	}
 	h2 {
 		margin: 0 0 var(--space-3);
@@ -772,10 +750,6 @@
 		gap: var(--space-2);
 		overflow-wrap: anywhere;
 	}
-	.stats {
-		display: flex;
-		gap: var(--space-4);
-	}
 	.row[aria-current='true'] .name {
 		font-weight: var(--weight-semibold);
 	}
@@ -831,9 +805,6 @@
 		}
 		.titles {
 			padding-inline: var(--gutter);
-		}
-		.hint {
-			display: inline;
 		}
 		.panorama {
 			flex: 1;
@@ -895,9 +866,6 @@
 		}
 	}
 	@media (min-width: 1920px) {
-		.hint {
-			display: none;
-		}
 	}
 	@media (min-width: 2400px) {
 		.start {

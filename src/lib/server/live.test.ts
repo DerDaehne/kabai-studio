@@ -124,6 +124,20 @@ describe('liveState', () => {
 		]);
 		expect(state.projects.map((p) => p.code)).toEqual(['STU']);
 		expect(state.openQuestions).toBe(1);
+		expect(state.strayQuestions).toEqual([]); // the asking run stands for its own question
+	});
+
+	it('names the project of an open question whose run does not count as waiting', () => {
+		const s = setup();
+		const stu = s.project('STU', 'Studio');
+		const asking = s.running(s.ticket(stu), s.profile('qwen', 'local'));
+		const ticketId = s.db.prepare('SELECT ticket_id FROM runs WHERE id = ?').get(asking)!
+			.ticket_id as number;
+		questions.requestHuman(s.db, { kind: 'agent', runId: asking }, ticketId, { question: 'Ja?' });
+		runs.finishRun(s.db, user, asking, { state: 'paused' });
+		s.db.prepare('UPDATE runs SET halted = 1 WHERE id = ?').run(asking);
+
+		expect(liveState(s.db).strayQuestions).toEqual([stu]);
 	});
 
 	it('counts the runs the kill switch would cancel, in archived projects too, and tells whether a stop is set', () => {

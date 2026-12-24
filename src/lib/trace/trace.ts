@@ -272,3 +272,16 @@ export const stepTokens = (event: TraceEvent) =>
 /** The run's token total as the tile shows it; zero means no step reported usage yet, not that none was used. */
 export const tokenFigure = (total: number, format: (n: number) => string) =>
 	total > 0 ? format(total) : '–';
+
+/** A finished run's length in words, e.g. "7 min" or "1 hr 5 min". */
+export function spokenDuration(ms: number, locale: string): string {
+	const spoken = (value: number, unit: 'second' | 'minute' | 'hour') =>
+		new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(value);
+	const seconds = Math.round(ms / 1000);
+	if (seconds < 60) return spoken(seconds, 'second');
+	const minutes = Math.round(seconds / 60);
+	if (minutes < 60) return spoken(minutes, 'minute');
+	const rest = minutes % 60;
+	const hours = spoken(Math.floor(minutes / 60), 'hour');
+	return rest ? `${hours} ${spoken(rest, 'minute')}` : hours;
+}

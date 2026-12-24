@@ -8,6 +8,7 @@ import {
 	type LiveState
 } from '#lib/live.ts';
 import { t, tCount } from '#lib/i18n/t.ts';
+import type { AgentCounts } from '#lib/agent-counts.ts';
 import { connectLiveUpdates, type LiveUpdatesHandle } from '#lib/live-updates.ts';
 import type { TraceEvent } from '#lib/trace/trace.ts';
 import type { Tone as RektaTone } from '#lib/ui/rekta/tone.ts';
@@ -92,6 +93,7 @@ export const live: LiveState = $state({
 	projects: [],
 	runs: [],
 	openQuestions: 0,
+	strayQuestions: [],
 	halt: null,
 	activeRuns: 0
 });
@@ -125,16 +127,16 @@ export const openQuestionsLabel = (count: number) => tCount('takt.open', count);
  */
 export function runnerState(
 	halt: HaltKind | null,
-	agents: AgentChip[],
+	counts: AgentCounts,
 	lost: 'offline' | 'expired' | null = null
 ): { word: string; tone: RektaTone } {
 	if (halt === 'stop') return { word: t('shell.runner.stopped'), tone: 'error' };
 	if (lost === 'expired') return { word: t('shell.runner.expired'), tone: 'error' };
 	if (halt === 'pause') return { word: t('shell.runner.paused'), tone: 'warning' };
 	if (lost === 'offline') return { word: t('shell.runner.offline'), tone: 'warning' };
-	if (agents.some((agent) => agent.state === 'waiting'))
-		return { word: t('shell.runner.holding'), tone: 'warning' };
-	if (agents.length) return { word: t('shell.runner.working'), tone: 'info' };
+	if (counts.waiting)
+		return { word: tCount('shell.runner.holding', counts.waiting), tone: 'warning' };
+	if (counts.working) return { word: tCount('shell.runner.working', counts.working), tone: 'info' };
 	return { word: t('shell.runner.idle'), tone: 'neutral' };
 }
 

@@ -44,6 +44,8 @@ export type LiveState = {
 	projects: ProjectRef[];
 	runs: LiveRun[];
 	openQuestions: number;
+	/** The project of each open question whose run does not itself count as waiting. */
+	strayQuestions: number[];
 	/** While set, no run starts until the human resumes all (`:fortsetzen all`). */
 	halt: HaltKind | null;
 	/** Running or waiting for an approval, in every project: what the kill switch would cancel. */

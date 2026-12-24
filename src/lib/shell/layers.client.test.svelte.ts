@@ -90,7 +90,14 @@ describe('agent chips restored by an effect teardown', () => {
 		stops.push(
 			$effect.root(() => {
 				$effect.pre(() =>
-					showLive({ projects: [], runs, openQuestions: 0, halt: null, activeRuns: 0 })
+					showLive({
+						projects: [],
+						runs,
+						openQuestions: 0,
+						strayQuestions: [],
+						halt: null,
+						activeRuns: 0
+					})
 				);
 				$effect(() => {
 					if (!onPage) return;

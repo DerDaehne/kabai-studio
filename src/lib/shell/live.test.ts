@@ -239,19 +239,22 @@ it('shows a pause with the number of paused runs and no agent at work in every o
 	}
 });
 
-it('names the runner in one word: a halt before an agent that holds, before one at work, else free', async () => {
+it('names the runner in the bar: a halt before a waiting question, before work, else free', async () => {
 	const { runnerState } = await import('./live.svelte');
-	const working = chip(1, 'running');
-	const holding = chip(2, 'waiting');
-	expect(runnerState('stop', [holding])).toEqual({ word: 'gestoppt', tone: 'error' });
-	expect(runnerState('pause', [holding])).toEqual({ word: 'angehalten', tone: 'warning' });
-	expect(runnerState(null, [working, holding])).toEqual({ word: 'wartet', tone: 'warning' });
-	expect(runnerState(null, [working])).toEqual({ word: 'arbeitet', tone: 'info' });
-	expect(runnerState(null, [])).toEqual({ word: 'frei', tone: 'neutral' });
-	expect(runnerState(null, [working], 'offline')).toEqual({ word: 'getrennt', tone: 'warning' });
-	expect(runnerState(null, [working], 'expired')).toEqual({ word: 'abgemeldet', tone: 'error' });
-	expect(runnerState('pause', [], 'offline').word).toBe('angehalten');
-	expect(runnerState('stop', [], 'expired').word).toBe('gestoppt');
+	const idle = { working: 0, waiting: 0 };
+	const busy = { working: 1, waiting: 0 };
+	const asked = { working: 1, waiting: 1 };
+	expect(runnerState('stop', asked)).toEqual({ word: 'gestoppt', tone: 'error' });
+	expect(runnerState('pause', asked)).toEqual({ word: 'angehalten', tone: 'warning' });
+	expect(runnerState(null, asked)).toEqual({ word: '1 Frage wartet', tone: 'warning' });
+	expect(runnerState(null, { working: 0, waiting: 2 }).word).toBe('2 Fragen warten');
+	expect(runnerState(null, busy)).toEqual({ word: '1 arbeitet', tone: 'info' });
+	expect(runnerState(null, { working: 2, waiting: 0 }).word).toBe('2 arbeiten');
+	expect(runnerState(null, idle)).toEqual({ word: 'frei', tone: 'neutral' });
+	expect(runnerState(null, busy, 'offline')).toEqual({ word: 'getrennt', tone: 'warning' });
+	expect(runnerState(null, busy, 'expired')).toEqual({ word: 'abgemeldet', tone: 'error' });
+	expect(runnerState('pause', idle, 'offline').word).toBe('angehalten');
+	expect(runnerState('stop', idle, 'expired').word).toBe('gestoppt');
 });
 
 it('names the runs a stop cancels in its confirmation, and how the waiting ones go on', async () => {
