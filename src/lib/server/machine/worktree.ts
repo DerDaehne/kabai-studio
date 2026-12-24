@@ -45,7 +45,9 @@ const KEPT_GIT_VARIABLES = ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFI
 /** Repository settings that make a checkout run a program, or hide further settings until it runs. */
 const RUNS_ON_CHECKOUT =
 	/^(filter\..*\.(smudge|process)|includeif\..*\.path|lfs\.customtransfer\..*|lfs\.standalonetransferagent|lfs\.extension\..*)$/s;
-const GIT_LFS_FILTER = /^git-lfs (smudge( --skip)? -- %f|filter-process( --skip)?)$/;
+const GIT_LFS_FILTER = /^git-lfs (clean -- %f|smudge( --skip)? -- %f|filter-process( --skip)?)$/;
+/** Runs when git reads the files of a worktree, not on checkout. */
+const CLEAN_FILTER = /^filter\..*\.clean$/s;
 /**
  * Hook events git fires with the new worktree's configuration, which may define hooks the workspace never shows.
  * post-checkout runs with the workspace's configuration, so switching hooks off by name covers it.
@@ -71,7 +73,12 @@ function gitEnvironment(overrides: [string, string][]): NodeJS.ProcessEnv {
 	};
 }
 
-async function execGit(cwd: string, args: string[], overrides: [string, string][] = []) {
+async function execGit(
+	cwd: string,
+	args: string[],
+	overrides: [string, string][] = [],
+	signal?: AbortSignal
+) {
 	const hardened = [
 		'-c',
 		'core.hooksPath=/dev/null',
@@ -84,6 +91,7 @@ async function execGit(cwd: string, args: string[], overrides: [string, string][
 		cwd,
 		env: gitEnvironment(overrides),
 		timeout: GIT_TIMEOUT_MS,
+		signal,
 		maxBuffer: MAX_OUTPUT_BYTES
 	});
 	return stdout;
@@ -91,14 +99,9 @@ async function execGit(cwd: string, args: string[], overrides: [string, string][
 
 type Setting = { scope: string; key: string; value: string };
 
-async function settings(cwd: string, pattern: string): Promise<Setting[]> {
-	const output = await execGit(cwd, [
-		'config',
-		'--show-scope',
-		'-z',
-		'--get-regexp',
-		pattern
-	]).catch((error) => {
+async function settings(cwd: string, pattern: string, signal?: AbortSignal): Promise<Setting[]> {
+	const args = ['config', '--show-scope', '-z', '--get-regexp', pattern];
+	const output = await execGit(cwd, args, [], signal).catch((error) => {
 		if (error.code === 1) return ''; // nothing matches
 		throw error;
 	});
@@ -112,8 +115,8 @@ async function settings(cwd: string, pattern: string): Promise<Setting[]> {
 }
 
 /** Hooks defined in the configuration ignore core.hooksPath and have to be switched off one by one. */
-async function disabledConfigHooks(cwd: string): Promise<[string, string][]> {
-	const hooks = await settings(cwd, '^hook\\.');
+async function disabledConfigHooks(cwd: string, signal?: AbortSignal): Promise<[string, string][]> {
+	const hooks = await settings(cwd, '^hook\\.', signal);
 	const names = hooks.flatMap(({ key }) => /^hook\.(.*)\.(command|event)$/s.exec(key)?.[1] ?? []);
 	return [...new Set(names)].map((name) => [`hook.${name}.enabled`, 'false']);
 }
@@ -124,26 +127,32 @@ const failureDetail = (error: unknown) => {
 };
 
 /** git without hooks, fsmonitor, network or inherited GIT_* variables. Filters still apply: see `refuseRepoCommands`. */
-export async function git(cwd: string, args: string[]): Promise<string> {
+export async function git(cwd: string, args: string[], signal?: AbortSignal): Promise<string> {
 	try {
-		return await execGit(cwd, args, await disabledConfigHooks(cwd));
+		return await execGit(cwd, args, await disabledConfigHooks(cwd, signal), signal);
 	} catch (error) {
 		throw new WorktreeError('git_failed', `git ${args[0]} failed: ${failureDetail(error)}`);
 	}
 }
 
-function runsOnCheckout({ scope, key, value }: Setting): boolean {
+function runsProgram({ scope, key, value }: Setting, readsFiles: boolean): boolean {
 	if (scope !== 'local' && scope !== 'worktree') return false;
 	// git copies config.worktree into the new worktree, where a relative include leads to another file.
-	if (key === 'include.path') return scope === 'worktree';
+	if (key === 'include.path') return scope === 'worktree' && !readsFiles;
 	if (key.startsWith('filter.') && (value === '' || GIT_LFS_FILTER.test(value))) return false;
-	return RUNS_ON_CHECKOUT.test(key);
+	return RUNS_ON_CHECKOUT.test(key) || (readsFiles && CLEAN_FILTER.test(key));
 }
 
-/** Refuses a repository whose own configuration would run a program on checkout; git LFS stays usable. */
-async function refuseRepoCommands(workspacePath: string): Promise<void> {
-	const found = await settings(workspacePath, '^(filter|include|includeif|lfs)\\.');
-	const refused = found.find(runsOnCheckout);
+/**
+ * Refuses a folder whose repository configuration would run a program on checkout, or with `readsFiles` on reading its
+ * files; git LFS stays usable. It holds for git calls in this folder only: includes can read differently elsewhere.
+ */
+export async function refuseRepoCommands(
+	folder: string,
+	{ readsFiles = false, signal }: { readsFiles?: boolean; signal?: AbortSignal } = {}
+): Promise<void> {
+	const found = await settings(folder, '^(filter|include|includeif|lfs)\\.', signal);
+	const refused = found.find((setting) => runsProgram(setting, readsFiles));
 	if (refused)
 		throw new WorktreeError(
 			'repository_runs_programs',

@@ -5,6 +5,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import type { AgentResult } from '../../agent-result.ts';
 import type { MessageKey } from '../../i18n/index.ts';
 import { defaultDataDir } from '../data-dir.ts';
 import type { AgentCommand, Floor, Workspace } from '../runner-floor.ts';
@@ -27,6 +28,7 @@ import {
 	secretValues,
 	studioMcpAnswers
 } from './agent-process.ts';
+import { readResult } from './result.ts';
 import {
 	prepareWorktree,
 	WorktreeError,
@@ -43,6 +45,8 @@ const MAX_UNSENT_BYTES = 4 * MAX_FRAME_BYTES;
 const MAX_UNREAD_BYTES = 2 * MAX_FRAME_BYTES;
 /** How long the output of an ended agent may take to arrive. */
 const DRAIN_MS = 500;
+/** Well under the time studio waits for the end of a run. */
+const RESULT_TIMEOUT_MS = 3000;
 /** The pause before a failed end is tried again, doubled each time up to the maximum. */
 const FIRST_RETRY_MS = 500;
 const MAX_RETRY_MS = 30_000;
@@ -58,6 +62,7 @@ export type AgentRunsContext = {
 	agents: Map<number, string>;
 	processes: Processes;
 	mcpTimeoutMs?: number;
+	resultTimeoutMs?: number;
 };
 
 type LiveAgent = {
@@ -65,6 +70,8 @@ type LiveAgent = {
 	gate: AcpGate;
 	stderr: OutputTail;
 	clean: (raw: string) => string;
+	/** What the agent left in its worktree, without the secrets of this machine. */
+	result: (signal: AbortSignal) => Promise<AgentResult | null>;
 	closed: Promise<void>;
 	/** Bytes queued for studio that have not left yet. */
 	unsent: number;
@@ -164,6 +171,8 @@ class MachineRuns implements AgentRuns {
 	};
 
 	endAll = async (): Promise<void> => {
+		// the connection is lost or the runner stops: nobody is left to read a result for
+		for (const run of this.runs.values()) run.cancelled.abort();
 		const ends = await Promise.allSettled([...this.runs.values()].map((run) => this.endRun(run)));
 		const failed = ends.find((end) => end.status === 'rejected');
 		if (failed) throw failed.reason;
@@ -271,6 +280,7 @@ class MachineRuns implements AgentRuns {
 			gate,
 			stderr: new OutputTail(),
 			clean,
+			result: this.resultReader(token, agent, worktree, env),
 			unsent: 0,
 			closed: new Promise((resolve) => child.once('close', () => resolve()))
 		};
@@ -303,6 +313,25 @@ class MachineRuns implements AgentRuns {
 			[runnerEnv.HOME ?? '', '~']
 		];
 		return (raw: string) => cleanOutput(raw, (text) => secrets.scrub(text) as string, names);
+	}
+
+	private resultReader(
+		token: string,
+		agent: AgentCommand,
+		worktree: Worktree,
+		env: Record<string, string>
+	) {
+		const { resultTimeoutMs = RESULT_TIMEOUT_MS } = this.context;
+		const secrets = [token, ...secretValues(env, agent)];
+		const scrub = (_: string, value: unknown) =>
+			typeof value === 'string'
+				? secrets.reduce((text, secret) => text.replaceAll(secret, '[secret]'), value)
+				: value;
+		return async (cancelled: AbortSignal): Promise<AgentResult | null> => {
+			const signal = AbortSignal.any([cancelled, AbortSignal.timeout(resultTimeoutMs)]);
+			const result = await readResult(worktree, signal);
+			return JSON.parse(JSON.stringify(result), scrub);
+		};
 	}
 
 	/** Records the agent by PID and start time, then tells studio that it runs. */
@@ -433,9 +462,10 @@ class MachineRuns implements AgentRuns {
 		live.child.stdout.resume();
 		await drained(live);
 		this.flush(run, live);
+		const result = await live.result(run.cancelled.signal);
 		clearTimeout(run.retry?.timer);
 		this.runs.delete(run.id);
-		this.report(run, live, reason);
+		this.report(run, live, reason, result);
 	}
 
 	private async killAgent({ child, process }: LiveAgent) {
@@ -459,7 +489,12 @@ class MachineRuns implements AgentRuns {
 		}
 	}
 
-	private report(run: Run, { child, stderr, clean }: LiveAgent, reason: EndReason) {
+	private report(
+		run: Run,
+		{ child, stderr, clean }: LiveAgent,
+		reason: EndReason,
+		result: AgentResult | null
+	) {
 		const status = child.exitCode ?? child.signalCode ?? '?';
 		const key = run.failure
 			? 'cli.runner.start.agentFailed'
@@ -473,6 +508,7 @@ class MachineRuns implements AgentRuns {
 			reason,
 			exitCode: child.exitCode,
 			stderrTail: clean(stderr.text()),
+			result,
 			...(run.failure && { code: run.failure })
 		});
 	}

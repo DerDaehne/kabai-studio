@@ -1109,3 +1109,46 @@ describe('the end of a run', () => {
 		expect(stderrTail).not.toContain('�');
 	});
 });
+
+describe('the result of a run', () => {
+	const endedResult = async (run: ReturnType<typeof openRun>) =>
+		((await run.ended) as Extract<RunEnd, { type: 'ended' }>).result;
+
+	it('comes with the end: the commits and changes on the ticket branch, without secrets of this machine', async () => {
+		await startMachine(
+			{ envAllow: ['PATH', 'AGENT_KEY'] },
+			{ env: { ...environment(), AGENT_KEY: 'key-of-this-machine' } }
+		);
+		const run = openRun();
+		await run.prompt('write a.txt one', 'commit add a key-of-this-machine', 'write b.txt two');
+		await run.answer(3);
+		run.end();
+
+		expect(await endedResult(run)).toMatchObject({
+			branch: `studio/KS-${run.run}`,
+			commits: [{ subject: 'add a [secret]' }],
+			commitTotal: 1,
+			fileTotal: 1,
+			uncommitted: 1
+		});
+	});
+
+	it('is null, and the run still ends, when reading takes too long', async () => {
+		const { runs, order, collect, types, sent } = directRuns({ resultTimeoutMs: 0 });
+		await runs.spawn(order(1), collect);
+
+		await runs.end({ type: 'end', run: 1 });
+
+		expect(types()).toEqual(['spawned', 'ended']);
+		expect(sent.at(-1)).toMatchObject({ result: null });
+	});
+
+	it('is not read any more when everything is ended at once', async () => {
+		const { runs, order, collect, sent } = directRuns();
+		await runs.spawn(order(1), collect);
+
+		await runs.endAll();
+
+		expect(sent.at(-1)).toMatchObject({ type: 'ended', result: null });
+	});
+});

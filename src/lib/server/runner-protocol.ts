@@ -1,4 +1,6 @@
 // What the runner channel's two ends agree on. Dependency-free: both server.ts (runner side) and the bundle load it.
+import { MAX_COMMITS, MAX_STAT_LINES, type AgentResult } from '../agent-result.ts';
+
 export const RUNNER_PATH = '/runner';
 export const PROTOCOL_VERSION = 2;
 /** The largest frame either end accepts; a longer one closes the connection with 1009. */
@@ -50,6 +52,8 @@ export type EndedFrame = {
 	stderrTail: string;
 	/** Why the machine had to end the run, if it did not simply end. */
 	code?: string;
+	/** Null when the machine could not read it; absent from a machine that never does. */
+	result?: AgentResult | null;
 };
 export type RunnerFrame = SpawnedFrame | RefusedFrame | RunnerAcpFrame | EndedFrame;
 
@@ -74,6 +78,8 @@ export const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\u034F]/u;
 const COMMIT_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const MAX_STDERR_TAIL = 4096;
 const REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;
+/** Generous: the server masks secrets first and cuts for good afterwards. */
+const MAX_RESULT_TEXT = 2000;
 
 type Fields = Record<string, unknown>;
 
@@ -139,7 +145,7 @@ function parseRunnerAcp(run: number, { message, inWorktree }: Fields): RunnerAcp
 
 function parseEnded(
 	run: number,
-	{ reason, exitCode, stderrTail, code }: Fields
+	{ reason, exitCode, stderrTail, code, result }: Fields
 ): EndedFrame | null {
 	if (reason !== 'exited' && reason !== 'killed') return null;
 	if (exitCode !== null && !Number.isInteger(exitCode)) return null;
@@ -147,5 +153,43 @@ function parseEnded(
 	if (code !== undefined && !isCode(code)) return null;
 	const tail = stderrTail.slice(-MAX_STDERR_TAIL);
 	const ended = { type: 'ended', run, reason, exitCode: exitCode as number | null } as const;
-	return { ...ended, stderrTail: tail, ...(code !== undefined && { code }) };
+	return {
+		...ended,
+		stderrTail: tail,
+		...(code !== undefined && { code }),
+		...(result !== undefined && { result: parseResult(result) })
+	};
+}
+
+const isCount = (value: unknown): value is number =>
+	Number.isSafeInteger(value) && (value as number) >= 0;
+
+/** One line of plain text: nothing that hides, reorders or breaks it. */
+const oneLine = (value: unknown): string =>
+	typeof value === 'string'
+		? value.replace(new RegExp(UNPRINTABLE, 'gu'), '\uFFFD').slice(0, MAX_RESULT_TEXT)
+		: '';
+
+const commit = (value: unknown) => {
+	const { hash, subject } = isObject(value) ? value : ({} as Fields);
+	return { hash: oneLine(hash), subject: oneLine(subject) };
+};
+
+/** A result without the shape counts as unreadable; it never costs the end of the run. */
+function parseResult(value: unknown): AgentResult | null {
+	if (!isObject(value)) return null;
+	const { commits, stat, commitTotal, fileTotal, uncommitted, otherBranch } = value;
+	if (!Array.isArray(commits) || !Array.isArray(stat)) return null;
+	if (!isCount(commitTotal) || !isCount(fileTotal) || !isCount(uncommitted)) return null;
+	return {
+		branch: oneLine(value.branch),
+		base: oneLine(value.base),
+		commits: commits.slice(0, MAX_COMMITS).map(commit),
+		commitTotal,
+		stat: stat.slice(0, MAX_STAT_LINES).map(oneLine),
+		fileTotal,
+		statSummary: oneLine(value.statSummary),
+		uncommitted,
+		...(typeof otherBranch === 'string' && { otherBranch: oneLine(otherBranch) })
+	};
 }
