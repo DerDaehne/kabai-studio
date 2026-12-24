@@ -7,6 +7,7 @@
 	import FormField from '#lib/ui/FormField.svelte';
 	import ProjectTag from '#lib/ui/ProjectTag.svelte';
 	import StepBar from '#lib/ui/StepBar.svelte';
+	import StaffingForm from './StaffingForm.svelte';
 	import WorkspaceForm from './WorkspaceForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -61,6 +62,10 @@
 		<WorkspaceForm workspace={data.workspace} error={form?.workspaceError} />
 	{/key}
 {/if}
+
+{#key data.project.code}
+	<StaffingForm fields={data.staffing} error={form?.staffingError} />
+{/key}
 
 <section aria-labelledby="steps">
 	<h2 id="steps">{t('projects.steps.heading')}</h2>

@@ -10,6 +10,15 @@ import type { Actor } from '#lib/server/domain/core.ts';
 import { getWorkspace, setWorkspace } from '#lib/server/domain/runs.ts';
 import { VARIANTS, type Step, type Variant } from '#lib/server/domain/variants.ts';
 import { projectRef } from '#lib/server/live.ts';
+import {
+	projectStaff,
+	setStaffing,
+	STAFF_ROLES,
+	workerOf,
+	type ProjectStaff,
+	type StaffRole
+} from '#lib/server/domain/staffing.ts';
+import type { Worker } from '#lib/worker.ts';
 import { chosen, machineChoices } from '#lib/server/machine-choices.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,6 +30,17 @@ export type ProjectPage = {
 	steps: readonly Step[];
 	/** Only software projects have one: coding agents work in it. */
 	workspace: { selected: string; choices: MachineChoices } | null;
+	staffing: StaffingField[];
+};
+
+/** One field of the staffing: what can be chosen, what is saved and what applies while nothing is. */
+export type StaffingField = {
+	role: StaffRole;
+	selected: string;
+	options: (Worker & { id: number })[];
+	fallback: Worker | null;
+	/** Coding agents need a workspace before any of them can be chosen. */
+	needsWorkspace: boolean;
 };
 
 function requireProject(key: string) {
@@ -39,6 +59,30 @@ function workspaceChoices(projectId: number) {
 	};
 }
 
+/** The step whose worker shows what applies while a field is empty. */
+const STEP_OF_ROLE = { model: 'refine', coding: 'implement', critique: 'critique' } as const;
+
+function staffingField(staff: ProjectStaff, role: StaffRole): StaffingField {
+	const fallback = staff.worker(STEP_OF_ROLE[role], role);
+	// without a coding agent the model implements, which the coding field words as none
+	const applies = role !== 'coding' || fallback?.executor === 'acp' ? fallback : undefined;
+	return {
+		role,
+		selected: String(staff.chosen(role)?.id ?? ''),
+		options: staff.candidates(role).map((p) => ({ id: p.id, ...workerOf(p) })),
+		fallback: applies ? workerOf(applies) : null,
+		needsWorkspace: role === 'coding' && !staff.hasWorkspace
+	};
+}
+
+function staffingFields(projectId: number): StaffingField[] {
+	const staff = projectStaff(db(), projectId);
+	const roles = STAFF_ROLES.filter((role) => role !== 'coding' || staff.variant === 'software');
+	return roles.map((role) => staffingField(staff, role));
+}
+
+const chosenId = (form: FormData, role: StaffRole) => Number(form.get(role)) || null;
+
 // ponytail: name and steps only, no tickets; the board's ticket list replaces this page once it exists.
 export const load: PageServerLoad = ({ params, depends }): ProjectPage => {
 	depends(RUNNERS_DEPENDENCY);
@@ -47,7 +91,8 @@ export const load: PageServerLoad = ({ params, depends }): ProjectPage => {
 		project: projectRef(project),
 		variant: project.variant,
 		steps: VARIANTS[project.variant],
-		workspace: project.variant === 'software' ? workspaceChoices(project.id) : null
+		workspace: project.variant === 'software' ? workspaceChoices(project.id) : null,
+		staffing: staffingFields(project.id)
 	};
 };
 
@@ -69,6 +114,19 @@ export const actions: Actions = {
 			);
 		} catch (err) {
 			return domainFail(err, (e) => ({ workspaceError: `${e.message} Ausweg: ${e.hint}` }));
+		}
+	},
+	setStaffing: async ({ request, params }) => {
+		const project = requireProject(params.key);
+		const form = await request.formData();
+		try {
+			setStaffing(db(), HUMAN, project.id, {
+				model: chosenId(form, 'model'),
+				coding: chosenId(form, 'coding'),
+				critique: chosenId(form, 'critique')
+			});
+		} catch (err) {
+			return domainFail(err, (e) => ({ staffingError: `${e.message} Ausweg: ${e.hint}` }));
 		}
 	},
 	createTicket: async ({ request, params }) => {
