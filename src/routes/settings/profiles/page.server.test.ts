@@ -137,7 +137,7 @@ describe('agent profiles in the settings', () => {
 		const blocked = await post(listActions, 'delete', { id: `${id}` });
 		expect(blocked).toMatchObject({
 			status: 409,
-			data: { id, message: expect.stringContaining('aktiven Durchläufen genutzt: 1') }
+			data: { id, message: expect.stringContaining(`aktiven Durchläufen genutzt: ${run}.`) }
 		});
 		expect((blocked.data as { message: string }).message).toMatch(/Warte, bis .*, dann erneut/);
 
