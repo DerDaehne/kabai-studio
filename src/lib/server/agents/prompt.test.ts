@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { fromJsonSchema, type JsonSchemaType } from '@modelcontextprotocol/server';
 import { describe, expect, it } from 'vitest';
 import { migrate, openDb } from '../db';
 import type { AgentResult } from '../../agent-result';
@@ -544,6 +545,33 @@ describe('coding agent', () => {
 		);
 		expect(BASE_PROMPT.coding).toContain(HANDOFF_TEMPLATE);
 		expect(Math.ceil(BASE_PROMPT.coding.length / 4)).toBeLessThanOrEqual(1200);
+	});
+
+	it('shows call forms that the schema of each tool accepts', async () => {
+		const w = world();
+		const { tools } = (await asRunOf(w.db, w.parser, 'tools/list')) as {
+			tools: { name: string; inputSchema: JsonSchemaType }[];
+		};
+		const forms = [...BASE_PROMPT.coding.matchAll(/^- `(\w+)` (\{.*\})/gm)];
+		expect(forms.map(([, name]) => name)).toEqual([
+			'complete_tasks',
+			'add_comment',
+			'finish_step',
+			'update_ticket',
+			'request_human'
+		]);
+		for (const [, name, example] of forms) {
+			const { inputSchema } = tools.find((tool) => tool.name === name)!;
+			const validator = fromJsonSchema(inputSchema)['~standard'];
+			const { issues } = await validator.validate(JSON.parse(example));
+			expect(issues, name).toBeUndefined();
+		}
+		const finishStep = tools.find((tool) => tool.name === 'finish_step')!;
+		const { result } = finishStep.inputSchema.properties as { result: { enum: string[] } };
+		const allowed = result.enum.map((value) => `"${value}"`);
+		expect(BASE_PROMPT.coding).toContain(
+			`result is ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}`
+		);
 	});
 
 	it('is told every studio MCP tool by name', async () => {

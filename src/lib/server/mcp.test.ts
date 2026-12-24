@@ -1322,6 +1322,41 @@ describe('argument types', () => {
 	});
 });
 
+describe('unknown arguments', () => {
+	const guesses: [string, string, object, string][] = [
+		['another spelling', 'complete_tasks', { taskIds: [1] }, 'task_ids'],
+		['a key named after its value', 'finish_step', { status: 'done' }, 'result'],
+		['a typo', 'add_comment', { txet: 'x' }, 'text'],
+		['a nested one', 'request_human', { question: 'q', options: [{ lable: 'a' }] }, 'label']
+	];
+
+	it.each(guesses)(
+		'names the right key for %s and writes nothing',
+		async (_case, name, args, meant) => {
+			const { db, call, startRun, ticket } = setup();
+			const { token } = startRun(ticket());
+			const before = writableRows(db);
+
+			const refused = await call(token, name, args);
+
+			expect(refused.isError).toBe(true);
+			expect(refused.body).toContain(`did you mean "${meant}"? Allowed: `);
+			expect(writableRows(db)).toBe(before);
+		}
+	);
+
+	it('lists the allowed and the required keys', async () => {
+		const { call, startRun, ticket } = setup();
+		const { token } = startRun(ticket());
+
+		const refused = await call(token, 'finish_step', { status: 'done' });
+
+		expect(refused.body).toContain(
+			'unknown argument "status", did you mean "result"? Allowed: result, summary, idempotency_key (required: result, summary).'
+		);
+	});
+});
+
 describe('size limits', () => {
 	const oversized: [string, string, object][] = [
 		['comment text', 'add_comment', { text: 'x'.repeat(20_001) }],

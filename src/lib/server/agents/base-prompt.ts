@@ -16,11 +16,20 @@ const WORDS_THE_HUMAN_SEES =
 const STUDIO_TOOLS =
 	'`get_ticket`, `update_ticket`, `add_tasks`, `complete_tasks`, `add_comment`, `finish_step`, `request_human`, `link_tickets`, `create_child_tickets`, `notes_search`, `notes_get`, `notes_create`, `notes_update`, `notes_link`, `link_note_to_ticket`';
 
+// a coding agent may get these tools without their descriptions, so it has to be told how to call them
+const CALL_FORMS = `Call these studio tools with exactly these argument names:
+- \`complete_tasks\` {"task_ids": [1, 2]}
+- \`add_comment\` {"text": "…"}
+- \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
+- \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
+- \`request_human\` {"question": "…", "options": [{"label": "…"}]}`;
+
 const BOARD_ONLY = `Your tools act only on this board: ${STUDIO_TOOLS}.
 You have no file, shell or execution tool: nothing you write is saved to a file, and nothing is compiled, run or tested. Deliver code as a fenced block in a comment, marked "Unverified: not compiled, run or tested." Never claim that something was compiled, run or tested. If a task cannot be done without such a tool, ask the human with \`request_human\`.`;
 
 // some requests are refused, and an agent that asks nobody is not held back at all
 const IN_WORKTREE = `Your studio tools act on this board: ${STUDIO_TOOLS}.
+${CALL_FORMS}
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.`;
 

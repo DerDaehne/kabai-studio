@@ -82,6 +82,12 @@ exports[`coding agent > is told in critique to read the repository, to change fi
 
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
+Call these studio tools with exactly these argument names:
+- \`complete_tasks\` {"task_ids": [1, 2]}
+- \`add_comment\` {"text": "…"}
+- \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
+- \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
+- \`request_human\` {"question": "…", "options": [{"label": "…"}]}
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 
@@ -125,6 +131,12 @@ exports[`coding agent > is told in implement to read the repository, to change f
 
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
+Call these studio tools with exactly these argument names:
+- \`complete_tasks\` {"task_ids": [1, 2]}
+- \`add_comment\` {"text": "…"}
+- \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
+- \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
+- \`request_human\` {"question": "…", "options": [{"label": "…"}]}
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 
@@ -168,6 +180,12 @@ exports[`coding agent > is told in plan to read the repository, to change files 
 
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
+Call these studio tools with exactly these argument names:
+- \`complete_tasks\` {"task_ids": [1, 2]}
+- \`add_comment\` {"text": "…"}
+- \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
+- \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
+- \`request_human\` {"question": "…", "options": [{"label": "…"}]}
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 
@@ -211,6 +229,12 @@ exports[`coding agent > is told in refine to read the repository, to change file
 
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
+Call these studio tools with exactly these argument names:
+- \`complete_tasks\` {"task_ids": [1, 2]}
+- \`add_comment\` {"text": "…"}
+- \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
+- \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
+- \`request_human\` {"question": "…", "options": [{"label": "…"}]}
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 

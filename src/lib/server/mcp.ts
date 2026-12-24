@@ -87,8 +87,72 @@ type ToolDefinition<Args> = {
 };
 const define = <Args>(description: string, schema: JsonSchemaType): ToolDefinition<Args> => ({
 	description,
-	inputSchema: fromJsonSchema<Args>(schema)
+	inputSchema: namingUnknownKeys(schema, fromJsonSchema<Args>(schema))
 });
+
+/** The schema's refusal, preceded by the right name for every key the tool does not know; accepts nothing more. */
+function namingUnknownKeys<Args>(
+	schema: JsonSchemaType,
+	strict: StandardSchemaWithJSON<Args, Args>
+): StandardSchemaWithJSON<Args, Args> {
+	const standard = strict['~standard'];
+	const validate = async (value: unknown) => {
+		const result = await standard.validate(value);
+		if (!result.issues) return result;
+		const unknown = unknownKeys(schema, value).map((message) => ({ message }));
+		return { issues: [...unknown, ...result.issues] };
+	};
+	return { '~standard': { ...standard, validate } };
+}
+
+type ObjectSchema = {
+	properties?: Record<string, { enum?: unknown[] }>;
+	required?: string[];
+	items?: JsonSchemaType;
+};
+
+function unknownKeys(schema: JsonSchemaType, value: unknown, path = ''): string[] {
+	const { properties, required = [], items } = schema as ObjectSchema;
+	if (Array.isArray(value))
+		return items ? value.flatMap((entry, i) => unknownKeys(items, entry, `${path}[${i}]`)) : [];
+	if (!properties || typeof value !== 'object' || value === null) return [];
+	return Object.entries(value).flatMap(([key, entry]) => {
+		const here = path ? `${path}.${key}` : key;
+		if (Object.hasOwn(properties, key))
+			return unknownKeys(properties[key] as JsonSchemaType, entry, here);
+		const notGiven = Object.keys(properties).filter((name) => !Object.hasOwn(value, name));
+		const meant = closestKey(key, entry, notGiven, properties);
+		return [
+			`unknown argument "${here}"${meant ? `, did you mean "${meant}"?` : ''} Allowed: ${Object.keys(properties).join(', ')}${required.length ? ` (required: ${required.join(', ')})` : ''}.`
+		];
+	});
+}
+
+/** The same name in another spelling, else the key that takes this value, else the one with the fewest edits. */
+function closestKey(
+	key: string,
+	value: unknown,
+	candidates: string[],
+	properties: NonNullable<ObjectSchema['properties']>
+): string | undefined {
+	const plain = (name: string) => name.toLowerCase().replaceAll('_', '');
+	return (
+		candidates.find((name) => plain(name) === plain(key)) ??
+		candidates.find((name) => properties[name].enum?.includes(value)) ??
+		candidates.toSorted((a, b) => editDistance(key, a) - editDistance(key, b))[0]
+	);
+}
+
+function editDistance(a: string, b: string): number {
+	let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+	for (let i = 1; i <= a.length; i++) {
+		const next = [i];
+		for (let j = 1; j <= b.length; j++)
+			next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + Number(a[i - 1] !== b[j - 1]));
+		row = next;
+	}
+	return row[b.length];
+}
 
 // Built once per process: the SDK caches one compiled validator per schema object and never evicts it.
 const TOOLS = {
