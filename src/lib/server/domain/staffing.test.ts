@@ -450,10 +450,13 @@ describe('the plan of a start', () => {
 	it('names the steps a review can send the ticket back to', () => {
 		const s = setup();
 		const model = cloud(s, 'Wolke');
-		setStaffing(s.db, user, s.projectId, { ...NOBODY, model });
+		const critique = s.model('Zweite Meinung');
+		setStaffing(s.db, user, s.projectId, { model, coding: null, critique });
 		s.agent('Coder');
 
-		expect(names(startTicket(s.db, user, s.ticket('implement')).plan)).toEqual(['Coder', 'Wolke']);
+		const { plan } = startTicket(s.db, user, s.ticket('implement'));
+
+		expect(names(plan)).toEqual(['Coder', 'Zweite Meinung', 'Wolke']);
 	});
 
 	const shownFor = (s: ReturnType<typeof setup>, step: Step) => {
