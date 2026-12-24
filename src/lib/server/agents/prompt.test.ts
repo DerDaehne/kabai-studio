@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { migrate, openDb } from '../db';
+import type { AgentResult } from '../../agent-result';
+import { resultPayload } from '../domain/agent-result';
 import * as board from '../domain/board';
 import { DomainError, type Actor } from '../domain/core';
 import { pauseRun, resumeRun } from '../domain/halt';
@@ -14,7 +16,13 @@ import { subscribe, type StudioEvent } from '../events';
 import { mcpEndpoint } from '../mcp';
 import { setSecret } from '../secrets';
 import { BASE_PROMPT, HANDOFF_TEMPLATE } from './base-prompt';
-import { assemblePrompt, resumeHistoryOf, type AssembledPrompt, type PromptRun } from './prompt';
+import {
+	assemblePrompt,
+	promptBudget,
+	resumeHistoryOf,
+	type AssembledPrompt,
+	type PromptRun
+} from './prompt';
 import { translate } from '#lib/i18n/index.ts';
 
 const user: Actor = { kind: 'user' };
@@ -1244,5 +1252,67 @@ describe('resume history', () => {
 		expect(previousState(prompt)).toContain(
 			`The turns before this message are the work of run ${ids[1]} and the runs it continues, up to the last completed step.`
 		);
+	});
+});
+
+describe('the result of a coding agent in the prompt', () => {
+	const stored: AgentResult = {
+		branch: 'studio/STU-4',
+		base: 'abc',
+		commits: [{ hash: 'abc1234', subject: 'add the export' }],
+		commitTotal: 3,
+		stat: [' export.ts | 12 ++++'],
+		fileTotal: 2,
+		statSummary: '2 files changed, 12 insertions(+)',
+		uncommitted: 1
+	};
+
+	function withResult(column: string, patch: Partial<AgentResult> = {}) {
+		const w = world();
+		const ticketId = w.ticket('Export the list', column);
+		runs.setWorkspace(w.db, user, w.projectId, { machine: 'box', workspace: 'app' });
+		const profileId = runs.createProfile(w.db, user, {
+			name: 'coder',
+			executor: 'acp',
+			agent: 'coder',
+			pool: 'runner:box'
+		}).id;
+		const runId = runs.createRun(w.db, user, { ticketId, profileId }).id;
+		runs.startRun(w.db, system, runId);
+		runs.appendEvent(w.db, system, runId, {
+			type: 'log',
+			key: 'result',
+			payload: resultPayload('box', { ...stored, ...patch })
+		});
+		const prompt = (profile = cloud) => assemblePrompt(w.db, { ticketId, profile });
+		return { w, ticketId, prompt };
+	}
+
+	const resultBlockOf = ({ user }: AssembledPrompt) =>
+		/### Result of the coding agent[\s\S]*?(?=\n\n###? |$)/.exec(user)?.[0];
+
+	it.each([
+		['a model', cloud],
+		['a coding agent', coding]
+	])('shows the step critique branch, commits and stat for %s', (_, profile) => {
+		expect(resultBlockOf(withResult('Prüfen').prompt(profile))).toMatchSnapshot();
+	});
+
+	it('is left out of every other step', () => {
+		expect(resultBlockOf(withResult('Umsetzen').prompt())).toBeUndefined();
+	});
+
+	it('gives up its file list before the prompt is too large for a small model', () => {
+		const long = Array(50).fill(` ${'a'.repeat(180)} | 1 +`);
+		const { w, ticketId, prompt } = withResult('Prüfen', { stat: long, fileTotal: 50 });
+		// tasks are never cut: they fill the budget up to where the file list no longer fits
+		const room = (promptBudget(local) - prompt(local).estimate) * 4;
+		board.addTasks(w.db, user, ticketId, [`fill ${'b'.repeat(room + 2000)}`]);
+
+		const fitted = prompt(local);
+
+		expect(resultBlockOf(fitted)).toContain('- abc1234 add the export');
+		expect(resultBlockOf(fitted)).not.toContain('aaaa');
+		expect(fitted.blocks.find((b) => b.name === 'result')).toMatchObject({ truncated: true });
 	});
 });
