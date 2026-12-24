@@ -46,6 +46,101 @@ async function studioCall(token: string, name: string, args: object) {
 	await studio.close();
 }
 
+const RESULT = {
+	branch: 'studio/STU-1',
+	base: 'a'.repeat(40),
+	commits: [{ hash: 'abc1234', subject: 'export the list' }],
+	commitTotal: 1,
+	stat: [' list.csv | 1 +'],
+	fileTotal: 1,
+	statSummary: '1 file changed, 1 insertion(+)',
+	uncommitted: 0
+};
+
+const storedResults = (id: number) => world.events(id).filter((event) => event.key === 'result');
+
+describe('the result of a coding agent', () => {
+	it('is stored with the machine before the run ends', async () => {
+		world = await acpWorld();
+		world.machine.result = RESULT;
+
+		const id = world.start();
+		await settled(id);
+
+		expect(storedResults(id)).toEqual([
+			{
+				type: 'log',
+				key: 'result',
+				payload: { kind: 'result', machine: 'workstation', result: RESULT }
+			}
+		]);
+	});
+
+	it('is stored as well when the turn fails', async () => {
+		world = await acpWorld();
+		world.machine.result = RESULT;
+		world.machine.script.prompt = () => ({ stopReason: 'refusal' });
+
+		const id = world.start();
+
+		expect(await settled(id)).toMatchObject({ state: 'failed' });
+		expect(storedResults(id)).toHaveLength(1);
+	});
+
+	it('leaves no event, and a successful run, with a runner that sends none', async () => {
+		world = await acpWorld();
+
+		const id = world.start();
+
+		expect(await settled(id)).toMatchObject({ state: 'succeeded' });
+		expect(storedResults(id)).toEqual([]);
+	});
+
+	it('leaves a successful run when the machine could not read it', async () => {
+		world = await acpWorld();
+		world.machine.result = null;
+
+		const id = world.start();
+
+		expect(await settled(id)).toMatchObject({ state: 'succeeded' });
+		expect(storedResults(id)[0].payload.result).toBeNull();
+	});
+
+	it('is not even handed over for a cancelled run', async () => {
+		const emitted: (string | undefined)[] = [];
+		world = await acpWorld({
+			wrap: (executor) => ({
+				execute: (run, io) =>
+					executor.execute(run, {
+						...io,
+						emit: (event) => {
+							emitted.push(event.key);
+							return io.emit(event);
+						}
+					})
+			})
+		});
+		world.machine.result = RESULT;
+		const prompted = Promise.withResolvers<void>();
+		world.machine.script.prompt = () => {
+			prompted.resolve();
+			return new Promise(() => {});
+		};
+		const id = world.start();
+		await prompted.promise;
+
+		world.runner.cancel(id, user);
+		await vi.waitFor(() => expect(world.machine.frames.at(-1)!.type).toBe('end'), {
+			timeout: 5_000
+		});
+		await turnOfEvents();
+
+		expect(world.run(id)).toMatchObject({ state: 'cancelled', error: null });
+		expect(emitted).not.toContain('result');
+		expect(storedResults(id)).toEqual([]);
+	});
+});
+
 describe('a run of a coding agent', () => {
 	it('fills the trace from the agent, stores the branch and ends succeeded', async () => {
 		world = await acpWorld();

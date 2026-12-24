@@ -6,6 +6,7 @@ import * as board from '#lib/server/domain/board.ts';
 import type { Actor } from '#lib/server/domain/core.ts';
 import type { DomainError } from '#lib/server/domain/error.ts';
 import { db } from '#lib/server/db.ts';
+import { ticketResult } from '#lib/server/domain/agent-result.ts';
 import { startTicket } from '#lib/server/domain/intents.ts';
 import { runner } from '#lib/server/runner.ts';
 import {
@@ -36,6 +37,7 @@ export const load: PageServerLoad = ({ params, url, cookies, depends }) => {
 	const ticket = ticketDetail(db(), HUMAN, id);
 	return {
 		ticket,
+		result: ticketResult(db(), id),
 		trace: selectedTrace(id, url),
 		flow: cookies.get(FLOW_COOKIE) === 'flow',
 		runs: runTabs(db(), id),

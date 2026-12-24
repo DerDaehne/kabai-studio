@@ -18,6 +18,7 @@ import { startRunner, type ApprovalPolicy } from '../runner';
 import { installRunnerChannel } from '../runner-channel';
 import { PROTOCOL_VERSION, type ServerFrame, type SpawnFrame } from '../runner-protocol';
 import { acpExecutor } from './acp';
+import type { Executor } from './contract';
 import { acpApproval } from './acp-approval';
 
 export const MACHINE = 'workstation';
@@ -62,6 +63,8 @@ export class FakeMachine {
 	readonly toAgent: acp.AnyMessage[] = [];
 	readonly worktree = mkdtempSync(join(tmpdir(), 'acp-'));
 	script: AgentScript = {};
+	/** What the machine reports as result with the end of a run; a runner without the field sends none. */
+	result?: unknown;
 	onSpawn: SpawnReply = () => false;
 	/** `ignore`: the machine never reports the end of a run. */
 	onEnd: 'report' | 'ignore' = 'report';
@@ -100,7 +103,8 @@ export class FakeMachine {
 
 	private ended(run: number, reason: 'exited' | 'killed', exitCode: number | null, tail = '') {
 		this.sessions.delete(run);
-		this.send({ type: 'ended', run, reason, exitCode, stderrTail: tail });
+		const { result } = this;
+		this.send({ type: 'ended', run, reason, exitCode, stderrTail: tail, result });
 	}
 
 	private pass(run: number, ask: (gate: AcpGate) => Verdict) {
@@ -228,13 +232,14 @@ function readers(db: Db) {
 export async function acpWorld({
 	step = 'implement' as Step,
 	approve = acpApproval as (db: Db) => ApprovalPolicy,
-	slots = 2
+	slots = 2,
+	wrap = (executor: Executor): Executor => executor
 } = {}) {
 	const db = openDb(':memory:');
 	migrate(db);
 	const channel = await serveMachines(db);
 	const world = seed(db, step);
-	const runner = startRunner(db, { acp: acpExecutor(db) }, undefined, undefined, {
+	const runner = startRunner(db, { acp: wrap(acpExecutor(db)) }, undefined, undefined, {
 		approve: approve(db)
 	});
 	const machine = new FakeMachine();

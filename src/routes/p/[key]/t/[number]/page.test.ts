@@ -79,7 +79,7 @@ const base: TicketDetail = {
 };
 
 // the run control (tabs, start) has its own tests; here it renders with no run and no profile
-const noRuns = { runs: [], start: { profiles: [] }, flow: false };
+const noRuns = { runs: [], start: { profiles: [] }, flow: false, result: {} };
 const page = (ticket: TicketDetail, form: unknown = null, flow = false) =>
 	render(Page, { props: { data: { ticket, ...noRuns, flow }, form } as any }).body;
 

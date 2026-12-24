@@ -946,6 +946,25 @@ export const en = {
 	'ticket.trace.empty.title': 'No run yet',
 	'ticket.trace.empty.text': 'The steps appear here as soon as an agent works on this ticket.',
 	'ticket.runs.empty': 'No runs yet.',
+	'result.heading': 'Result',
+	'result.origin': 'Branch {branch} on “{machine}” · Run {run}',
+	'result.commits.one': '{count} commit',
+	'result.commits.other': '{count} commits',
+	'result.more': '… and {count} more',
+	'result.uncommitted.one':
+		'{count} change is not committed. It is in the worktree on the machine; a new run picks up there.',
+	'result.uncommitted.other':
+		'{count} changes are not committed. They are in the worktree on the machine; a new run picks up there.',
+	'result.noCommits':
+		'No commits on the branch, so there is nothing to merge. A new run can pick up in the worktree.',
+	'result.otherBranch':
+		'The worktree is on “{branch}”, not on “{expected}”. Commits there are not listed here and the command does not merge them.',
+	'result.missing':
+		'Run {run} ended without a result. Its work is in the worktree on the machine; a new run picks up there.',
+	'result.merge': 'Approving merges nothing, you do that yourself. Run this in your checkout:',
+	'result.copy': 'copy command',
+	'result.copied': 'Command copied.',
+	'result.copyFailed': 'I could not copy. Select the command and copy it yourself.',
 	'ticket.runs.list': 'Runs of this ticket',
 	'ticket.runs.open': 'Run {id}',
 

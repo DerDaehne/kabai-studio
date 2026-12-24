@@ -972,6 +972,26 @@ export const de: Catalogue = {
 	'ticket.trace.empty.text':
 		'Hier erscheinen die Schritte, sobald ein Agent an diesem Ticket arbeitet.',
 	'ticket.runs.empty': 'Noch keine Durchläufe.',
+	'result.heading': 'Ergebnis',
+	'result.origin': 'Branch {branch} auf „{machine}“ · Durchlauf {run}',
+	'result.commits.one': '{count} Commit',
+	'result.commits.other': '{count} Commits',
+	'result.more': '… und {count} weitere',
+	'result.uncommitted.one':
+		'{count} Änderung ist nicht committet. Sie liegt im Worktree auf dem Rechner, ein neuer Durchlauf setzt dort an.',
+	'result.uncommitted.other':
+		'{count} Änderungen sind nicht committet. Sie liegen im Worktree auf dem Rechner, ein neuer Durchlauf setzt dort an.',
+	'result.noCommits':
+		'Der Branch hat keine Commits, es gibt also nichts zusammenzuführen. Ein neuer Durchlauf kann im Worktree weitermachen.',
+	'result.otherBranch':
+		'Der Worktree steht auf „{branch}“, nicht auf „{expected}“. Commits dort fehlen in dieser Liste, und der Befehl holt sie nicht.',
+	'result.missing':
+		'Durchlauf {run} endete ohne Ergebnis. Der Stand liegt im Worktree auf dem Rechner, ein neuer Durchlauf setzt dort an.',
+	'result.merge':
+		'Freigeben führt nichts zusammen, das machst du selbst. Führ das in deinem Checkout aus:',
+	'result.copy': 'Befehl kopieren',
+	'result.copied': 'Befehl kopiert.',
+	'result.copyFailed': 'Ich konnte nicht kopieren. Markier den Befehl und kopier ihn selbst.',
 	'ticket.runs.list': 'Durchläufe dieses Tickets',
 	'ticket.runs.open': 'Durchlauf {id}',
 

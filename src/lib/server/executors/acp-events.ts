@@ -27,7 +27,7 @@ const TOO_LARGE = '[output too large to transfer]';
 // studio adds the counts of many runs up in SQLite, and a sum past 2^53 cannot be read back
 const MAX_TOKENS = 1e12;
 // keys that the run end and the runner write themselves
-const RESERVED_KEYS = new Set(['handoff', 'model_loading']);
+const RESERVED_KEYS = new Set(['handoff', 'model_loading', 'result']);
 const STUDIO_TOOL = /^(?:mcp__studio__|studio_)(\w{1,64})$/;
 const MAX_CALL_ID = 128;
 // the only kinds that may name a tool: any other word could pose as a studio tool

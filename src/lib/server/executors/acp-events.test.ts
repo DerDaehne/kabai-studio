@@ -400,19 +400,24 @@ describe('what an agent may send wrongly', () => {
 		expect(ofType('tool_result')[0].payload.result).toBe('[output too large to transfer]');
 	});
 
-	it.each(['handoff', 'model_loading', 'step:1', 'step:1:message', 'a:result', 'a:permission'])(
-		'does not let a call id take the key %s',
-		(id) => {
-			const { turn, send, events } = recorder();
+	it.each([
+		'handoff',
+		'model_loading',
+		'result',
+		'step:1',
+		'step:1:message',
+		'a:result',
+		'a:permission'
+	])('does not let a call id take the key %s', (id) => {
+		const { turn, send, events } = recorder();
 
-			send(announced(id, { status: 'completed' }), said('next'));
-			turn.end();
+		send(announced(id, { status: 'completed' }), said('next'));
+		turn.end();
 
-			const call = events.find((event) => event.type === 'tool_call')!;
-			expect(call.key).not.toBe(id);
-			expect(events.find((event) => event.type === 'tool_result')?.key).toBe(`${call.key}:result`);
-		}
-	);
+		const call = events.find((event) => event.type === 'tool_call')!;
+		expect(call.key).not.toBe(id);
+		expect(events.find((event) => event.type === 'tool_result')?.key).toBe(`${call.key}:result`);
+	});
 
 	it('keeps apart call ids that differ only in their escaping', () => {
 		const { send, ofType } = recorder();

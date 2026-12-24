@@ -9,6 +9,7 @@
 	import { openingFacet, ticketHref, type TicketFacet } from '#lib/links.ts';
 	import { ticketDependency } from '#lib/live.ts';
 	import { splitLead } from '#lib/markdown.ts';
+	import AgentResultSection from '#lib/runs/AgentResultSection.svelte';
 	import RunControl from '#lib/runs/RunControl.svelte';
 	import type { RunTab } from '#lib/runs/run-control.ts';
 	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
@@ -260,6 +261,7 @@
 {/snippet}
 
 {#snippet fileFacet()}
+	<AgentResultSection result={data.result} ticketRef={ticket.ref} />
 	<div class="description">
 		{#if ticket.description.trim()}<AgentText text={ticket.description} breaks={false} />{:else}<p
 				class="muted"

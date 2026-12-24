@@ -3,6 +3,7 @@
 import * as acp from '@agentclientprotocol/sdk';
 import type { DatabaseSync } from 'node:sqlite';
 import { assemblePrompt, type AssembledPrompt } from '../agents/prompt';
+import { resultPayload } from '../domain/agent-result';
 import * as board from '../domain/board';
 import { getWorkspace, RUNNER_POOL_PREFIX, setRunBranch } from '../domain/runs';
 import { runnerChannel } from '../runner-channel';
@@ -144,8 +145,20 @@ class AcpRun {
 		} finally {
 			unwatch();
 			machine.end();
-			await machine.ended.catch(() => {});
+			await this.#keepResult(machine);
 		}
+	}
+
+	/** Waits for the machine to report the end and stores what the agent left; an aborted or lost run has nothing. */
+	async #keepResult(machine: MachineRun) {
+		const end = await machine.ended.catch(() => undefined);
+		if (this.#io.signal.aborted || end?.type !== 'ended' || end.result === undefined) return;
+		const payload = resultPayload(this.#machineName(), end.result);
+		this.#io.emit({ type: 'log', key: 'result', payload });
+	}
+
+	#machineName() {
+		return this.#run.profile.pool.slice(RUNNER_POOL_PREFIX.length);
 	}
 
 	/** Follows what can end the run from outside; the returned function stops it. */
@@ -221,8 +234,7 @@ class AcpRun {
 			agent: profile.agent!,
 			token
 		};
-		const machine = profile.pool.slice(RUNNER_POOL_PREFIX.length);
-		return openWire(machine, spawn, this.#io.signal, (message, inWorktree) => {
+		return openWire(this.#machineName(), spawn, this.#io.signal, (message, inWorktree) => {
 			this.#awaitSignOfLife();
 			if (inWorktree === true) this.#inWorktree.add(message.id);
 			else this.#inWorktree.delete(message.id);
