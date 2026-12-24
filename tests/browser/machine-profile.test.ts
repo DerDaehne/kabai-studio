@@ -95,6 +95,28 @@ test('without a connected machine both pages say what to do next', async ({
 	await expectAccessible(page);
 });
 
+test('the price of a workspace is said in English and goes away with the choice', async ({
+	browser,
+	db,
+	baseURL
+}) => {
+	await connect(baseURL!, pair(db), ['workspace']);
+	const context = await browser.newContext({ locale: 'en-US', baseURL });
+	const page = await context.newPage();
+	const price = page.getByText(
+		'Here the agent works with your rights and runs shell commands and uses the network without asking for permission.'
+	);
+	await open(page, PROJECT_PAGE);
+	const workspace = page.getByRole('combobox', { name: 'Workspace' });
+
+	await workspace.selectOption({ label: `my-app on ${MACHINE}` });
+	await expect(price).toBeVisible();
+	await workspace.selectOption({ label: 'none' });
+
+	await expect(price).toHaveCount(0);
+	await context.close();
+});
+
 test('going back over the history to a coding agent profile shows its own form again', async ({
 	page,
 	db
@@ -154,8 +176,14 @@ test('a coding agent profile and a workspace are chosen by keyboard and survive 
 
 	await open(page, PROJECT_PAGE);
 	const workspace = page.getByRole('combobox', { name: 'Workspace' });
+	const price = page.getByText(
+		'Hier arbeitet der Agent mit deinen Rechten und nutzt Shell und Netz, ohne um Erlaubnis zu fragen.'
+	);
+	await expect(price).toHaveCount(0);
 	await workspace.focus();
 	await page.keyboard.press('ArrowDown');
+	// said before the choice is saved, so before a first run can start
+	await expect(price).toBeVisible();
 	await page.getByRole('button', { name: 'Workspace speichern' }).press('Enter');
 	await expect(page.getByText('Workspace gespeichert.')).toBeVisible();
 	await expectAccessible(page);
@@ -164,5 +192,6 @@ test('a coding agent profile and a workspace are chosen by keyboard and survive 
 
 	socket.terminate();
 	await expect(page.getByText(`„${MACHINE}“ ist nicht verbunden.`)).toBeVisible();
+	await expect(price).toBeVisible();
 	await expect(workspace.locator('option:checked')).toHaveText(`my-app auf ${MACHINE}`);
 });

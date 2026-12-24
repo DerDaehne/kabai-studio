@@ -43,6 +43,9 @@
 			<Button type="submit">{t('projects.workspace.save')}</Button>
 		</form>
 	{/if}
+	{#if selected}
+		<p>{t('projects.workspace.unattended')}</p>
+	{/if}
 	<MachineHint choices={workspace.choices} kind="workspaces" />
 </section>
 
