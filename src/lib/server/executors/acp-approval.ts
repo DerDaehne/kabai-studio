@@ -12,16 +12,21 @@ const STUDIO_TOOL = /^mcp__studio__\w{1,64}$/;
 // `move` is missing: the machine does not check where a file goes to
 const CHANGING: ReadonlySet<string> = new Set(['edit', 'delete']);
 const READING: ReadonlySet<string> = new Set(['read', 'search']);
+/** Not asked about in an unlocked workspace: a list, so that `switch_mode` and whatever is new stay refused. */
+const UNATTENDED: ReadonlySet<string> = new Set(['execute', 'fetch', 'think', 'other']);
 
 /**
- * Deny by default: studio's own tools, reading and searching in the worktree and, in the implement step, changing files
- * there. Shell and network are refused. What the policy sees is what the agent says, not what it then does: this is no
- * sandbox.
+ * Deny by default: studio's own tools, reading and searching in the worktree, in the implement step changing files
+ * there, and shell and network. What the policy sees is what the agent says, not what it then does: this is no sandbox.
  */
 export function acpApproval(db: DatabaseSync): ApprovalPolicy {
 	const implementing = (ticketId: number) => board.ticket(db, ticketId).column_step === 'implement';
-	const ruleFor = (run: RunContext, { kind, title, inWorktree }: ApprovalRequest) => {
+	const ruleFor = (run: RunContext, request: ApprovalRequest) => {
+		const { title, inWorktree, namesFiles } = request;
+		const kind = request.judgedKind ?? request.kind;
 		if (kind === 'other' && STUDIO_TOOL.test(title)) return 'studio_tool';
+		// a machine starts agents only in workspaces with `unattended: true`, so every run here has it
+		if (UNATTENDED.has(kind)) return inWorktree || !namesFiles ? 'unattended' : undefined;
 		if (!inWorktree) return undefined;
 		if (READING.has(kind)) return 'worktree';
 		return CHANGING.has(kind) && implementing(run.ticketId) ? 'worktree' : undefined;
@@ -103,7 +108,7 @@ export const namesEveryPath = ({ rawInput }: acp.ToolCallUpdate) =>
 	follows(rawInput, INPUT) && PATH_KEYS.some((key) => Object.hasOwn(rawInput as object, key));
 
 /** Every path a call names, where the machine looks for them. */
-function pathsOf({ locations, content, rawInput }: acp.ToolCallUpdate): unknown[] {
+export function pathsOf({ locations, content, rawInput }: acp.ToolCallUpdate): unknown[] {
 	const listed = Array.isArray(locations) ? locations.map((location) => location?.path) : [];
 	const entries = Array.isArray(content) ? content : [];
 	const diffs = entries.map((entry) => (entry?.type === 'diff' ? entry.path : undefined));

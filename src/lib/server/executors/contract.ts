@@ -30,8 +30,12 @@ export type ApprovalRequest = {
 	kind: string;
 	title: string;
 	input?: unknown;
+	/** What the policy judges instead of `kind`, after the call was reported as something stricter. */
+	judgedKind?: string;
 	/** The request names files in the run's worktree and nowhere else; only the policy reads it. */
 	inWorktree?: boolean;
+	/** The request names at least one file, wherever it is; only the policy reads it. */
+	namesFiles?: boolean;
 };
 /** `cancelled`: the run ended while the request waited, by cancel or pause; the run has no further state change. */
 export type ApprovalDecision = 'allow_once' | 'allow_always' | 'reject' | 'cancelled';

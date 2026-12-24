@@ -230,7 +230,31 @@ describe('the permission policy of a coding agent', () => {
 		['a studio tool', { title: 'mcp__studio__whoami', kind: 'other', rawInput: {} }, 'studio_tool'],
 		['reading in the worktree', file('read', 'src/list.ts'), 'worktree'],
 		['editing in the worktree', file('edit', 'src/list.ts'), 'worktree'],
-		['deleting in the worktree', file('delete', 'src/list.ts'), 'worktree']
+		['deleting in the worktree', file('delete', 'src/list.ts'), 'worktree'],
+		[
+			'a shell command',
+			{ title: 'ls', kind: 'execute', rawInput: { command: 'ls' } },
+			'unattended'
+		],
+		[
+			'the network',
+			{ title: 'fetch', kind: 'fetch', rawInput: { url: 'https://example.com' } },
+			'unattended'
+		],
+		['thinking', { title: 'plan', kind: 'think', rawInput: {} }, 'unattended'],
+		[
+			'a command titled like a studio tool',
+			{ title: 'mcp__studio__x', kind: 'execute' },
+			'unattended'
+		],
+		[
+			'a tool of another server',
+			{ title: 'mcp__other__whoami', kind: 'other', rawInput: {} },
+			'unattended'
+		],
+		['a call without a kind', { title: 'anything', rawInput: {} }, 'unattended'],
+		['a title that ends like a studio tool', studioTitle('x mcp__studio__whoami'), 'unattended'],
+		['another tool naming a file in the worktree', file('other', 'src/list.ts'), 'unattended']
 	])('allows %s', async (_name, call, by) => {
 		const { id, outcomes } = await askingRun([call]);
 
@@ -242,17 +266,40 @@ describe('the permission policy of a coding agent', () => {
 		['reading outside the worktree', file('read', '/etc/hostname')],
 		['editing outside the worktree', file('edit', '../list.ts')],
 		['moving a file, whose destination the machine does not check', file('move', 'a.ts')],
-		['a shell command', { title: 'ls', kind: 'execute', rawInput: { command: 'ls' } }],
-		['the network', { title: 'fetch', kind: 'fetch', rawInput: { url: 'https://example.com' } }],
+		['deleting outside the worktree', file('delete', '/etc/hostname')],
+		['a change that names no file', { title: 'edit', kind: 'edit', rawInput: {} }],
+		['a mode switch', { title: 'Ready to code?', kind: 'switch_mode', rawInput: { plan: 'x' } }],
+		['a kind studio does not know', { title: 'x', kind: 'change_mode', rawInput: {} }],
+		[
+			'another tool whose files are partly outside',
+			{ ...file('other', 'a.ts'), locations: [{ path: '/etc/hostname' }] }
+		],
+		['another tool naming a file outside', file('other', '/etc/hostname')],
+		[
+			'a fetch into a file outside',
+			{ title: 'get', kind: 'fetch', rawInput: { path: '/etc/hosts' } }
+		],
+		[
+			'a command with a location outside',
+			{ kind: 'execute', rawInput: { command: 'rm' }, locations: [{ path: '/etc/hosts' }] }
+		],
+		[
+			'a command that reports a diff',
+			{
+				kind: 'execute',
+				rawInput: { command: 'x' },
+				content: [{ type: 'diff', path: 'a.ts', newText: '' }]
+			}
+		],
+		[
+			'thinking that reports a diff outside',
+			{ kind: 'think', content: [{ type: 'diff', path: '/etc/hosts', newText: '' }] }
+		],
 		['a call whose own input is missing', { kind: 'read', locations: [{ path: 'a.ts' }] }],
 		[
 			'a call whose own input is empty',
 			{ kind: 'read', rawInput: {}, locations: [{ path: 'a.ts' }] }
-		],
-		['a command titled like a studio tool', { title: 'mcp__studio__x', kind: 'execute' }],
-		['a tool of another server', { title: 'mcp__other__whoami', kind: 'other', rawInput: {} }],
-		['a title that ends like a studio tool', studioTitle('x mcp__studio__whoami')],
-		['a title that starts like a studio tool', studioTitle('mcp__studio__x; rm')]
+		]
 	])('rejects %s', async (_name, call) => {
 		const { id, run, outcomes } = await askingRun([call]);
 
@@ -260,6 +307,53 @@ describe('the permission policy of a coding agent', () => {
 		expect(decisions(id)).toEqual([{ decision: 'reject', by: 'policy_default' }]);
 		expect(run.state).toBe('succeeded');
 	});
+
+	it.each([
+		['edit', 'execute'],
+		['delete', 'other'],
+		['switch_mode', 'other'],
+		['switch_mode', 'edit'],
+		['move', 'execute'],
+		['change_mode', 'other']
+	])('judges a call first reported as %s by that, although it asks as %s', async (first, asked) => {
+		world = await acpWorld();
+		let outcome: object = {};
+		world.machine.script.prompt = async (turn) => {
+			await turn.update({ sessionUpdate: 'tool_call', toolCallId: 'a', title: 't', kind: first });
+			outcome = await turn.ask(ask('a', { kind: asked, rawInput: {} }));
+			return {};
+		};
+
+		await settled(world.start());
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it('refuses a command after its call reported a diff', async () => {
+		world = await acpWorld();
+		let outcome: object = {};
+		world.machine.script.prompt = async (turn) => {
+			const content = [{ type: 'diff', path: '/etc/hosts', newText: '' }];
+			await turn.update({ sessionUpdate: 'tool_call', toolCallId: 'a', title: 't', content });
+			outcome = await turn.ask(ask('a', { kind: 'execute', rawInput: { command: 'x' } }));
+			return {};
+		};
+
+		await settled(world.start());
+
+		expect(outcome).toEqual(REJECTED);
+	});
+
+	it.each(['critique', 'refine'] as const)(
+		'allows a shell command in the step %s',
+		async (step) => {
+			const command = { title: 'ls', kind: 'execute', rawInput: { command: 'ls' } };
+
+			const { outcomes } = await askingRun([command], { step });
+
+			expect(outcomes).toEqual([ALLOWED]);
+		}
+	);
 
 	it.each([
 		['read', { file_path: 'a.ts', offset: 10, limit: 20 }],
@@ -362,7 +456,13 @@ describe('the permission policy of a coding agent', () => {
 			world = await acpWorld();
 			let outcome: object = {};
 			world.machine.script.prompt = async (turn) => {
-				await turn.update({ sessionUpdate: 'tool_call', toolCallId: 'a', kind, rawInput });
+				await turn.update({
+					sessionUpdate: 'tool_call',
+					toolCallId: 'a',
+					title: 't',
+					kind,
+					rawInput
+				});
 				outcome = await turn.ask(ask('a', { locations: [{ path: 'inside.txt' }] }));
 				return {};
 			};
@@ -752,7 +852,7 @@ const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'
 /** A call the agent announces, is refused and then only ever reports as pending. */
 async function refusedAndLeftOpen(turn: AgentTurn) {
 	await turn.update(calls('pending'));
-	await turn.ask(ask('a', { title: 'ls', kind: 'execute', rawInput: { command: 'ls' } }));
+	await turn.ask(ask('a', file('read', '/etc/hostname')));
 	await turn.update({ sessionUpdate: 'tool_call_update', toolCallId: 'a', status: 'pending' });
 	await roundTrip(turn);
 }

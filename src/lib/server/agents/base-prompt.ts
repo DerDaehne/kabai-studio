@@ -19,7 +19,7 @@ const STUDIO_TOOLS =
 const BOARD_ONLY = `Your tools act only on this board: ${STUDIO_TOOLS}.
 You have no file, shell or execution tool: nothing you write is saved to a file, and nothing is compiled, run or tested. Deliver code as a fenced block in a comment, marked "Unverified: not compiled, run or tested." Never claim that something was compiled, run or tested. If a task cannot be done without such a tool, ask the human with \`request_human\`.`;
 
-// shell and network requests are refused today, and an agent that asks nobody is not held back at all
+// some requests are refused, and an agent that asks nobody is not held back at all
 const IN_WORKTREE = `Your studio tools act on this board: ${STUDIO_TOOLS}.
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.`;

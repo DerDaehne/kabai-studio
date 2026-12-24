@@ -14,6 +14,7 @@ import {
 	CANCELLED,
 	changes,
 	namesEveryPath,
+	pathsOf,
 	questionAbout,
 	type Question
 } from './acp-approval';
@@ -285,7 +286,8 @@ class AcpRun {
 			if (!asked) return CANCELLED;
 			this.#noteChange(toolCall);
 			const inWorktree = this.#inWorktree.has(requestId) && namesEveryPath(toolCall);
-			const decision = await this.#decide(toolCall, { ...asked, inWorktree });
+			const namesFiles = pathsOf(toolCall).length > 0;
+			const decision = await this.#decide(toolCall, { ...asked, inWorktree, namesFiles });
 			const answer = answerWith(decision, params.options);
 			this.#noteAnswer(toolCall.toolCallId, decision.startsWith('allow') && answer !== CANCELLED);
 			return answer;

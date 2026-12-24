@@ -43,6 +43,10 @@ const TOOL_KINDS: ReadonlySet<string> = new Set<ToolKind>([
 	'other'
 ]);
 
+// what the policy judges a call by, however the agent reports it later; `switch_mode` and unknown kinds weigh most
+const NEVER_ALLOWED: ReadonlySet<string> = new Set(['switch_mode', 'move']);
+const CHANGING: ReadonlySet<string> = new Set(['edit', 'delete']);
+
 type Spoken = { text: string; reasoning: string };
 type Step = Spoken & {
 	number: number;
@@ -55,6 +59,10 @@ type CallFields = {
 	title?: string;
 	studioTool?: string;
 	kind?: string;
+	/** Once reported as changing files; a diff counts as that. */
+	changingKind?: string;
+	/** Once reported as a kind that is never allowed. */
+	barredKind?: string;
 	input?: unknown;
 	content?: unknown[];
 	rawOutput?: unknown;
@@ -130,6 +138,8 @@ class Turn {
 		// nothing of a finished call carries over to a new question about it
 		const now: CallFields = call ?? {};
 		merge(now, asked);
+		// `asked` has no content, but a diff in the question is a change all the same
+		noteStrictKind(now, undefined, toolCall.content);
 		if (call) this.#writeCall(call);
 		const question = (this.#questions.get(key) ?? 0) + 1;
 		this.#questions.set(key, question);
@@ -137,6 +147,7 @@ class Turn {
 			// `eventKey` never ends a key like this
 			key: question === 1 ? key : `${key}%r${question}`,
 			kind: now.kind ?? 'other',
+			judgedKind: now.barredKind ?? now.changingKind,
 			title: printable(now.title ?? ''),
 			input: asked.rawInput ?? now.input ?? {}
 		};
@@ -279,10 +290,22 @@ function merge(call: CallFields, update: ToolCallUpdate & { truncated?: unknown 
 		call.studioTool ??= STUDIO_TOOL.exec(title)?.[1];
 	}
 	if (typeof kind === 'string') call.kind = TOOL_KINDS.has(kind) ? kind : 'other';
+	noteStrictKind(call, kind, content);
 	if (hasInput(rawInput)) call.input = rawInput;
 	if (Array.isArray(content)) call.content = content;
 	if (rawOutput !== undefined && rawOutput !== null) call.rawOutput = rawOutput;
 	if (truncated === true) call.truncated = true;
+}
+
+const isDiff = (entry: unknown) => (entry as { type?: unknown } | null)?.type === 'diff';
+
+function noteStrictKind(call: CallFields, kind: unknown, content: unknown) {
+	if (typeof kind === 'string') {
+		if (!TOOL_KINDS.has(kind)) call.barredKind = 'unknown';
+		else if (NEVER_ALLOWED.has(kind)) call.barredKind = kind;
+		else if (CHANGING.has(kind)) call.changingKind = kind;
+	}
+	if (Array.isArray(content) && content.some(isDiff)) call.changingKind ??= 'edit';
 }
 
 type TextContent = { type?: unknown; content?: { type?: unknown; text?: unknown } } | null;

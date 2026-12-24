@@ -168,7 +168,9 @@ Deviations only with a new ADR:
   and slots. The server never installs anything on a runner; installing an agent happens only in the
   terminal on that machine, confirmed by the owner.
 - **Isolation:** one git worktree per ticket + permissions for shell/network, on the server
-  and on runners.
+  and on runners. Until there is a sandbox, a coding agent in a workspace unlocked with
+  `unattended: true` is not asked before shell or network; it works there with the owner's
+  rights, and studio refuses only the changes outside the worktree that the agent reports.
 - **Tools = MCP servers.**
 - **Secrets:** entered in the UI, stored AES-256-GCM encrypted in the database (key
   `secret.key` in the data directory or `STUDIO_SECRET_KEY`); never sent back to the
