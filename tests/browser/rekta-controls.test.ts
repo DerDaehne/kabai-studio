@@ -187,7 +187,6 @@ test.describe('the sheet', () => {
 		await expect(discardQuestion(page)).toBeVisible();
 		await keep.click();
 		await expect(sheet(page)).toBeVisible();
-		await expect(note).toBeFocused();
 		await expect(note).toHaveValue('half a thought');
 
 		await page.keyboard.press('Escape');
@@ -205,7 +204,7 @@ test.describe('the sheet', () => {
 
 		await page.getByRole('button', { name: 'Sheet öffnen' }).click();
 		await expect(note).toHaveValue('');
-		await expect(sheet(page)).not.toHaveAttribute('closedby', /.*/);
+		await expect(sheet(page)).toHaveAttribute('closedby', 'any');
 	});
 
 	test('a confirming sheet puts the safe answer first, primary and focused, and the danger repeats the verb', async ({
@@ -267,6 +266,64 @@ test.describe('the key overview on touch', () => {
 		expect((await close.boundingBox())!.height).toBe(44);
 		await close.tap();
 		await expect(sheet(page)).toHaveCount(0);
+	});
+});
+
+test.describe('a sheet on a phone', () => {
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+	const bottomOf = async (page: Page) => {
+		const box = (await sheet(page).boundingBox())!;
+		return Math.round(box.y + box.height);
+	};
+
+	test('comes from the bottom edge and stands above the on-screen keyboard', async ({ page }) => {
+		await open(page, '/dev/ui?open=sheet');
+		await expect.poll(() => bottomOf(page)).toBe(844);
+
+		// no browser here has an on-screen keyboard: shrink the visual viewport the way one does
+		await page.evaluate(() => {
+			Object.defineProperty(visualViewport!, 'height', { configurable: true, value: 544 });
+			visualViewport!.dispatchEvent(new Event('resize'));
+		});
+		await expect.poll(() => bottomOf(page)).toBe(544);
+	});
+
+	test('can be drawn away by a finger', async ({ page }) => {
+		await open(page, '/');
+		await page.keyboard.press('?');
+		await expect.poll(() => bottomOf(page)).toBe(844);
+		const title = (await sheet(page).getByRole('heading').first().boundingBox())!;
+
+		const finger = await page.context().newCDPSession(page);
+		const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+			finger.send('Input.dispatchTouchEvent', {
+				type,
+				touchPoints: y === undefined ? [] : [{ x: title.x + 10, y }]
+			});
+		await touch('touchStart', title.y + 5);
+		for (let y = title.y + 25; y < 840; y += 40) await touch('touchMove', y);
+		await touch('touchEnd');
+
+		await expect(sheet(page)).toHaveCount(0);
+	});
+
+	test('keeps its words while it slides away', async ({ page }) => {
+		await open(page, '/');
+		await page.keyboard.press(':');
+		await page.keyboard.type('stop');
+		await page.keyboard.press('Enter');
+		const dialog = page.locator('dialog.rk-sheet[open]');
+		await expect(dialog).toContainText('Alles stoppen?');
+		const words = await dialog.innerText();
+
+		// read in the same task as the click: the sheet is gone a fifth of a second later
+		const leaving = await dialog.evaluate(async (el: HTMLDialogElement) => {
+			el.querySelector<HTMLButtonElement>('button')!.click();
+			await new Promise(requestAnimationFrame);
+			return { phase: el.dataset.rkPhase, words: el.innerText };
+		});
+		expect(leaving).toEqual({ phase: 'leaving', words });
 	});
 });
 

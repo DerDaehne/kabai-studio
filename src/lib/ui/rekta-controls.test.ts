@@ -143,7 +143,9 @@ describe('Dialog', () => {
 	});
 
 	it('only a dialog with unsaved input asks to close on the close request', () => {
-		expect(dialog({ variant: 'sheet', dirty: true })).toContain('closedby="closerequest"');
-		expect(dialog({ variant: 'sheet' })).not.toContain('closedby');
+		// Rekta's sheet() does the asking; a tap on the shading must still reach it
+		expect(dialog({ variant: 'sheet', dirty: true })).toContain('closedby="any"');
+		expect(dialog({ dirty: true })).toContain('closedby="closerequest"');
+		expect(dialog({})).not.toContain('closedby');
 	});
 });

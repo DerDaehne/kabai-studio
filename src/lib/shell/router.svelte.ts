@@ -97,9 +97,10 @@ function readsAsCount(key: string): boolean {
 	return somethingCounts && (key !== '0' || count !== '');
 }
 
-// Text entry and open dialogs handle their own keys; Enter and Space activate a focused control.
+// Text entry and open dialogs handle their own keys; Enter and Space activate a focused control. A sheet Rekta is
+// sliding away has given its answer and takes no more keys.
 const ownKeys =
-	'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"]), textarea, select, [contenteditable], dialog[open]';
+	'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"]), textarea, select, [contenteditable], dialog[open]:not([data-rk-phase="leaving"])';
 const activatable = 'a[href], button, summary, input';
 
 function belongsToTarget(event: KeyInput): boolean {

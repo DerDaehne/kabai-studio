@@ -3,11 +3,13 @@
 	import { t } from '#lib/i18n/t.ts';
 	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';
+	import { sheet } from '#lib/rekta/rekta.js';
 
 	/**
 	 * A modal dialog on a native <dialog> with showModal(): top layer, inert background (focus stays in the dialog),
-	 * Escape closes, and focus returns to the trigger on close. variant="sheet" is Rekta's sheet coming down from the
-	 * top, "bar-sheet" a sheet rising above the app bar. Initial focus: the first focusable element — `autofocus` on
+	 * Escape closes, and focus returns to the trigger on close. variant="sheet" is Rekta's sheet, run by its `sheet()`:
+	 * from the top, on a phone from the bottom edge; "bar-sheet" a sheet rising above the app bar. Initial focus: the
+	 * first focusable element — `autofocus` on
 	 * a field or on the safe answer sets it explicitly; a sheet that asks to confirm puts the safe answer first.
 	 *
 	 * A sheet without a `footer` ends in a close action, so touch has a visible way out.
@@ -39,9 +41,21 @@
 	let lastFocusedControl: HTMLElement | undefined;
 	const id = $props.id();
 	const isSheet = $derived(variant === 'sheet');
+	// a sheet slides away after its caller has dropped what the title names
+	let heldTitle = '';
+	const shownTitle = $derived.by(() => {
+		if (open) heldTitle = title;
+		return heldTitle || title;
+	});
+
+	// before the effect that opens: sheet() takes over the element's showModal() and close()
+	$effect(() => {
+		if (isSheet) return sheet(el, { dirty: () => dirty }).destroy;
+	});
 
 	$effect(() => {
-		if (open && !el.open) el.showModal();
+		// showModal() on a sheet that is still leaving calls it back
+		if (open && (isSheet || !el.open)) el.showModal();
 		else if (!open && el.open) {
 			leavingForSure = true;
 			el.close();
@@ -62,6 +76,7 @@
 
 	function requestClose() {
 		if (!dirty) open = false;
+		else if (isSheet) el.requestClose();
 		else if (!discarding) void askToDiscard();
 	}
 
@@ -71,7 +86,7 @@
 	}
 
 	function onCancel(event: Event) {
-		if (!dirty) return;
+		if (!dirty || isSheet) return;
 		event.preventDefault();
 		if (discarding) keepOn();
 		else void askToDiscard();
@@ -80,7 +95,7 @@
 	function onClose() {
 		// Chromium lets a cancel be prevented only while a user activation is unconsumed; the next Escape closes
 		// regardless: reopen and ask again instead of losing the input
-		if (dirty && !leavingForSure) {
+		if (dirty && !leavingForSure && !isSheet) {
 			el.showModal();
 			void askToDiscard();
 			return;
@@ -96,7 +111,7 @@
 <dialog
 	bind:this={el}
 	class={isSheet ? 'rk-sheet' : variant}
-	closedby={dirty ? 'closerequest' : undefined}
+	closedby={isSheet ? 'any' : dirty ? 'closerequest' : undefined}
 	aria-labelledby="{id}-title"
 	aria-modal="true"
 	oncancel={onCancel}
@@ -107,15 +122,13 @@
 	}}
 	onpointerdown={(e) => (downOnBackdrop = e.target === el)}
 	onclick={(e) => {
-		if (downOnBackdrop && e.target === el) requestClose();
+		if (!isSheet && downOnBackdrop && e.target === el) requestClose();
 	}}
 >
 	{#if isSheet}
-		<h2 class="rk-group" id="{id}-title">{title}</h2>
+		<h2 class="rk-group" id="{id}-title">{shownTitle}</h2>
 		<div>{@render children()}</div>
-		{#if discarding}
-			{@render discardQuestion()}
-		{:else if footer}
+		{#if footer}
 			<div class="rk-actions">{@render footer()}</div>
 		{:else}
 			<div class="rk-actions">
@@ -125,7 +138,7 @@
 	{:else}
 		<div class="frame">
 			<header>
-				<h2 id="{id}-title">{title}</h2>
+				<h2 id="{id}-title">{shownTitle}</h2>
 				<button
 					class="rk-btn rk-btn--icon rk-btn--quiet"
 					aria-label={t('dialog.close')}
