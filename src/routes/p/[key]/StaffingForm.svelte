@@ -5,20 +5,35 @@
 	import Button from '#lib/ui/Button.svelte';
 	import FormField from '#lib/ui/FormField.svelte';
 	import { toast } from '#lib/ui/toast.svelte.ts';
-	import { workerText } from '#lib/worker.ts';
+	import { workerText } from '#lib/worker-text.ts';
 	import type { StaffingField } from './+page.server';
 
 	let { fields, error }: { fields: StaffingField[]; error?: string } = $props();
+	/** Picked but not saved; it outlives reloads that other forms of the page cause. */
+	let edits = $state<Partial<Record<StaffingField['role'], string>>>({});
 
-	function emptyText({ role, fallback }: StaffingField) {
+	function value({ role, selected, options }: StaffingField) {
+		const edit = edits[role];
+		const offered = edit === '' || options.some((option) => String(option.id) === edit);
+		return edit !== undefined && offered ? edit : selected;
+	}
+
+	function emptyText({ role, fallback, idle }: StaffingField) {
+		if (role === 'coding' && idle) return t('projects.staffing.coding.nobody');
 		if (!fallback) return t(`projects.staffing.${role}.none`);
 		return t('projects.staffing.automatic', { worker: workerText(fallback) });
 	}
 
-	const hint = ({ role, needsWorkspace }: StaffingField) =>
-		needsWorkspace
+	// the closed field can cut a long name before its place, so the hint names both in full
+	function hint(field: StaffingField) {
+		const { role, needsWorkspace, options, fallback } = field;
+		const about = needsWorkspace
 			? t('projects.staffing.coding.noWorkspace')
 			: t(`projects.staffing.${role}.hint`);
+		const works = options.find((option) => String(option.id) === value(field)) ?? fallback;
+		if (!works) return about;
+		return `${about} ${t('projects.staffing.works', { worker: workerText(works) })}`;
+	}
 </script>
 
 <section aria-labelledby="staffing">
@@ -33,13 +48,19 @@
 		use:enhance={() =>
 			async ({ result, update }) => {
 				await update({ reset: false });
-				if (result.type === 'success') toast(t('projects.staffing.saved'), 'success');
+				if (result.type !== 'success') return;
+				edits = {};
+				toast(t('projects.staffing.saved'), 'success');
 			}}
 	>
 		{#each fields as field (field.role)}
 			<FormField label={t(`projects.staffing.${field.role}.label`)} hint={hint(field)}>
 				{#snippet children(attrs)}
-					<select {...attrs} name={field.role} value={field.selected}>
+					<select
+						{...attrs}
+						name={field.role}
+						bind:value={() => value(field), (picked) => (edits[field.role] = picked)}
+					>
 						<option value="">{emptyText(field)}</option>
 						{#each field.options as option (option.id)}
 							<option value={String(option.id)}>{workerText(option)}</option>

@@ -368,6 +368,35 @@ test('who works is chosen on the project page with the keyboard and stays after 
 	}
 });
 
+test('an unsaved staffing choice survives saving the workspace and ends with saving it', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({});
+	try {
+		await open(page, `/p/${project.key}`);
+		const model = page.getByLabel('Modell-Profil');
+		await model.selectOption(String(project.cloud));
+		await expect(model).toHaveAccessibleDescription(
+			new RegExp(`Arbeitet: Wolke ${project.id} · online$`)
+		);
+
+		const saved = page.waitForResponse((response) => response.url().includes('setWorkspace'));
+		await page.getByRole('button', { name: 'Workspace speichern' }).click();
+		await saved;
+		await expect(model).toHaveValue(String(project.cloud));
+
+		await page.getByRole('button', { name: 'Besetzung speichern' }).click();
+		await expect(page.getByText('Besetzung gespeichert.')).toBeVisible();
+		project.staff({ model: project.model });
+		await page.getByRole('button', { name: 'Workspace speichern' }).click();
+		await expect(model).toHaveValue(String(project.model));
+	} finally {
+		project.cleanUp();
+	}
+});
+
 test('the project page is accessible and fits at a phone and a desktop width, light and dark', async ({
 	page,
 	db

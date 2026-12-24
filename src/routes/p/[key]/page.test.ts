@@ -5,6 +5,8 @@ import { render } from 'svelte/server';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '#lib/server/db.ts';
 import * as board from '#lib/server/domain/board.ts';
+import { createProfile, deleteProfile } from '#lib/server/domain/runs.ts';
+import { setStaffing } from '#lib/server/domain/staffing.ts';
 import { ROLES, VARIANTS } from '#lib/server/domain/variants.ts';
 import { actions, load, type ProjectPage } from './+page.server';
 import Page from './+page.svelte';
@@ -147,5 +149,53 @@ describe('the workspace of a project', () => {
 		});
 		expect(await choose('')).toBeUndefined();
 		expect(loaded('STU').workspace!.selected).toBe('');
+	});
+});
+
+describe('the staffing of a project', () => {
+	const field = (role: string) => loaded('STU').staffing.find((f) => f.role === role)!;
+	const model = (name: string) =>
+		createProfile(
+			db(),
+			{ kind: 'user' },
+			{
+				name,
+				executor: 'builtin',
+				provider: 'openai-compatible',
+				model: 'm'
+			}
+		).id;
+	const studio = () => loaded('STU').project;
+
+	it('says that nobody can implement while there is no profile', () => {
+		expect(field('coding')).toMatchObject({ idle: true, fallback: null, needsWorkspace: true });
+		expect(text(html(loaded('STU')))).toContain(
+			'Niemand: Leg ein Modell-Profil oder einen Coding-Agent an'
+		);
+	});
+
+	it('lets the model implement and asks for a workspace before a coding agent', () => {
+		const alpha = model('Alpha');
+		try {
+			expect(field('coding')).toMatchObject({ idle: false, fallback: null, needsWorkspace: true });
+			expect(text(html(loaded('STU')))).toContain('Keiner: Das Modell-Profil setzt als Text um');
+			expect(text(html(loaded('STU')))).toContain('braucht einen Workspace');
+		} finally {
+			deleteProfile(db(), { kind: 'user' }, alpha);
+		}
+	});
+
+	it('names on the empty field the derived profile, not the chosen one', () => {
+		const [alpha, zeta] = [model('Alpha'), model('Zeta')];
+		try {
+			const { id } = db().prepare('SELECT id FROM projects WHERE key = ?').get(studio().code) as {
+				id: number;
+			};
+			setStaffing(db(), { kind: 'user' }, id, { model: zeta, coding: null, critique: null });
+
+			expect(field('model')).toMatchObject({ selected: String(zeta), fallback: { name: 'Alpha' } });
+		} finally {
+			for (const profile of [alpha, zeta]) deleteProfile(db(), { kind: 'user' }, profile);
+		}
 	});
 });

@@ -39,6 +39,8 @@ export type StaffingField = {
 	selected: string;
 	options: (Worker & { id: number })[];
 	fallback: Worker | null;
+	/** Nobody at all could work the field's step. */
+	idle: boolean;
 	/** Coding agents need a workspace before any of them can be chosen. */
 	needsWorkspace: boolean;
 };
@@ -71,6 +73,7 @@ function staffingField(staff: ProjectStaff, role: StaffRole): StaffingField {
 		selected: String(staff.chosen(role)?.id ?? ''),
 		options: staff.candidates(role).map((p) => ({ id: p.id, ...workerOf(p) })),
 		fallback: applies ? workerOf(applies) : null,
+		idle: !fallback,
 		needsWorkspace: role === 'coding' && !staff.hasWorkspace
 	};
 }

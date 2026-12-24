@@ -778,6 +778,7 @@ export const en = {
 	'projects.staffing.intro': 'Which profile does which step.',
 	'projects.staffing.profiles': 'Manage agent profiles',
 	'projects.staffing.automatic': 'Automatic: {worker}',
+	'projects.staffing.works': 'Works: {worker}',
 	'projects.staffing.model.label': 'Model profile',
 	'projects.staffing.model.hint': 'Does the thinking steps, such as refining and planning.',
 	'projects.staffing.model.none': 'None created yet',
@@ -785,6 +786,7 @@ export const en = {
 	'projects.staffing.coding.hint': 'Implements and changes files in the workspace.',
 	'projects.staffing.coding.noWorkspace': 'A coding agent needs a workspace on its machine.',
 	'projects.staffing.coding.none': 'None: the model profile implements as text',
+	'projects.staffing.coding.nobody': 'Nobody: add a model profile or a coding agent',
 	'projects.staffing.critique.label': 'Review profile',
 	'projects.staffing.critique.hint':
 		'Reviews the result. Another model finds more than the author does.',

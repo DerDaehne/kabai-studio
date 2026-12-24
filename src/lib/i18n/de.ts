@@ -801,6 +801,7 @@ export const de: Catalogue = {
 	'projects.staffing.intro': 'Welches Profil welchen Schritt macht.',
 	'projects.staffing.profiles': 'Agent-Profile verwalten',
 	'projects.staffing.automatic': 'Automatisch: {worker}',
+	'projects.staffing.works': 'Arbeitet: {worker}',
 	'projects.staffing.model.label': 'Modell-Profil',
 	'projects.staffing.model.hint': 'Macht die Denk-Schritte, zum Beispiel Präzisieren und Planen.',
 	'projects.staffing.model.none': 'Noch keines angelegt',
@@ -809,6 +810,7 @@ export const de: Catalogue = {
 	'projects.staffing.coding.noWorkspace':
 		'Ein Coding-Agent braucht einen Workspace auf seinem Rechner.',
 	'projects.staffing.coding.none': 'Keiner: Das Modell-Profil setzt als Text um',
+	'projects.staffing.coding.nobody': 'Niemand: Leg ein Modell-Profil oder einen Coding-Agent an',
 	'projects.staffing.critique.label': 'Prüf-Profil',
 	'projects.staffing.critique.hint':
 		'Prüft das Ergebnis. Ein anderes Modell findet mehr als der Autor selbst.',
