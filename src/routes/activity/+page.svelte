@@ -186,6 +186,8 @@
 		}
 	}
 
+	const isClosed = (question: QueuedQuestion) => question.options.some((o) => o.closed);
+
 	const cardInFront = $derived(panorama.current || active === 'questions');
 
 	$effect(() => {
@@ -193,7 +195,7 @@
 		if (!current || !cardInFront) return;
 		return bindKeys({
 			answer: current.options.length ? (_count, key) => choose(current, Number(key)) : undefined,
-			answerOwn: () => void openOwnAnswer(),
+			answerOwn: isClosed(current) ? undefined : () => void openOwnAnswer(),
 			later: () => later(current),
 			open: () =>
 				void goto(ticketHref(current.project.code, current.ticket.number, { run: current.runId })),
@@ -266,7 +268,9 @@
 								{#if option.effect}<span class="effect">{plainText(option.effect)}</span>{/if}
 							</button>
 						{/each}
-						{#if ownOpen}
+						{#if isClosed(card)}
+							<!-- only the options above count -->
+						{:else if ownOpen}
 							<form
 								class="own"
 								onsubmit={(event) => {

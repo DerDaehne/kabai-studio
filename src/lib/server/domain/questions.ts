@@ -4,8 +4,16 @@ import { appendComment, ticket, type Ticket } from './board';
 import { DomainError, tx, type Actor } from './core';
 import { createRun, finishRun, isWorkspaceRefusal, prioritizeRun } from './runs';
 
-/** `stopsRun` marks an option that must never start a follow-up run, e.g. "stop, keep it with the human". */
-export type QuestionOption = { label: string; effect?: string; stopsRun?: boolean };
+/**
+ * `stopsRun` marks an option that must never start a follow-up run, e.g. "stop, keep it with the human"; `closed` on
+ * any option means the question takes no answer in the human's own words.
+ */
+export type QuestionOption = {
+	label: string;
+	effect?: string;
+	stopsRun?: boolean;
+	closed?: boolean;
+};
 /** `option` counts from 1, as the options are shown to the human. */
 export type Answer = { option: number } | { text: string };
 export type LatestQuestion = {
@@ -64,10 +72,11 @@ function normalizedOptions(options: QuestionOption[]): QuestionOption[] {
 			'Jede Antwortoption braucht ein label.',
 			'Gib jeder Option ein kurzes label, z. B. „Variante A übernehmen“.'
 		);
-	return options.map(({ label, effect, stopsRun }) => ({
+	return options.map(({ label, effect, stopsRun, closed }) => ({
 		label,
 		...(effect?.trim() ? { effect } : {}),
-		...(stopsRun ? { stopsRun: true } : {})
+		...(stopsRun ? { stopsRun: true } : {}),
+		...(closed ? { closed: true } : {})
 	}));
 }
 
@@ -162,6 +171,12 @@ const stopsRun = (q: QuestionRow, option: number): boolean =>
 
 function validAnswer(q: QuestionRow, answer: Answer): Answer {
 	if ('text' in answer) {
+		if ((JSON.parse(q.options) as QuestionOption[]).some((o) => o.closed))
+			throw new DomainError(
+				'invalid_answer',
+				`Frage ${q.id} nimmt keine eigene Antwort an.`,
+				'Wähle eine der Optionen.'
+			);
 		if (!answer.text.trim())
 			throw new DomainError(
 				'invalid_answer',

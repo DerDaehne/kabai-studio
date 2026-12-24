@@ -230,6 +230,14 @@ describe('the Takt page', () => {
 		expect(card).not.toContain('Welcher Port?');
 	});
 
+	it('offers no own answer where the question takes none', async () => {
+		asks(project('Zu'), 'Weiter?', [{ label: 'Ja', closed: true }, { label: 'Nein' }]);
+		const shownText = text(html((await loaded()).data));
+
+		expect(shownText).toContain('Nein');
+		expect(shownText).not.toContain('Eigene Antwort');
+	});
+
 	it('under a project focus shows only that project and names the hidden questions in one line', async () => {
 		const studio = project('Studio');
 		const web = project('Webseite');
