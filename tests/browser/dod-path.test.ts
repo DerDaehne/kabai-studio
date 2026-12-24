@@ -126,6 +126,8 @@ test('the whole product works keyboard-only end to end: a new project and ticket
 	fakeModel.reply({
 		call: { name: 'request_human', args: { question: QUESTION, options: [{ label: 'Jetzt' }] } }
 	});
+	// a picked profile works one run only, so the next start picks it again
+	await page.getByLabel('Agent-Profil').selectOption(String(chosenId));
 	await runCommand(page, `Starten mit „${chosenName}“`);
 	const askingRunId = await askAndAnswerQuestion(page, db, ticket, fakeModel);
 
@@ -319,6 +321,8 @@ test.describe('on a phone', () => {
 		});
 		expect(await pageOverflowPx(page)).toBeLessThanOrEqual(0);
 
+		// a picked profile works one run only, so the next start picks it again
+		await page.getByLabel('Agent-Profil').selectOption(String(chosenId));
 		const askingRunId = await askAndAnswerQuestionByTap(page, db, ticket, fakeModel);
 		expect(await pageOverflowPx(page)).toBeLessThanOrEqual(0);
 

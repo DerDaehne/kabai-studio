@@ -240,7 +240,7 @@ test('a project with a workspace to choose keeps one filled button', async ({ pa
 	db.exec("UPDATE projects SET machine = 'main-action-box', workspace = 'site' WHERE key = 'WEB'");
 	try {
 		await open(page, '/p/WEB');
-		await expect(page.getByRole('button', { name: 'Speichern' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Workspace speichern' })).toBeVisible();
 		await expectFilled(page, 'Ticket anlegen');
 	} finally {
 		db.exec('UPDATE projects SET machine = NULL, workspace = NULL');
