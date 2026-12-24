@@ -63,6 +63,7 @@
 	const planId = $props.id();
 	let startForm: HTMLFormElement | undefined = $state();
 	let stopForm: HTMLFormElement | undefined = $state();
+	let viewLink: HTMLAnchorElement | undefined = $state();
 	/** The run the open confirmation would cancel. */
 	let stopping = $state<RunTab>();
 	/** The run the open confirmation would pause. */
@@ -97,7 +98,7 @@
 		const viewed = start.openRun;
 		return bindKeys({
 			stopRun: target ? () => (stopping = target) : undefined,
-			view: viewed ? () => void goto(runViewHref(viewed)) : undefined
+			view: viewed ? () => void (startsHeld() || goto(runViewHref(viewed))) : undefined
 		});
 	});
 
@@ -131,7 +132,10 @@
 <section class="runs" aria-label={t('runs.region')}>
 	{#if start.openRun}
 		<div class="rk-actions">
-			<a class="rk-btn" href={runViewHref(start.openRun)}>{t('runs.view')} <Kbd key="s" /></a>
+			<a class="rk-btn" bind:this={viewLink} href={runViewHref(start.openRun)}>
+				{t('runs.view')}
+				<Kbd key="s" />
+			</a>
 		</div>
 	{:else if start.profiles.length}
 		<form
@@ -145,10 +149,14 @@
 				if (picked === undefined) formData.delete('profileId');
 				return async ({ result, update }) =>
 					showOutcome(result, async () => {
+						const hadFocus = startForm?.contains(document.activeElement);
 						await update();
 						// a refusal means the page is out of date
-						if (result.type === 'failure') await invalidateAll();
-						else picked = undefined;
+						if (result.type === 'failure') return invalidateAll();
+						picked = undefined;
+						await tick();
+						// the form that held the focus is gone now
+						if (hadFocus) viewLink?.focus();
 					});
 			}}
 		>

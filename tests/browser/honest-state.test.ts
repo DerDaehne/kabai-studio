@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
 import { requestHuman } from '../../src/lib/server/domain/questions.ts';
 import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
 import { createTicket, deleteTicket } from '../../src/lib/server/domain/board.ts';
+import { haltRuns, releaseHalt } from '../../src/lib/server/domain/halt.ts';
 import { expect, intoWorkStep, open, secondProject, test } from './fixtures.ts';
 
 const HUMAN: Actor = { kind: 'user' };
@@ -20,6 +21,37 @@ function runningRun(db: DatabaseSync, ticketId: number): number {
 	const run = createRun(db, HUMAN, { ticketId, profileId }).id;
 	startRun(db, HUMAN, run);
 	return run;
+}
+
+function anyProfile(db: DatabaseSync) {
+	createProfile(db, HUMAN, {
+		name: `Start agent ${Date.now()}`,
+		executor: 'builtin',
+		provider: 'openai-compatible',
+		base_url: 'http://127.0.0.1:1',
+		model: 'fake'
+	});
+}
+
+/** A started run stays queued in here: without a model it would fail at once and offer the start again. */
+async function whileRunsAreHeld(db: DatabaseSync, use: () => Promise<void>): Promise<void> {
+	haltRuns(db, HUMAN);
+	try {
+		await use();
+	} finally {
+		releaseHalt(db, HUMAN);
+	}
+}
+
+/** Keys act on the selected row, and other suites leave rows behind. */
+async function selectByKeyboard(page: Page, row: Locator): Promise<void> {
+	await page.keyboard.press('g');
+	await page.keyboard.press('g');
+	for (let step = 0; step < 50; step++) {
+		if ((await row.getAttribute('aria-current')) === 'true') return;
+		await page.keyboard.press('j');
+	}
+	throw new Error('The row was not reached with j.');
 }
 
 function askingRun(db: DatabaseSync, ticketId: number): number {
@@ -123,4 +155,97 @@ test('a ticket with a run offers to view it on the board, by s, and on its page'
 	await expect(page.getByRole('listbox').getByRole('option').first()).toContainText(':ansehen');
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(target);
+});
+
+for (const [ending, state] of [
+	['a failed run', 'failed'],
+	['a run that ended without finishing its step', 'succeeded']
+] as const)
+	test(`after ${ending} the overview does not claim that nothing waits for you`, async ({
+		page,
+		db,
+		seedTicket
+	}) => {
+		const ticket = seedTicket(`Left over after ${state}`);
+		finishRun(db, HUMAN, runningRun(db, ticket.id), { state, error: 'broke' });
+		await open(page, '/board');
+		await expect(page.getByRole('main')).toContainText('Wartet auf dich');
+
+		await open(page, '/');
+
+		await expect(sentence(page)).toHaveText('ruhig, keine Frage offen');
+		await expect(page.getByRole('main')).not.toContainText(/nichts wartet|wartet nichts/i);
+		if (state === 'succeeded')
+			await expect(page.getByRole('main')).toContainText('Gerade ist nichts los.');
+	});
+
+test('the queue is headed as what is up next, not with the word for waiting on you', async ({
+	page
+}) => {
+	await open(page, '/');
+
+	const status = page.getByRole('region', { name: 'status', exact: true });
+	await expect(status.getByRole('heading', { name: 'als nächstes', exact: true })).toBeVisible();
+	await expect(status).toContainText('Kein Durchlauf steht an.');
+});
+
+test('starting by keyboard on the ticket page leaves the focus on what replaced the button', async ({
+	page,
+	db,
+	seedTicket
+}) => {
+	await whileRunsAreHeld(db, async () => {
+		anyProfile(db);
+		await open(page, seedTicket('Start and stay').path);
+		const region = page.getByRole('region', { name: 'Durchläufe', exact: true });
+		await region.getByRole('button', { name: /^Starten/ }).focus();
+
+		await page.keyboard.press('Enter');
+
+		await expect(region.getByRole('link', { name: /^ansehen/ })).toBeFocused();
+	});
+});
+
+test('holding s on the board starts once and stays on the board', async ({
+	page,
+	db,
+	seedTicket
+}) => {
+	await whileRunsAreHeld(db, async () => {
+		anyProfile(db);
+		const ticket = seedTicket('Hold the key');
+		await open(page, '/board');
+		const row = page.locator('[data-ticket]:not([inert])', { hasText: 'Hold the key' });
+		await selectByKeyboard(page, row);
+		await page.keyboard.down('s');
+		await expect(row.getByRole('button', { name: /^ansehen/ })).toBeVisible();
+
+		// a second down without an up in between is what the held key sends
+		await page.keyboard.down('s');
+		await page.waitForTimeout(500);
+		await page.keyboard.up('s');
+
+		await expect(page).toHaveURL('/board');
+		const { runs } = db
+			.prepare('SELECT count(*) AS runs FROM runs WHERE ticket_id = ?')
+			.get(ticket.id) as { runs: number };
+		expect(runs).toBe(1);
+	});
+});
+
+test('a repeated s on the ticket page does not jump to the run', async ({
+	page,
+	db,
+	seedTicket
+}) => {
+	const ticket = seedTicket('Repeat on the page');
+	const run = runningRun(db, ticket.id);
+	await open(page, ticket.path);
+
+	await page.locator('body').dispatchEvent('keydown', { key: 's', repeat: true });
+	await page.waitForTimeout(500);
+
+	await expect(page).toHaveURL(ticket.path);
+	await page.keyboard.press('s');
+	await expect(page).toHaveURL(`${ticket.path}?run=${run}&facet=spur`);
 });

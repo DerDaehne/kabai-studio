@@ -865,8 +865,6 @@
 			min-height: 0;
 		}
 	}
-	@media (min-width: 1920px) {
-	}
 	@media (min-width: 2400px) {
 		.start {
 			--tile-unit: 170px;

@@ -26,18 +26,12 @@ describe('agentCounts', () => {
 
 describe('the overview sentence', () => {
 	it.each([
-		[0, 0, null, 'ruhig, nichts wartet auf dich', 'quiet, nothing is waiting for you'],
-		[1, 0, null, '1 arbeitet, nichts wartet auf dich', '1 working, nothing is waiting for you'],
+		[0, 0, null, 'ruhig, keine Frage offen', 'quiet, no open question'],
+		[1, 0, null, '1 arbeitet, keine Frage offen', '1 working, no open question'],
 		[0, 1, null, '1 wartet auf dich', '1 waiting for you'],
 		[2, 1, null, '2 arbeiten, 1 wartet auf dich', '2 working, 1 waiting for you'],
 		[1, 2, null, '1 arbeitet, 2 warten auf dich', '1 working, 2 waiting for you'],
-		[
-			0,
-			0,
-			'stop',
-			'alles gestoppt, nichts wartet auf dich',
-			'everything stopped, nothing is waiting for you'
-		],
+		[0, 0, 'stop', 'alles gestoppt, keine Frage offen', 'everything stopped, no open question'],
 		[0, 1, 'pause', 'alles angehalten, 1 wartet auf dich', 'everything paused, 1 waiting for you']
 	] as const)('reads %i working, %i waiting, halt %s', (working, waiting, halt, de, en) => {
 		expect(overviewSentence(counts(working, waiting), halt)).toBe(de);

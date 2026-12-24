@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { startsHeld } from '#lib/start-hold.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/i18n/t.ts';
@@ -243,7 +244,11 @@
 	function viewRun(row: BoardTicket) {
 		const run = runToView(row);
 		if (run === null) return undefined;
-		return () => void goto(ticketHref(row.project.code, row.number, { run, facet: 'spur' }));
+		return () => {
+			// a held s that just started the run must not jump on to it
+			if (!startsHeld())
+				void goto(ticketHref(row.project.code, row.number, { run, facet: 'spur' }));
+		};
 	}
 
 	function rowKeys(row: BoardTicket): KeyHandlers {
