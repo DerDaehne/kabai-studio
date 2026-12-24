@@ -1,6 +1,7 @@
 // A coding agent for tests: speaks just enough of the Agent Client Protocol on stdio and does what its prompt says, one
 // command per line. Plain Node, no SDK; it is not part of the image.
 //
+// on <step> <command> (only in that step) · tool <name> <json> (a studio tool over MCP)
 // write <file> <text> · commit <message> · env <file> · mcp · say <text> · partial <text> (no line end) · garbage
 // stderr <text> · flood <bytes> · deep (a message nested too deeply) · pump <count> (messages of 100 KB, counted in the file "pumped") · deaf (stop reading)
 // child · detached (start a process that stays) · ignore-sigterm · wait <ms> · exit <code> · hang (never answer)
@@ -29,15 +30,25 @@ const say = (text: string) =>
 	});
 
 let mcp: McpServer | undefined;
+let step: string | undefined;
 
-async function callMcp() {
+function callMcp(method: string, params?: object) {
 	const headers = Object.fromEntries(mcp!.headers.map(({ name, value }) => [name, value]));
-	const response = await fetch(mcp!.url, {
+	return fetch(mcp!.url, {
 		method: 'POST',
-		headers: { ...headers, 'content-type': 'application/json' },
-		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' })
+		headers: {
+			...headers,
+			'content-type': 'application/json',
+			accept: 'application/json, text/event-stream'
+		},
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
 	});
-	say(`mcp ${response.status}\n`);
+}
+
+async function callTool(argument: string) {
+	const [name, ...json] = argument.split(' ');
+	const response = await callMcp('tools/call', { name, arguments: JSON.parse(json.join(' ')) });
+	say(`${name} ${await response.text()}\n`);
 }
 
 function startChild(detached: boolean) {
@@ -48,7 +59,17 @@ function startChild(detached: boolean) {
 	say(`${detached ? 'detached' : 'child'} ${child.pid}\n`);
 }
 
+async function run(line: string) {
+	const [name, ...rest] = line.split(' ');
+	await commands[name]?.(rest.join(' '));
+}
+
 const commands: Record<string, (argument: string) => unknown> = {
+	on: (argument) => {
+		const [only, ...command] = argument.split(' ');
+		return only === step ? run(command.join(' ')) : undefined;
+	},
+	tool: callTool,
 	write: (argument) => {
 		const [file, ...text] = argument.split(' ');
 		writeFileSync(file, text.join(' '));
@@ -58,7 +79,7 @@ const commands: Record<string, (argument: string) => unknown> = {
 		execFileSync('git', ['commit', '-qm', message]);
 	},
 	env: (file) => writeFileSync(file, JSON.stringify(process.env)),
-	mcp: callMcp,
+	mcp: async () => say(`mcp ${(await callMcp('initialize')).status}\n`),
 	say: (text) => say(`${text}\n`),
 	partial: say,
 	stderr: (text) => process.stderr.write(`${text}\n`),
@@ -87,10 +108,8 @@ const commands: Record<string, (argument: string) => unknown> = {
 };
 
 async function prompt(text: string) {
-	for (const line of text.split('\n')) {
-		const [name, ...rest] = line.split(' ');
-		await commands[name]?.(rest.join(' '));
-	}
+	step = /^## Step: (\S+)/m.exec(text)?.[1];
+	for (const line of text.split('\n')) await run(line);
 }
 
 async function answer({ id, method, params }: Message) {

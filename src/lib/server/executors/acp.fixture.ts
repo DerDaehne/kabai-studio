@@ -2,7 +2,7 @@
 // in-memory SDK agent on the other, so that only the agent process is missing.
 import * as acp from '@agentclientprotocol/sdk';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -180,12 +180,14 @@ export class FakeMachine {
 export type World = Awaited<ReturnType<typeof acpWorld>>;
 type Db = ReturnType<typeof openDb>;
 
-async function serveMachines(db: Db) {
+/** Studio's HTTP server on loopback: the /runner channel, and whatever `onRequest` answers. */
+export async function serveMachines(db: Db, onRequest?: RequestListener) {
 	const channel = installRunnerChannel(db);
-	const server: Server = createServer().on('upgrade', channel.handleUpgrade);
+	const server: Server = createServer(onRequest).on('upgrade', channel.handleUpgrade);
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const close = async () => {
 		channel.close();
+		server.closeAllConnections();
 		await new Promise((resolve) => server.close(resolve));
 	};
 	return { port: (server.address() as AddressInfo).port, close };
