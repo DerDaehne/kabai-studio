@@ -21,6 +21,8 @@
 #    A hit never shows the pattern text, only its file/line or commit plus a 1-based pattern
 #    number (stable as long as the file is unchanged).
 #    Without the file this part passes with a notice (see .privacy-patterns.example).
+#    The bare network address 192.168.0.0 passes in file contents: it names the range every home
+#    router uses, not a machine. Every other address of that range is still checked.
 #    Known limit: merge commits are not checked (diff-tree returns nothing for them without
 #    -m/--cc) — acceptable because the ruleset on main enforces a linear history, so merges
 #    never land there.
@@ -97,6 +99,11 @@ german_in_messages() {
 			echo "${sha:0:7}"
 		fi
 	done
+}
+
+# Content for the privacy scan without the generic network address (see the header); line numbers stay.
+without_generic_network() {
+	LC_ALL=C sed -E 's/(^|[^0-9.])192\.168\.0\.0([^0-9.]|$)/\1\2/g'
 }
 
 report() {
@@ -209,7 +216,7 @@ else
 				hit=1
 			fi
 			[ -f "$file" ] || continue
-			if grep_out=$(grep -nEai -- "$pattern" "$file" 2>/dev/null | tr -d '\0'); then
+			if grep_out=$(without_generic_network <"$file" | grep -nEai -- "$pattern" 2>/dev/null | tr -d '\0'); then
 				while IFS= read -r hitline; do
 					echo "Match for pattern #$pattern_index in $file:${hitline%%:*} — $CONTENT_HINT" >&2
 					hit=1
@@ -219,9 +226,7 @@ else
 
 		# Every unpushed commit on its own: file name AND content of the files changed IN THIS
 		# commit (not only the net diff over all commits), plus message, author and committer.
-		# -h and one call per file: git grep would otherwise print "<sha>:<file>:<line>:<content>",
-		# which is ambiguous for file names containing ":" and repeats long lines; this way only
-		# "<line>" is left, and file and commit are known from the loop.
+		# One call per file: only "<line>" is needed, file and commit are known from the loop.
 		for sha in "${unpushed_shas[@]}"; do
 			mapfile -d '' -t commit_files < <(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r -z --diff-filter=d "$sha")
 			for file in "${commit_files[@]}"; do
@@ -229,7 +234,7 @@ else
 					echo "Match for pattern #$pattern_index in file name $file (commit ${sha:0:7}) — $PATH_HINT" >&2
 					hit=1
 				fi
-				if grep_out=$(git -c core.quotePath=false grep -n -a -i -h -E -e "$pattern" "$sha" -- "$file" 2>/dev/null | tr -d '\0'); then
+				if grep_out=$(git show "$sha:$file" 2>/dev/null | without_generic_network | grep -nEai -- "$pattern" 2>/dev/null | tr -d '\0'); then
 					while IFS= read -r hitline; do
 						echo "Match for pattern #$pattern_index in commit ${sha:0:7}, $file:${hitline%%:*} — $CONTENT_HINT" >&2
 						hit=1

@@ -194,6 +194,29 @@ git -C "$work" add ok.txt
 check "invalid regex is reported, not silently skipped" 1 "Invalid regex"
 check_absent "invalid regex: output never contains the pattern text" 1 "foo("
 
+# --- the generic network address of home routers passes, every other address of the range does not ---
+
+reset_work
+printf '192[.]168[.]\n' >"$work/.privacy-patterns"
+echo "subnet('192.168.0.0', 16)" >"$work/range.txt"
+git -C "$work" add range.txt
+check "generic network address passes in the working tree" 0 "Privacy scan: no matches"
+commit_as probe probe@example.invalid "add a range"
+check "generic network address passes in a commit" 0 "Privacy scan: no matches"
+
+reset_work
+printf '192[.]168[.]\n' >"$work/.privacy-patterns"
+# put together here, so that this file holds no address of the range itself
+{
+	printf 'subnet 192.168.0.0 and host %s.%s.0.7\n' 192 168
+	printf 'host %s.%s.0.01\n' 192 168
+} >"$work/host.txt"
+git -C "$work" add host.txt
+check "a host next to the generic address is still found" 1 "host.txt:1"
+check "a longer last part is not the generic address" 1 "host.txt:2"
+commit_as probe probe@example.invalid "add a host"
+check "a host of the range is still found in a commit" 1 ", host.txt:2"
+
 # --- worktree: the main checkout's pattern file is used in place, never copied or symlinked ---
 
 reset_work
