@@ -601,7 +601,7 @@ export const en = {
 		'The agent stops at once. This cannot be undone — for another attempt you start a new run.',
 	'start.stop.keep': 'Let it run',
 	'start.staffingChanged':
-		'Who works has changed. Nothing has started: check who works now, then start again.',
+		'Who works has changed. Nothing has started: check who would work now, then press again.',
 	'start.stop.confirm': 'Cancel run (y)',
 	'worker.onMachine': 'on {machine}',
 	'runs.onlyThisRun': 'Your pick counts for this run only.',

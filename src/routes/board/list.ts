@@ -137,6 +137,12 @@ export function sideJump(starts: number[], index: number, forward: boolean, coun
 
 export const canStart = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'open' || column.phase === 'work';
+/** Whether the row itself says who its start puts to work: it has a start button and somebody to name. */
+export const showsStartLine = ({ column, reason, run, next }: BoardTicket) =>
+	canStart({ column }) &&
+	reason.kind !== 'question' &&
+	!['queued', 'running', 'waiting_approval'].includes(run?.state ?? '') &&
+	Boolean(next?.length);
 export const canAccept = ({ column }: BoardTicket) => column.phase === 'acceptance';
 export const canGiveBack = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'acceptance' || column.phase === 'done';

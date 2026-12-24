@@ -118,7 +118,7 @@ export class StaffingChanged extends DomainError {
 		super(
 			'staffing_changed',
 			`Die Besetzung hat sich geändert, jetzt ${names ? `arbeiten ${names}` : 'gibt es kein Profil'}. Nichts ist gestartet.`,
-			'Sieh dir an, wer jetzt arbeitet, und starte dann noch einmal.'
+			'Sieh dir an, wer jetzt arbeiten würde, und starte dann noch einmal.'
 		);
 		this.plan = plan;
 	}

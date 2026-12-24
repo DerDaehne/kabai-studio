@@ -62,6 +62,12 @@ it('names who a start puts to work and who goes on, outside the closed select', 
 	);
 });
 
+it('starts the sentence below the select with a name or with the hint, never with a full stop', () => {
+	const body = html({ start: { profiles: profiles.profiles, chain: [] } });
+	expect(text(body)).toContain('Die Auswahl gilt nur für diesen Durchlauf.');
+	expect(text(body)).not.toContain('. Die Auswahl');
+});
+
 it('leads to creating a profile instead of a start without any profile', () => {
 	const body = html({ start: { profiles: [], chain: [] } });
 	expect(text(body)).toContain('Noch kein Agent-Profil');

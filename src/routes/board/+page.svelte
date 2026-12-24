@@ -35,6 +35,7 @@
 		canAccept,
 		canGiveBack,
 		canStart,
+		showsStartLine,
 		groupJump,
 		sideJump,
 		stepped,
@@ -383,7 +384,10 @@
 									data-ticket={row.id}
 									tabindex="-1"
 									aria-current={row === current ? 'true' : undefined}
-									aria-describedby={row.next?.length ? `starts-${row.id}` : undefined}
+									aria-describedby={showsStartLine(row) ||
+									(editor.givingBack === row.id && row.next?.length)
+										? `starts-${row.id}`
+										: undefined}
 									in:receive={{ key: row.id }}
 									out:send={{ key: row.id }}
 									animate:flip={{ duration: glide }}

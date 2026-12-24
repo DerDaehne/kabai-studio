@@ -12,7 +12,7 @@
 	import { planText } from '#lib/worker-text.ts';
 	import { escapeTo, focusField } from './field';
 	import type { RowEditor } from './row-flows.svelte';
-	import { canAccept, canGiveBack, canStart, type BoardTicket } from './list';
+	import { canAccept, canGiveBack, canStart, showsStartLine, type BoardTicket } from './list';
 
 	type Props = {
 		row: BoardTicket;
@@ -24,11 +24,9 @@
 	let { row, flow, editor, leadingForm }: Props = $props();
 
 	const startsNow = $derived(canStart(row) && row.reason.kind !== 'question');
-	/** A ticket with a run at work has nothing to start. */
-	const busy = $derived(['queued', 'running', 'waiting_approval'].includes(row.run?.state ?? ''));
 	/** Who the row's start or give back puts to work; shown before either can be pressed. */
 	const startsWith = $derived(planText('board.startsWith', row.next ?? []));
-	const startLine = $derived(startsNow && !busy && startsWith);
+	const startLine = $derived(showsStartLine(row) && startsWith);
 	const planId = $derived(`starts-${row.id}`);
 
 	const renaming = $derived(editor.renaming === row.id);

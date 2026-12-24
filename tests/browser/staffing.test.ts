@@ -4,7 +4,12 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import * as board from '../../src/lib/server/domain/board.ts';
 import type { Actor } from '../../src/lib/server/domain/core.ts';
-import { createProfile, deleteProfile, setWorkspace } from '../../src/lib/server/domain/runs.ts';
+import {
+	createProfile,
+	createRun,
+	deleteProfile,
+	setWorkspace
+} from '../../src/lib/server/domain/runs.ts';
 import { expect, open, test, waitForTransitionsEnd } from './fixtures.ts';
 import { pageOverflowX } from './widths.ts';
 
@@ -170,7 +175,7 @@ test('s on a board that is out of date starts nothing and names who would work n
 		await page.keyboard.press('s');
 
 		await expect(row(page, planning).getByRole('alert')).toContainText(
-			`Die Besetzung hat sich geändert. Nichts ist gestartet: Sieh dir an, wer jetzt arbeitet, und starte noch einmal. Startet mit Wolke ${project.id} · online`
+			`Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal. Startet mit Wolke ${project.id} · online`
 		);
 		expect(project.startedBy(planning)).toBeUndefined();
 
@@ -275,7 +280,7 @@ test('a ticket page that is out of date starts nothing and then names the new wo
 		await page.getByRole('button', { name: /^Starten/ }).click();
 
 		await expect(page.getByRole('alert').filter({ hasText: 'Besetzung' })).toContainText(
-			`Die Besetzung hat sich geändert. Nichts ist gestartet: Sieh dir an, wer jetzt arbeitet, und starte noch einmal. Startet mit Wolke ${project.id} · online`
+			`Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal. Startet mit Wolke ${project.id} · online`
 		);
 		await expect(page.getByLabel('Agent-Profil')).toHaveValue(String(project.cloud));
 		await expect(page.getByText(/Die Auswahl gilt nur/)).toContainText(

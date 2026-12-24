@@ -619,7 +619,7 @@ export const de: Catalogue = {
 		'Der Agent bricht sofort ab. Das lässt sich nicht rückgängig machen — für einen neuen Versuch startest du einen neuen Durchlauf.',
 	'start.stop.keep': 'Weiterlaufen lassen',
 	'start.staffingChanged':
-		'Die Besetzung hat sich geändert. Nichts ist gestartet: Sieh dir an, wer jetzt arbeitet, und starte noch einmal.',
+		'Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal.',
 	'start.stop.confirm': 'Durchlauf abbrechen (y)',
 	'worker.onMachine': 'auf {machine}',
 	'runs.onlyThisRun': 'Die Auswahl gilt nur für diesen Durchlauf.',

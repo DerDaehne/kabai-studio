@@ -405,6 +405,16 @@ describe('the board view', () => {
 		expect(text(markup)).toMatch(/Mit Durchlauf Offen · .* wartet · newest-run/);
 	});
 
+	it('describes a row only by a line that is on the page', async () => {
+		queuedRun('Läuft schon');
+		const { data } = await loaded();
+		const markup = html({ ...data, live: live() });
+		const described = [...markup.matchAll(/<li[^>]*aria-describedby="([^"]+)"/g)];
+
+		expect(described.length).toBeGreaterThan(0);
+		for (const [, id] of described) expect(markup).toContain(`id="${id}"`);
+	});
+
 	it('shows "Noch kein Ticket" with the hint on o while a project has no tickets', () => {
 		const markup = text(html({ tickets: [], live: live() }));
 		expect(markup).toContain('Noch kein Ticket');

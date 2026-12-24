@@ -161,7 +161,9 @@
 			>
 				{t('runs.start')}
 			</Button>
-			<p class="plan" id={planId}>{planText('board.startsWith', plan)}. {t('runs.onlyThisRun')}</p>
+			<p class="plan" id={planId}>
+				{[planText('board.startsWith', plan), t('runs.onlyThisRun')].filter(Boolean).join('. ')}
+			</p>
 		</form>
 		{@render formError('start')}
 	{:else}
