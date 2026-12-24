@@ -84,11 +84,22 @@ const ENDINGS = new Map<string, 'end_turn' | 'turn_limit'>([
 	['end_turn', 'end_turn'],
 	['max_turn_requests', 'turn_limit']
 ]);
-// studio did not cancel, so `cancelled` is an error of the agent
+// studio did not cancel, so `cancelled` is an error of the agent, unless it follows a refusal
 const FAILED_STOPS = new Map([
 	['refusal', 'agent_refusal'],
 	['max_tokens', 'agent_output_limit']
 ]);
+
+const MAX_REFUSED_ACTION = 200;
+/** The agent's own words for what it wanted to do, as one short line. */
+const namedAction = ({ title, kind }: ApprovalRequest) =>
+	(title.replace(/\s+/g, ' ').trim() || kind).slice(0, MAX_REFUSED_ACTION);
+
+/** Whether the agent goes on with something else, so that a refusal no longer explains how it ends. */
+const movesOn = (update: acp.SessionUpdate, refusedCall: string) =>
+	update?.sessionUpdate === 'agent_message_chunk' ||
+	update?.sessionUpdate === 'agent_thought_chunk' ||
+	(update?.sessionUpdate === 'tool_call' && update.toolCallId !== refusedCall);
 
 const textBlock = (text: string): acp.ContentBlock => ({ type: 'text', text });
 
@@ -110,6 +121,8 @@ class AcpRun {
 	#session?: { agent: acp.ClientContext; sessionId: string };
 	/** Calls studio did not allow: they do not run, whatever the agent still says about them. */
 	readonly #refused = new Set<string>();
+	/** The last refusal, as long as the agent has not gone on after it. */
+	#lastRefusal?: { toolCallId: string; action: string };
 	#parking = false;
 	/** The run is over: nothing starts a timer anymore. */
 	#over = false;
@@ -267,6 +280,8 @@ class AcpRun {
 		if (this.#io.signal.aborted) return; // the run has ended: `emit` throws
 		try {
 			this.#turn.update(update);
+			if (this.#lastRefusal && movesOn(update, this.#lastRefusal.toolCallId))
+				this.#lastRefusal = undefined;
 			if (update?.sessionUpdate === 'tool_call' || update?.sessionUpdate === 'tool_call_update') {
 				this.#noteChange(update);
 				this.#followCall(update);
@@ -301,7 +316,10 @@ class AcpRun {
 			const inWorktree = this.#inWorktree.has(requestId) && namesEveryPath(toolCall);
 			const decision = await this.#decide(toolCall, { ...asked, inWorktree });
 			const answer = answerWith(decision, params.options);
-			this.#noteAnswer(toolCall.toolCallId, decision.startsWith('allow') && answer !== CANCELLED);
+			const runs = decision.startsWith('allow') && answer !== CANCELLED;
+			const { toolCallId } = toolCall;
+			this.#lastRefusal = runs ? undefined : { toolCallId, action: namedAction(asked) };
+			this.#noteAnswer(toolCallId, runs);
 			return answer;
 		} catch (err) {
 			this.#fail(err);
@@ -359,6 +377,9 @@ class AcpRun {
 			return { ending: 'parked', ...report };
 		const ending = ENDINGS.get(response.stopReason);
 		if (ending) return { ending, ...report };
+		// some agents end their turn as cancelled when studio refuses them
+		if (response.stopReason === 'cancelled' && this.#lastRefusal)
+			throw runFailure('action_refused', { action: this.#lastRefusal.action });
 		throw runFailure(FAILED_STOPS.get(response.stopReason) ?? 'agent_error');
 	}
 

@@ -4,7 +4,7 @@ import { INACTIVITY_LIMIT_MS } from '../../agents/model-catalog';
 import * as board from '../domain/board';
 import { answerQuestion, latestOpenQuestion } from '../domain/questions';
 import * as runs from '../domain/runs';
-import { catalogue } from '../../i18n';
+import { catalogue, translate } from '../../i18n';
 import { mcpEndpoint } from '../mcp';
 import { mask } from '../secrets';
 import { failureOf as shownFailure } from '../ticket-view';
@@ -1016,6 +1016,56 @@ describe('a run that ends without a result', () => {
 		await settled(id);
 
 		expect(failureOf(id).error).toMatch(new RegExp(`^\\[${code}\\] `));
+	});
+
+	/** An agent that asks for a file outside, is refused and ends its turn as cancelled, after `between`. */
+	const refusedThenCancelled =
+		(between: (turn: AgentTurn) => Promise<unknown> = async () => {}) =>
+		async (turn: AgentTurn) => {
+			await turn.ask(ask('a', { ...file('edit', '../list.ts'), title: '../list.ts' }));
+			await turn.update({ sessionUpdate: 'tool_call_update', toolCallId: 'a', status: 'failed' });
+			await between(turn);
+			return { stopReason: 'cancelled' };
+		};
+
+	it('names what studio refused when the agent then ends its turn as cancelled', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = refusedThenCancelled();
+
+		const id = world.start();
+		await settled(id);
+
+		const { error, comment } = failureOf(id);
+		expect(error).toMatch(/^\[action_refused\] .*„\.\.\/list\.ts“/);
+		expect(comment).toMatch(/Ausweg: Studio erlaubt/);
+		const english = translate('en', 'runs.end.action_refused', { action: '../list.ts' });
+		expect(english).toContain('“../list.ts”');
+		expect(translate('en', 'runs.end.action_refused.wayOut')).toContain('worktree');
+	});
+
+	it.each([
+		['writes on', { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ok' } }],
+		['calls another tool', { sessionUpdate: 'tool_call', toolCallId: 'b', title: 'ls' }]
+	])('keeps the agent error when the agent %s after the refusal', async (_name, update) => {
+		world = await acpWorld();
+		world.machine.script.prompt = refusedThenCancelled((turn) => turn.update(update));
+
+		const id = world.start();
+		await settled(id);
+
+		expect(failureOf(id).error).toMatch(/^\[agent_error\] /);
+	});
+
+	it('keeps the agent error when a later call was allowed', async () => {
+		world = await acpWorld();
+		world.machine.script.prompt = refusedThenCancelled((turn) =>
+			turn.ask(ask('b', file('read', 'src/list.ts')))
+		);
+
+		const id = world.start();
+		await settled(id);
+
+		expect(failureOf(id).error).toMatch(/^\[agent_error\] /);
 	});
 
 	it('takes max_turn_requests for the step limit', async () => {

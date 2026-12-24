@@ -255,6 +255,9 @@ export const en = {
 	'runs.end.agent_output_limit': 'The answer of the model reached its length limit.',
 	'runs.end.agent_output_limit.wayOut':
 		'Split the ticket into smaller ones or raise the output limit in the agent’s settings, then start a new run.',
+	'runs.end.action_refused': 'Studio did not allow the agent “{action}”. The agent then stopped.',
+	'runs.end.action_refused.wayOut':
+		'Studio allows reading only in the worktree, and changes only there in the implement step. Do the refused part yourself or change the ticket so the agent does not need it, then start the run again.',
 	'runs.end.agent_error': 'The agent reported an error.',
 	'runs.end.agent_error.wayOut':
 		'Check on the machine that the agent reaches its model and is signed in, then start the run again.',

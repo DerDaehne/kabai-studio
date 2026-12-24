@@ -259,6 +259,10 @@ export const de: Catalogue = {
 	'runs.end.agent_output_limit': 'Die Antwort des Modells hat die Längengrenze erreicht.',
 	'runs.end.agent_output_limit.wayOut':
 		'Teile das Ticket in kleinere oder erhöhe die Ausgabegrenze in den Einstellungen des Agents und starte einen neuen Durchlauf.',
+	'runs.end.action_refused':
+		'Studio hat dem Agent „{action}“ nicht erlaubt. Daraufhin hat er aufgehört.',
+	'runs.end.action_refused.wayOut':
+		'Studio erlaubt Lesen nur im Worktree und Ändern nur dort im Schritt Umsetzen. Erledige das Abgelehnte selbst oder ändere das Ticket so, dass der Agent es nicht braucht, und starte dann neu.',
 	'runs.end.agent_error': 'Der Agent hat einen Fehler gemeldet.',
 	'runs.end.agent_error.wayOut':
 		'Prüfe auf dem Rechner, ob der Agent sein Modell erreicht und angemeldet ist, und starte den Durchlauf erneut.',
