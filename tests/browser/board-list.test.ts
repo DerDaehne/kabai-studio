@@ -169,6 +169,7 @@ test('h, l and the arrows move between the Lagen, the focused row shows its ring
 		await expect(keyBar).toContainText(label);
 	await expect(keyBar).not.toContainText('Spalte weiter/zurück');
 	await page.keyboard.press('Escape');
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
 
 	await select(page, 'Walk: second open one');
 	const selectedIn = (name: string) => group(page, name).locator('[aria-current="true"]');
@@ -236,6 +237,7 @@ test('in the flow the keys move along the columns and the overview offers > and 
 		'Spalte weiter/zurück'
 	);
 	await page.keyboard.press('Escape');
+	await expect(page.locator('dialog[open]')).toHaveCount(0);
 
 	await expect(group(page, 'Backlog').locator('[data-ticket]')).toHaveText([
 		new RegExp(`${PROJECT.key}\\s*${first.ref}\\s*Sketch the onboarding`),

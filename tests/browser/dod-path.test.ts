@@ -47,7 +47,9 @@ const tabsOf = (page: Page) =>
  * Once a ticket has run tabs, their own row is meant to scroll sideways inside itself rather than widen the page
  * (`RunControl.svelte`'s `.tabs { overflow-x: auto }`), so only the page itself must stay within the viewport here.
  */
-function pageOverflowPx(page: Page): Promise<number> {
+/** Measured once the place rests: parts on their way in stand beside it for a moment, clipped. */
+async function pageOverflowPx(page: Page): Promise<number> {
+	await expect(page.locator('[data-rk-turn]')).toHaveCount(0);
 	return page.evaluate(() => document.querySelector('main')!.scrollWidth - innerWidth);
 }
 

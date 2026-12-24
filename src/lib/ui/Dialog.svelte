@@ -1,3 +1,13 @@
+<script lang="ts" module>
+	/** Resolves once no sheet is on its way out: until then the page behind it is inert and takes no focus. */
+	export async function sheetsGone(): Promise<void> {
+		const leaving = [...document.querySelectorAll('dialog[data-rk-phase="leaving"]')];
+		await Promise.all(
+			leaving.map((el) => new Promise((done) => el.addEventListener('close', done, { once: true })))
+		);
+	}
+</script>
+
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/t.ts';
