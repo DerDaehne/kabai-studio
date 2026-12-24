@@ -527,6 +527,9 @@ describe('coding agent', () => {
 			'evidence from the repository: a failing test or check with its output'
 		);
 		expect(system).toContain('Change no files and commit nothing.');
+		expect(system).toContain(
+			'Decide yourself and ask nobody for approval: end with finish_step, the human approves afterwards.'
+		);
 		expect(system).not.toContain('evidence you can give from the board');
 	});
 
@@ -571,6 +574,21 @@ describe('coding agent', () => {
 		const allowed = result.enum.map((value) => `"${value}"`);
 		expect(BASE_PROMPT.coding).toContain(
 			`result is ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}`
+		);
+	});
+
+	it('is told that only request_human reaches the human, not a question tool of its own', () => {
+		expect(BASE_PROMPT.coding).toContain(
+			'Only `request_human` reaches the human: nobody sees what you ask with a question tool of your own.'
+		);
+	});
+
+	it('is told how to reach studio tools that are not listed one by one', () => {
+		expect(BASE_PROMPT.coding).toContain(
+			'If the studio tools are not listed one by one, call them through your tool that runs other tools'
+		);
+		expect(BASE_PROMPT.coding).toContain(
+			'in opencode that is `execute` with the code `await tools.studio.complete_tasks({task_ids: [1]})`'
 		);
 	});
 

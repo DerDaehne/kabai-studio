@@ -120,6 +120,61 @@ describe('the values that are kept out of the error output', () => {
 	});
 });
 
+describe('the inline opencode config of an agent', () => {
+	const inline = (env: Record<string, string>, runnerEnv: Record<string, string> = {}) =>
+		agentEnvironment(
+			runnerEnv,
+			Object.keys(runnerEnv),
+			{ command: 'agent', args: [], env },
+			FALLBACK_IDENTITY
+		).OPENCODE_CONFIG_CONTENT;
+	const denied = { action: 'question', resource: '*', effect: 'deny' };
+	const allowed = { action: 'question', resource: '*', effect: 'allow' };
+
+	it('switches the question tool off when the owner sets none', () => {
+		expect(JSON.parse(inline({}))).toEqual({ permission: { question: 'deny' } });
+	});
+
+	it.each(['agent.env', 'the runner environment'])(
+		'keeps the model and rules set in %s and puts the denial last',
+		(source) => {
+			const own = {
+				OPENCODE_CONFIG_CONTENT: JSON.stringify({
+					model: 'mine/own-model',
+					permission: { question: 'allow', '*': 'allow', bash: 'ask' },
+					permissions: [allowed]
+				})
+			};
+
+			const config = JSON.parse(source === 'agent.env' ? inline(own) : inline({}, own));
+
+			expect(config.model).toBe('mine/own-model');
+			expect(Object.entries(config.permission)).toEqual([
+				['*', 'allow'],
+				['bash', 'ask'],
+				['question', 'deny']
+			]);
+			expect(config.permissions).toEqual([allowed, denied]);
+		}
+	);
+
+	it('keeps a single permission for everything and still denies the question tool', () => {
+		const config = JSON.parse(inline({ OPENCODE_CONFIG_CONTENT: '{"permission":"allow"}' }));
+
+		expect(Object.entries(config.permission)).toEqual([
+			['*', 'allow'],
+			['question', 'deny']
+		]);
+	});
+
+	it.each(['{"model":"mine/own-model", // comment\n}', 'null'])(
+		'passes on %j unchanged, which it cannot add to',
+		(text) => {
+			expect(inline({ OPENCODE_CONFIG_CONTENT: text })).toBe(text);
+		}
+	);
+});
+
 describe('error output that goes to studio', () => {
 	const clean = (raw: string) => cleanOutput(raw, (text) => text, []);
 

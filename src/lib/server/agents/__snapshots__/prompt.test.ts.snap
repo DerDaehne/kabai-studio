@@ -88,6 +88,8 @@ Call these studio tools with exactly these argument names:
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
 - \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
 - \`request_human\` {"question": "…", "options": [{"label": "…"}]}
+If the studio tools are not listed one by one, call them through your tool that runs other tools; in opencode that is \`execute\` with the code \`await tools.studio.complete_tasks({task_ids: [1]})\`.
+Only \`request_human\` reaches the human: nobody sees what you ask with a question tool of your own.
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 
@@ -120,7 +122,7 @@ Open: what is left or uncertain.
 Next: the next concrete step for whoever continues.
 
 ## Step: critique (4 of 5)
-Goal: Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check the changes on this branch against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence from the repository: a failing test or check with its output, or the file and line with a concrete input that contradicts a criterion, with the steps to repeat it; an opinion is not a finding. Change no files and commit nothing. Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.
+Goal: Do: act as a critic, not a reviewer. Try to refute that the ticket is done: check the changes on this branch against every acceptance criterion and look for bugs and security holes. Do not take the author at their word. A finding counts only with evidence from the repository: a failing test or check with its output, or the file and line with a concrete input that contradicts a criterion, with the steps to repeat it; an opinion is not a finding. Change no files and commit nothing. Decide yourself and ask nobody for approval: end with finish_step, the human approves afterwards. Deliver: a summary with each finding and its evidence, then a list of what you checked and what you could not check. Never write "ok": without findings write "Not refuted" and the list. Stop: finish_step with done if you could not refute it, with back and the findings if you could.
 Done when: your summary says what you did and what is open
 Then: a human approves the result
 Finish with finish_step: done, back (to implement), or blocked (your question)."
@@ -137,6 +139,8 @@ Call these studio tools with exactly these argument names:
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
 - \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
 - \`request_human\` {"question": "…", "options": [{"label": "…"}]}
+If the studio tools are not listed one by one, call them through your tool that runs other tools; in opencode that is \`execute\` with the code \`await tools.studio.complete_tasks({task_ids: [1]})\`.
+Only \`request_human\` reaches the human: nobody sees what you ask with a question tool of your own.
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 
@@ -186,6 +190,8 @@ Call these studio tools with exactly these argument names:
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
 - \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
 - \`request_human\` {"question": "…", "options": [{"label": "…"}]}
+If the studio tools are not listed one by one, call them through your tool that runs other tools; in opencode that is \`execute\` with the code \`await tools.studio.complete_tasks({task_ids: [1]})\`.
+Only \`request_human\` reaches the human: nobody sees what you ask with a question tool of your own.
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 
@@ -235,6 +241,8 @@ Call these studio tools with exactly these argument names:
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
 - \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
 - \`request_human\` {"question": "…", "options": [{"label": "…"}]}
+If the studio tools are not listed one by one, call them through your tool that runs other tools; in opencode that is \`execute\` with the code \`await tools.studio.complete_tasks({task_ids: [1]})\`.
+Only \`request_human\` reaches the human: nobody sees what you ask with a question tool of your own.
 You are a coding agent in a git worktree of the project's repository, on this ticket's own branch, with file tools and a shell. Read the repository in any step; change files only in the implement step, and only inside the worktree.
 Shell commands, network access and other actions may be refused. Do not work around a refusal: say in your handoff what was refused and what you therefore could not do or check. Claim only what you really ran, with its real result.
 

@@ -22,7 +22,9 @@ const CALL_FORMS = `Call these studio tools with exactly these argument names:
 - \`add_comment\` {"text": "…"}
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
 - \`update_ticket\` {"title": "…", "description": "…", "size": "S"}; send only what changes
-- \`request_human\` {"question": "…", "options": [{"label": "…"}]}`;
+- \`request_human\` {"question": "…", "options": [{"label": "…"}]}
+If the studio tools are not listed one by one, call them through your tool that runs other tools; in opencode that is \`execute\` with the code \`await tools.studio.complete_tasks({task_ids: [1]})\`.
+Only \`request_human\` reaches the human: nobody sees what you ask with a question tool of your own.`;
 
 const BOARD_ONLY = `Your tools act only on this board: ${STUDIO_TOOLS}.
 You have no file, shell or execution tool: nothing you write is saved to a file, and nothing is compiled, run or tested. Deliver code as a fenced block in a comment, marked "Unverified: not compiled, run or tested." Never claim that something was compiled, run or tested. If a task cannot be done without such a tool, ask the human with \`request_human\`.`;

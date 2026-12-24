@@ -38,6 +38,22 @@ function withoutRelativePaths(env: Record<string, string>): Record<string, strin
 	return absolute ? { ...rest, PATH: absolute } : rest;
 }
 
+/** opencode's own question tool reaches nobody here; whatever else the owner's inline config says stays. */
+function withoutQuestionTool(inline = '{}'): string {
+	try {
+		const config = JSON.parse(inline);
+		const { permission, permissions } = config;
+		const rules = typeof permission === 'string' ? { '*': permission } : { ...permission };
+		delete rules.question; // the last matching rule wins, so ours has to be added at the end
+		config.permission = { ...rules, question: 'deny' };
+		if (Array.isArray(permissions))
+			permissions.push({ action: 'question', resource: '*', effect: 'deny' });
+		return JSON.stringify(config);
+	} catch {
+		return inline; // not plain JSON: the owner's text is worth more than this switch
+	}
+}
+
 /** What every agent gets on top; nothing overrides it. */
 function forcedEnvironment(identity: Identity) {
 	return {
@@ -64,9 +80,10 @@ export function agentEnvironment(
 		const value = Object.hasOwn(runnerEnv, name) ? runnerEnv[name] : undefined;
 		return value === undefined ? [] : [[name, value]];
 	});
+	const own: Record<string, string> = { ...Object.fromEntries(allowed), ...agent.env };
 	return withoutRelativePaths({
-		...Object.fromEntries(allowed),
-		...agent.env,
+		...own,
+		OPENCODE_CONFIG_CONTENT: withoutQuestionTool(own.OPENCODE_CONFIG_CONTENT),
 		OPENCODE_SERVER_PASSWORD: randomBytes(32).toString('base64url'),
 		...forcedEnvironment(identity)
 	});

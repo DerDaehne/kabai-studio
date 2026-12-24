@@ -52,7 +52,7 @@ const CRITIQUE_ROLE = critiqueRole(
 const CODING_CRITIQUE_ROLE = critiqueRole(
 	'the changes on this branch',
 	'from the repository: a failing test or check with its output, or the file and line with a concrete input that contradicts a criterion, with the steps to repeat it',
-	' Change no files and commit nothing.'
+	' Change no files and commit nothing. Decide yourself and ask nobody for approval: end with finish_step, the human approves afterwards.'
 );
 const CODING_IMPLEMENT_ROLE =
 	"Do: carry out the task the ticket describes by changing files in the worktree, then run the project's checks. Do not refine: leave the description and the tasks as they are. Deliver: a commit on the current branch with the subject `<what> (<REF>)`, where <REF> is this ticket's reference, and the real result of each check in your handoff; then tick each task the result fulfils. Do not push, do not switch branches, do not use `git reset --hard` or `git clean`, and stop every process you started. Stop: finish_step with done once the work is committed. If you cannot commit, or cannot run a check a task needs, finish_step with blocked and say what was refused.";
