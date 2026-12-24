@@ -15,6 +15,7 @@
 	}: { workspace: { selected: string; choices: MachineChoices }; error?: string } = $props();
 
 	let selected = $state(untrack(() => workspace.selected));
+	const priceId = $props.id();
 </script>
 
 <section aria-labelledby="workspace">
@@ -30,18 +31,23 @@
 					if (result.type === 'success') toast(t('projects.workspace.saved'), 'success');
 				}}
 		>
-			<FormField
-				label={t('projects.workspace.label')}
-				hint={selected ? t('projects.workspace.unattended') : undefined}
-				{error}
-			>
+			<!-- not the field's hint: an error would take its place -->
+			<FormField label={t('projects.workspace.label')} {error}>
 				{#snippet children(attrs)}
-					<select {...attrs} name="workspace" bind:value={selected}>
+					<select
+						{...attrs}
+						aria-describedby={[attrs['aria-describedby'], selected && priceId]
+							.filter(Boolean)
+							.join(' ') || undefined}
+						name="workspace"
+						bind:value={selected}
+					>
 						<option value="">{t('projects.workspace.none')}</option>
 						{#each workspace.choices.options as option (choiceValue(option))}
 							<option value={choiceValue(option)}>{t('machineChoice.on', option)}</option>
 						{/each}
 					</select>
+					{#if selected}<p id={priceId} class="price">{t('projects.workspace.unattended')}</p>{/if}
 				{/snippet}
 			</FormField>
 			<Button type="submit">{t('projects.workspace.save')}</Button>
@@ -70,6 +76,10 @@
 	form :global(.rk-field) {
 		flex: 1 1 100%;
 		min-width: 0;
+	}
+	.price {
+		font-size: var(--rk-font-size-small);
+		color: var(--rk-text-contrast-high);
 	}
 	select {
 		min-width: 0;
