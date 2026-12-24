@@ -637,6 +637,7 @@ export const de: Catalogue = {
 	'start.staffingChanged':
 		'Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal.',
 	'start.stop.confirm': 'Durchlauf abbrechen (y)',
+	'worker.onlineAt': 'online ({host})',
 	'worker.onMachine': 'auf {machine}',
 	'runs.onlyThisRun': 'Die Auswahl gilt nur für diesen Durchlauf.',
 

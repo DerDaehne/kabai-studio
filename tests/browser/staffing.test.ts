@@ -111,8 +111,8 @@ test('every row says who its start puts to work, and the toast repeats it', asyn
 	const project = staffedProject(db);
 	project.staff({ model: project.cloud, coding: project.coder });
 	const [planning, building] = project.tickets;
-	const thinking = `Startet mit Wolke ${project.id} · online. Umsetzen: Coder ${project.id} · auf box`;
-	const implementing = `Startet mit Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online`;
+	const thinking = `Startet mit Wolke ${project.id} · online (api.anthropic.com). Umsetzen: Coder ${project.id} · auf box`;
+	const implementing = `Startet mit Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online (api.anthropic.com)`;
 	try {
 		await openFocusedBoard(page, project.name);
 		await expect(row(page, planning)).toContainText(thinking);
@@ -127,7 +127,7 @@ test('every row says who its start puts to work, and the toast repeats it', asyn
 
 		await expect(
 			page.getByText(
-				`${project.key}-1 gestartet. Es arbeitet Wolke ${project.id} · online. Umsetzen: Coder ${project.id} · auf box`
+				`${project.key}-1 gestartet. Es arbeitet Wolke ${project.id} · online (api.anthropic.com). Umsetzen: Coder ${project.id} · auf box`
 			)
 		).toBeVisible();
 	} finally {
@@ -149,7 +149,9 @@ test.describe('on a touch phone', () => {
 			await openFocusedBoard(page, project.name);
 			await expect(row(page, building)).not.toHaveAttribute('aria-current', 'true');
 			await expect(row(page, building).getByText(`Coder ${project.id}`)).toBeVisible();
-			await expect(row(page, building).getByText(`Wolke ${project.id} · online`)).toBeVisible();
+			await expect(
+				row(page, building).getByText(`Wolke ${project.id} · online (api.anthropic.com)`)
+			).toBeVisible();
 
 			await row(page, building)
 				.getByRole('button', { name: /^Starten/ })
@@ -178,7 +180,7 @@ test('s on a board that is out of date starts nothing and names who would work n
 		await page.keyboard.press('s');
 
 		await expect(row(page, planning).getByRole('alert')).toContainText(
-			`Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal. Startet mit Wolke ${project.id} · online`
+			`Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal. Startet mit Wolke ${project.id} · online (api.anthropic.com)`
 		);
 		expect(project.startedBy(planning)).toBeUndefined();
 
@@ -218,7 +220,7 @@ test('giving back names who works in the form and the toast, and refuses a chang
 
 		const changed = implementing.replace(
 			`Modell ${project.id} · lokal`,
-			`Wolke ${project.id} · online`
+			`Wolke ${project.id} · online (api.anthropic.com)`
 		);
 		await expect(comment).toHaveAccessibleDescription(changed);
 		await expect(row(page, building).getByRole('alert')).toBeVisible();
@@ -231,7 +233,7 @@ test('giving back names who works in the form and the toast, and refuses a chang
 
 		await expect(
 			page.getByText(
-				`${project.key}-2 zurückgegeben, der nächste Durchlauf startet. Es arbeitet Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online`
+				`${project.key}-2 zurückgegeben, der nächste Durchlauf startet. Es arbeitet Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online (api.anthropic.com)`
 			)
 		).toBeVisible();
 		expect(project.startedBy(building)).toBe(project.coder);
@@ -250,6 +252,7 @@ test('the ticket page says who starts and who goes on, also for a pick with a lo
 		name: long,
 		executor: 'builtin',
 		provider: 'openai-compatible',
+		base_url: 'http://127.0.0.1:1',
 		model: 'none'
 	}).id;
 	project.staff({ model: project.cloud, coding: project.coder });
@@ -259,7 +262,7 @@ test('the ticket page says who starts and who goes on, also for a pick with a lo
 		await page.getByLabel('Agent-Profil').selectOption(String(local));
 
 		const start = page.getByRole('button', { name: /^Starten/ });
-		const plan = `Startet mit ${long} · lokal. Umsetzen: Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online. Die Auswahl gilt nur für diesen Durchlauf.`;
+		const plan = `Startet mit ${long} · lokal. Umsetzen: Coder ${project.id} · auf box. Danach: Wolke ${project.id} · online (api.anthropic.com). Die Auswahl gilt nur für diesen Durchlauf.`;
 		await expect(page.getByText(plan)).toBeVisible();
 		await expect(start).toHaveAccessibleDescription(plan);
 		expect(await pageOverflowX(page)).toBeLessThanOrEqual(0);
@@ -283,11 +286,11 @@ test('a ticket page that is out of date starts nothing and then names the new wo
 		await page.getByRole('button', { name: /^Starten/ }).click();
 
 		await expect(page.getByRole('alert').filter({ hasText: 'Besetzung' })).toContainText(
-			`Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal. Startet mit Wolke ${project.id} · online`
+			`Die Besetzung hat sich geändert. Nichts ist gestartet: Schau, wer jetzt arbeiten würde, und drück dann noch einmal. Startet mit Wolke ${project.id} · online (api.anthropic.com)`
 		);
 		await expect(page.getByLabel('Agent-Profil')).toHaveValue(String(project.cloud));
 		await expect(page.getByText(/Die Auswahl gilt nur/)).toContainText(
-			`Wolke ${project.id} · online`
+			`Wolke ${project.id} · online (api.anthropic.com)`
 		);
 		expect(project.startedBy(planning)).toBeUndefined();
 	} finally {
@@ -361,7 +364,7 @@ test('right after a refusal, s and the start button start nothing until the new 
 		const sent = sentStarts(page);
 		await page.keyboard.press('s');
 		const refusal = row(page, planning).getByRole('alert');
-		await expect(refusal).toContainText(`Wolke ${project.id} · online`);
+		await expect(refusal).toContainText(`Wolke ${project.id} · online (api.anthropic.com)`);
 		await expect(row(page, planning)).toBeFocused();
 
 		for (const gap of [150, 150, 600]) {
@@ -646,7 +649,7 @@ test('who works is chosen on the project page with the keyboard and stays after 
 		await expect(page.getByLabel('Coding-Agent')).toHaveValue(String(project.coder));
 		await expect(page.getByLabel('Prüf-Profil')).toHaveValue('');
 		await expect(page.getByLabel('Prüf-Profil').locator('option:checked')).toHaveText(
-			`Automatisch: Wolke ${project.id} · online`
+			`Automatisch: Wolke ${project.id} · online (api.anthropic.com)`
 		);
 		await expect(page.locator('main .rk-btn--primary')).toHaveCount(1);
 	} finally {
@@ -665,7 +668,7 @@ test('an unsaved staffing choice survives saving the workspace and ends with sav
 		const model = page.getByLabel('Modell-Profil');
 		await model.selectOption(String(project.cloud));
 		await expect(model).toHaveAccessibleDescription(
-			new RegExp(`Arbeitet: Wolke ${project.id} · online$`)
+			new RegExp(`Arbeitet: Wolke ${project.id} · online \\(api\\.anthropic\\.com\\)$`)
 		);
 
 		const saved = page.waitForResponse((response) => response.url().includes('setWorkspace'));

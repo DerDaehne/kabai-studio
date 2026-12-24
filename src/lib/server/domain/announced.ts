@@ -3,6 +3,7 @@ import { translate, type Locale } from '../../i18n/index.ts';
 import { workerLabel, type PlannedWorker } from '#lib/worker.ts';
 import { appendComment, ticket, type Ticket } from './board';
 import { tx, type Actor } from './core';
+import { worksLocally } from './locality';
 import { collectShownAnswer, requestHuman } from './questions';
 import { getProfile, type Profile } from './runs';
 import { workerOf } from './staffing';
@@ -18,9 +19,7 @@ type HeldRun = { id: number; ticketId: number; profileId: number };
 const identityOf = (p: Profile & { id: number }) =>
 	JSON.stringify([p.id, p.executor, p.pool, p.provider, p.base_url, p.model, p.agent]);
 
-// ponytail: trusts the pool, which is what studio shows the human as „lokal“, and does not look behind base_url
-const isFreeLocal = (p: Profile) =>
-	p.executor === 'builtin' && p.pool === 'local' && p.provider === 'openai-compatible';
+const isFreeLocal = (p: Profile) => p.executor === 'builtin' && worksLocally(p);
 
 function record(db: DatabaseSync, runId: number, note: Note) {
 	db.prepare(
@@ -94,7 +93,8 @@ function ask(db: DatabaseSync, actor: Actor, t: Ticket, worker: string, language
 	requestHuman(db, actor, t.id, {
 		question: translate(language, 'announced.question', { worker }),
 		options: [
-			{ label: translate(language, 'announced.yes') },
+			// studio itself asks, so no agent would ever read an answer in the human's own words
+			{ label: translate(language, 'announced.yes'), closed: true },
 			{
 				label: translate(language, 'announced.no'),
 				effect: translate(language, 'announced.noEffect'),

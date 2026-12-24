@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { planFrom, shownKey, type PlannedWorker, type Worker } from '#lib/worker.ts';
+import { hostOf, worksLocally } from './locality';
 import { DomainError, tx, type Actor } from './core';
 import { getProfile, listProfiles, RUNNER_POOL_PREFIX, type Profile } from './runs';
 import { VARIANTS, type Step, type Variant } from './variants';
@@ -207,7 +208,10 @@ function assertFits(db: DatabaseSync, staff: ProjectStaff, role: StaffRole, id: 
 	);
 }
 
-export function workerOf({ name, executor, pool }: Profile): Worker {
+export function workerOf(profile: Profile): Worker {
+	const { name, executor, pool } = profile;
 	const machine = executor === 'acp' ? pool.slice(RUNNER_POOL_PREFIX.length) : null;
-	return { name, machine, local: pool === 'local' };
+	const local = worksLocally(profile);
+	const host = machine === null && !local ? hostOf(profile) : undefined;
+	return { name, machine, local, host };
 }

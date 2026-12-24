@@ -81,15 +81,17 @@ test('a saved staffing shows on an open board and ticket page without a reload',
 
 		await saveStaffing(await context.newPage(), project.key, project.cloud);
 
-		await expect(row).toContainText(`Wolke ${project.id} · online`);
-		await expect(page.getByRole('main')).toContainText(`Wolke ${project.id} · online`);
+		await expect(row).toContainText(`Wolke ${project.id} · online (api.anthropic.com)`);
+		await expect(page.getByRole('main')).toContainText(
+			`Wolke ${project.id} · online (api.anthropic.com)`
+		);
 	} finally {
 		project.cleanUp();
 	}
 });
 
 const questionFor = (project: ReturnType<typeof chainProject>) =>
-	`Jetzt wäre Modell ${project.id} · online dran.`;
+	`Jetzt wäre Modell ${project.id} · online (api.anthropic.com) dran.`;
 
 async function shoot(page: Page, name: string) {
 	expect(await pageOverflowX(page)).toBe(0);

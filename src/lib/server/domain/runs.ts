@@ -584,8 +584,8 @@ ORDER BY ${rank('r.priority')}, r.id LIMIT 1`;
 /**
  * Starts the most urgent queued run (oldest among equal priorities) whose pool and the global limit have room and whose not_before
  * has passed, or returns undefined — always while the kill switch is set. Selection and start share one write transaction, so concurrent runners never claim the same run or exceed a limit.
+ * `holds` may keep a queued run back before it starts: it ends as paused, waiting for the question `holds` asked.
  */
-/** `holds` may keep a queued run back before it starts: it ends as paused, waiting for the question `holds` asked. */
 export function claimRun(
 	db: DatabaseSync,
 	actor: Actor,

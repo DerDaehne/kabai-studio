@@ -447,7 +447,8 @@ describe('runStart', () => {
 			name,
 			executor: 'builtin',
 			provider: 'openai-compatible',
-			model: 'm'
+			model: 'm',
+			base_url: 'http://127.0.0.1:1'
 		}).id;
 
 	it('offers no profile and preselects none before the first profile exists', () => {

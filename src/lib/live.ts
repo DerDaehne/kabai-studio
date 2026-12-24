@@ -23,7 +23,7 @@ export type QueuedQuestion = {
 	/** ISO timestamp. */
 	askedAt: string;
 	question: string;
-	options: { label: string; effect?: string }[];
+	options: { label: string; effect?: string; closed?: boolean }[];
 };
 
 export type LiveRun = {

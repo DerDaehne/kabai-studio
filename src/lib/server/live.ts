@@ -3,6 +3,7 @@ import type { LiveRun, LiveState, ProjectRef, QueuedQuestion } from '#lib/live.t
 import type { ProjectPalette } from '#lib/ui/ProjectTag.svelte';
 import { OPEN_QUESTION } from './domain/core';
 import { haltKind } from './domain/halt';
+import { worksLocally } from './domain/locality';
 import { awaitsResume, type RunState } from './domain/runs';
 
 type ProjectRow = { id: number; key: string; name: string };
@@ -11,6 +12,8 @@ type RunRow = ProjectRow & {
 	state: RunState;
 	profile: string | null;
 	pool: string | null;
+	provider: string | null;
+	base_url: string | null;
 	ticket: string;
 	asking: 0 | 1;
 	halted: 0 | 1;
@@ -30,7 +33,7 @@ export { OPEN_QUESTION };
 
 export const ACTIVE_RUNS = `
 	WITH candidates AS (
-		SELECT r.id AS runId, r.state, ap.name AS profile, ap.pool, p.id, p.key, p.name,
+		SELECT r.id AS runId, r.state, ap.name AS profile, ap.pool, ap.provider, ap.base_url, p.id, p.key, p.name,
 			p.key || '-' || t.number AS ticket,
 			EXISTS (SELECT 1 FROM questions q WHERE q.run_id = r.id AND ${OPEN_QUESTION}) AS asking,
 			${awaitsResume('r')} AS halted
@@ -78,8 +81,7 @@ function liveRun(row: RunRow): LiveRun {
 	return {
 		id: row.runId,
 		profile: row.profile ?? 'Agent', // the profile of a paused run may have been deleted since
-		// ponytail: only the pool "local" counts as local; give profiles a location of their own once a second local pool appears.
-		location: row.pool === 'local' ? 'lokal' : 'online',
+		location: worksLocally(row) ? 'lokal' : 'online',
 		project: projectRef(row),
 		ticket: row.ticket,
 		state: displayState(row)

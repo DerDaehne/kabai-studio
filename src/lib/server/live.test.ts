@@ -45,6 +45,7 @@ function setup() {
 			executor: 'builtin',
 			provider: 'openai-compatible',
 			model: 'm',
+			base_url: 'http://127.0.0.1:1',
 			pool
 		}).id;
 	const queued = (ticketId: number, profileId: number) =>

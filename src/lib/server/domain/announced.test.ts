@@ -5,7 +5,7 @@ import { subscribe, type StudioEvent } from '../events';
 import { holdsUnannounced } from './announced';
 import * as board from './board';
 import type { Actor } from './core';
-import { startTicket } from './intents';
+import { returnTicket, startTicket } from './intents';
 import { answerQuestion, latestOpenQuestion } from './questions';
 import * as runs from './runs';
 import { setStaffing } from './staffing';
@@ -29,6 +29,7 @@ function setup() {
 			executor: 'builtin',
 			provider: 'openai-compatible',
 			model: 'm',
+			base_url: 'http://127.0.0.1:1',
 			...extra
 		}).id;
 	const online = (name: string) => model(name, { provider: 'anthropic', pool: 'cloud' });
@@ -165,12 +166,43 @@ describe('a running chain and who was announced at its start', () => {
 		s.expectHeld(id, 'Lokal · online');
 		expect(s.comments(id)).toContain('Antwort: CSV');
 
+		// changed once more between the yes and the start, so it is asked a second time
+		s.answer(id, 1);
+		runs.updateProfile(s.db, user, local, { model: 'other' });
+		s.expectHeld(id, 'Lokal · online');
 		s.answer(id, 1);
 		const resumed = s.claim()!.id;
 		expect(JSON.stringify(resumeHistoryOf(s.db, resumed, 10_000))).toContain('erster Schritt');
 		const profile = runs.getProfile(s.db, local);
 		const { user: prompt } = assemblePrompt(s.db, { id: resumed, ticketId: id, profile });
 		expect(prompt).toContain('halb fertig');
+	});
+
+	it('starts fresh after a yes when the held run was meant to start fresh', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		const first = s.claim()!.id;
+		s.db
+			.prepare(
+				`INSERT INTO run_events (run_id, seq, type, payload, idempotency_key)
+				VALUES (?1, 2, 'message', '{"step":1,"text":"erster Schritt"}', 'a'),
+					(?1, 3, 'log', '{"step":1,"kind":"step"}', 'b')`
+			)
+			.run(first);
+		runs.finishRun(s.db, system, first, { state: 'paused' });
+		runs.createRun(s.db, user, {
+			ticketId: id,
+			profileId: local,
+			resumedFromRunId: first,
+			resumeReason: 'recovery'
+		});
+		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
+		s.expectHeld(id, 'Lokal · online');
+		s.answer(id, 1);
+
+		expect(resumeHistoryOf(s.db, s.claim()!.id, 10_000)).toBeUndefined();
 	});
 
 	it('asks when a review sends the ticket back to someone new', () => {
@@ -248,6 +280,111 @@ describe('a running chain and who was announced at its start', () => {
 		s.expectHeld(id, 'Lokal · ');
 	});
 
+	it('asks before the local pool sends the ticket to an address outside the own network', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { base_url: 'https://models.example.com/v1' });
+
+		s.expectHeld(id, 'Lokal · online (models.example.com)');
+		expect(s.comments(id).join()).not.toContain('costs nothing');
+	});
+
+	it('goes on with a model server in the home network', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { base_url: 'http://172.16.0.20:8080/v1' });
+
+		expect(s.claim()).toBeDefined();
+		expect(s.asked(id)).toBeUndefined();
+	});
+
+	it('holds every queued run that needs a yes, not only the first of them', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const ids = [s.ticket(), s.ticket()];
+		for (const id of ids) startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
+
+		expect(s.claim()).toBeUndefined();
+		expect(ids.map((id) => s.newest(id).state)).toEqual(['paused', 'paused']);
+		for (const id of ids) expect(s.asked(id)).toBeDefined();
+	});
+
+	it('tells that the held run went from queued to paused', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
+		const events: StudioEvent[] = [];
+		const unsubscribe = subscribe((event) => events.push(event));
+		try {
+			expect(s.claim()).toBeUndefined();
+		} finally {
+			unsubscribe();
+		}
+
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: 'run.state_changed', from: 'queued', to: 'paused' })
+		);
+	});
+
+	it('asks about another online model in the same profile', () => {
+		const s = setup();
+		const wolke = s.online('Wolke');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, wolke, { model: 'expensive' });
+
+		s.expectHeld(id, 'Wolke · online (api.anthropic.com)');
+	});
+
+	it('forgets whom an earlier start had named', () => {
+		const s = setup();
+		const wolke = s.online('Wolke');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, wolke, { model: 'second' });
+		s.expectHeld(id, 'Wolke · online');
+		s.answer(id, 2);
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, wolke, { model: 'm' });
+
+		s.expectHeld(id, 'Wolke · online');
+	});
+
+	it('takes returning a ticket for a new announcement', () => {
+		const s = setup();
+		const wolke = s.online('Wolke');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		s.work(id, 'done', 'done', 'done', 'done');
+		runs.updateProfile(s.db, user, wolke, { model: 'second' });
+		returnTicket(s.db, user, id, 'Bitte noch einmal');
+
+		expect(s.claim()).toBeDefined();
+		expect(s.asked(id)).toBeUndefined();
+	});
+
+	it('takes no answer in the human own words for its question', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
+		s.expectHeld(id, 'Lokal · online');
+
+		expect(() => answerQuestion(s.db, user, s.asked(id)!.id, { text: 'ja' })).toThrow(
+			expect.objectContaining({ code: 'invalid_answer' })
+		);
+		expect(s.asked(id)).toBeDefined();
+		expect(s.claim()).toBeUndefined();
+	});
+
 	it('names a local model that was given another address under the same name', () => {
 		const s = setup();
 		const local = s.model('Lokal');
@@ -257,21 +394,6 @@ describe('a running chain and who was announced at its start', () => {
 		s.work(id, 'done');
 
 		expect(s.comments(id).join()).toContain('Lokal · local works on this ticket from now on');
-	});
-
-	it("asks again after an answer in the human's own words", () => {
-		const s = setup();
-		const local = s.model('Lokal');
-		const id = s.ticket();
-		startTicket(s.db, user, id);
-		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
-		s.expectHeld(id, 'Lokal · online');
-		const first = s.asked(id)!.id;
-
-		answerQuestion(s.db, user, first, { text: 'lieber nicht' });
-
-		s.expectHeld(id, 'Lokal · online');
-		expect(s.asked(id)!.id).not.toBe(first);
 	});
 
 	it('takes a renamed profile for the same one', () => {
@@ -292,7 +414,7 @@ describe('a running chain and who was announced at its start', () => {
 		startTicket(s.db, user, id, undefined, undefined, 'de');
 		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
 
-		s.expectHeld(id, 'Jetzt wäre Lokal · online dran.');
+		s.expectHeld(id, 'Jetzt wäre Lokal · online (127.0.0.1) dran.');
 		expect(s.asked(id)!.options.map((option) => option.label)).toEqual([
 			'Ja, damit weitermachen',
 			'Nein, anhalten'

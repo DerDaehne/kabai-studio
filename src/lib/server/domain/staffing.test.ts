@@ -41,7 +41,8 @@ function setup(variant: Variant = 'software') {
 			name,
 			executor: 'builtin',
 			provider: 'openai-compatible',
-			model: 'm'
+			model: 'm',
+			base_url: 'http://127.0.0.1:1'
 		}).id;
 	const agent = (name: string, machine = HOME.machine) =>
 		runs.createProfile(db, user, {

@@ -29,7 +29,8 @@ const profileId = runs.createProfile(db(), user, {
 	name: 'qwen',
 	executor: 'builtin',
 	provider: 'openai-compatible',
-	model: 'm'
+	model: 'm',
+	base_url: 'http://127.0.0.1:1'
 }).id;
 const decoder = new TextDecoder();
 

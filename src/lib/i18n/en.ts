@@ -618,6 +618,7 @@ export const en = {
 	'start.staffingChanged':
 		'Who works has changed. Nothing has started: check who would work now, then press again.',
 	'start.stop.confirm': 'Cancel run (y)',
+	'worker.onlineAt': 'online ({host})',
 	'worker.onMachine': 'on {machine}',
 	'runs.onlyThisRun': 'Your pick counts for this run only.',
 

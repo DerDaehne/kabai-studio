@@ -5,6 +5,7 @@ import {
 	matchModel,
 	MODEL_ROLES,
 	RUNTIME_ENDPOINTS,
+	type CloudProvider,
 	type ModelEntry,
 	type ModelRole,
 	type RoleLevel
@@ -19,6 +20,14 @@ export const PROVIDERS = [
 	{ id: 'anthropic', label: 'Anthropic' }
 ] as const;
 export type ProviderId = (typeof PROVIDERS)[number]['id'];
+
+// Pinned, so that OPENAI_BASE_URL or ANTHROPIC_BASE_URL in the environment cannot send the key elsewhere.
+export const CLOUD_ENDPOINTS: Record<CloudProvider, { label: string; baseURL: string }> = {
+	anthropic: { label: 'Anthropic', baseURL: 'https://api.anthropic.com/v1' },
+	openai: { label: 'OpenAI', baseURL: 'https://api.openai.com/v1' }
+};
+export const isCloud = (provider: string | null): provider is CloudProvider =>
+	provider !== null && Object.hasOwn(CLOUD_ENDPOINTS, provider);
 
 export const POOL_LABELS: Record<string, string> = { local: 'lokal', cloud: 'online' };
 

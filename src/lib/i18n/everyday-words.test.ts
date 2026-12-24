@@ -106,7 +106,7 @@ const germanServerViolations = () =>
 const SAME_IN_BOTH_LANGUAGES = [
 	'auth.name form.optional shell.place.board keys.goBoard keys.context.board keys.context.ticket',
 	'keys.name.escape keys.name.tab trace.phase.tokens trace.phase.tokenRate start.location.online',
-	'start.section.operations takt.runRecord runners.dialog.code profiles.pool profiles.pool.cloud',
+	'start.section.operations worker.onlineAt takt.runRecord runners.dialog.code profiles.pool profiles.pool.cloud',
 	'profiles.agent.name profiles.agent.choice projects.workspace.heading projects.workspace.label',
 	'projects.name projects.key variant.software.name step.backlog board.title board.heading',
 	'board.run.profile board.epic ticket.title ticket.facet.file ticket.tasks.heading',

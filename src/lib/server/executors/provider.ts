@@ -3,6 +3,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { APICallError, type JSONValue, type LanguageModel } from 'ai';
 import type { DatabaseSync } from 'node:sqlite';
+import { CLOUD_ENDPOINTS, isCloud } from '../../agents/profile-defaults';
 import {
 	cloudModel,
 	matchModel,
@@ -22,12 +23,6 @@ import { resolveRef } from '../secrets';
 /** The name under which `providerOptions` reach the request body unchanged. */
 export const PROVIDER_NAME = 'studio';
 const SAMPLING_PARAMS = ['temperature', 'top_p', 'top_k', 'min_p', 'presence_penalty'] as const;
-// Pinned, so that OPENAI_BASE_URL or ANTHROPIC_BASE_URL in the environment cannot send the key elsewhere.
-const CLOUD_ENDPOINTS: Record<CloudProvider, { label: string; baseURL: string }> = {
-	anthropic: { label: 'Anthropic', baseURL: 'https://api.anthropic.com/v1' },
-	openai: { label: 'OpenAI', baseURL: 'https://api.openai.com/v1' }
-};
-
 type ProviderProfile = Pick<Profile, 'provider' | 'base_url' | 'model' | 'api_key_ref'>;
 type SettingsProfile = Pick<Profile, 'provider' | 'model' | 'params' | 'max_tokens'>;
 type JsonBody = Record<string, number | { enable_thinking: boolean }>;
@@ -35,9 +30,6 @@ export type RequestSettings = {
 	maxOutputTokens?: number;
 	providerOptions: Record<string, Record<string, JSONValue>>;
 };
-
-export const isCloud = (provider: string | null): provider is CloudProvider =>
-	provider !== null && Object.hasOwn(CLOUD_ENDPOINTS, provider);
 
 /** The profile's model at its provider; the API key comes from the secrets store and is masked from then on. */
 export function modelFor(
