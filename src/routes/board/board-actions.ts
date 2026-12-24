@@ -14,10 +14,10 @@ export async function intend(
 	ticketId: number,
 	action: Intent,
 	fields: Record<string, string> = {}
-): Promise<{ failure: string } | { result: ActionResult }> {
+): Promise<{ failure?: string; result: ActionResult }> {
 	const result = await postAction(`/board?/${action}`, { ticketId: String(ticketId), ...fields });
 	const failure = failureOf(result);
-	return failure ? { failure } : { result };
+	return { failure, result };
 }
 
 export type Creation = { failure: string } | { ref: string };

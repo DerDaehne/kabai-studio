@@ -23,7 +23,7 @@ describe('board actions', () => {
 		expect(await moveTo(7, 3)).toBe(refusal.data.message);
 		expect(await retitle(7, 'New')).toBe(refusal.data.message);
 		expect(await deleteForGood(7)).toBe(refusal.data.message);
-		expect(await intend(7, 'start')).toEqual({ failure: refusal.data.message });
+		expect(await intend(7, 'start')).toMatchObject({ failure: refusal.data.message });
 		expect(await create(1, 'New')).toEqual({ failure: refusal.data.message });
 	});
 

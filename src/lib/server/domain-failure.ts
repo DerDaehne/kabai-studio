@@ -33,7 +33,10 @@ export function staffingRefusal(locale: Locale) {
 		if (!(err instanceof StaffingChanged)) return {};
 		const say: Parameters<typeof planText>[2] = (key, params) => translate(locale, key, params);
 		const now = planText('board.startsWith', err.plan, say);
-		return { message: [say('start.staffingChanged'), now].filter(Boolean).join(' ') };
+		return {
+			code: err.code,
+			message: [say('start.staffingChanged'), now].filter(Boolean).join(' ')
+		};
 	};
 }
 

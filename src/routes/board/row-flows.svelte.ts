@@ -1,5 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { t } from '#lib/i18n/t.ts';
+import { showOutcome, startsHeld } from '#lib/start-hold.ts';
 import { undoStack, type Undoable } from '#lib/shell/undo.svelte.ts';
 import { dismiss, isHeld, toast, toastMs } from '#lib/ui/toast.svelte.ts';
 import { planText } from '#lib/worker-text.ts';
@@ -46,10 +47,13 @@ export class RowEditor {
 	/** Runs one of the human's intents on the row; a refusal shows at the row, with its way out. */
 	async #intend(row: BoardTicket, action: actions.Intent, fields: Record<string, string> = {}) {
 		const outcome = await actions.intend(row.id, action, fields);
-		if ('failure' in outcome) {
+		const { failure, result } = outcome;
+		if (failure) {
 			// a refused start may mean the row is out of date
-			await this.#deps.reload();
-			this.refusal = { id: row.id, text: outcome.failure };
+			await showOutcome(result, async () => {
+				await this.#deps.reload();
+				this.refusal = { id: row.id, text: failure };
+			});
 			// an open comment field keeps the focus, or the next keys would act on the row instead of the text
 			if (this.givingBack !== row.id) void this.#deps.focusRow(row.id);
 			return false;
@@ -57,10 +61,11 @@ export class RowEditor {
 		this.refusal = null;
 		await this.#deps.reload();
 		void this.#deps.focusRow(row.id);
-		return outcome.result;
+		return result;
 	}
 
 	async start(row: BoardTicket) {
+		if (startsHeld()) return;
 		this.#deps.selectQuietly(row);
 		const result = await this.#intend(row, 'start', shownBy(row));
 		if (!result) return;
@@ -100,6 +105,7 @@ export class RowEditor {
 	}
 
 	async giveBack(row: BoardTicket) {
+		if (startsHeld()) return;
 		const fields = { comment: this.giveBackComment, ...shownBy(row) };
 		const result = await this.#intend(row, 'giveBack', fields);
 		if (!result) return;

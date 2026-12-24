@@ -6,6 +6,7 @@
 	import { pauseRun, resumeRun } from '#lib/shell/halt.ts';
 	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
 	import { bindCommands } from '#lib/shell/shell.svelte.ts';
+	import { showOutcome, startsHeld } from '#lib/start-hold.ts';
 	import { runStateOf } from '#lib/trace/RunTrace.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -126,15 +127,17 @@
 			method="POST"
 			action="?/start"
 			bind:this={startForm}
-			use:enhance={({ formData }) => {
+			use:enhance={({ formData, cancel }) => {
+				if (startsHeld()) return cancel();
 				// without a pick the server takes the staffed profile, so a refusal names what the reloaded page shows
 				if (picked === undefined) formData.delete('profileId');
-				return async ({ result, update }) => {
-					await update();
-					// a refusal means the page is out of date
-					if (result.type === 'failure') await invalidateAll();
-					else picked = undefined;
-				};
+				return async ({ result, update }) =>
+					showOutcome(result, async () => {
+						await update();
+						// a refusal means the page is out of date
+						if (result.type === 'failure') await invalidateAll();
+						else picked = undefined;
+					});
 			}}
 		>
 			<input type="hidden" name="shown" value={shownKey(plan)} />

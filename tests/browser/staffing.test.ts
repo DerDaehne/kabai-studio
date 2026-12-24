@@ -72,6 +72,21 @@ function staffedProject(db: DatabaseSync) {
 	};
 }
 
+/** From here on the page's time moves only with `page.clock.runFor`, so a press falls inside or after the hold for sure. */
+async function freezeTime(page: Page) {
+	await page.clock.pauseAt(Date.now() + 60_000);
+}
+
+/** The starts and give-backs the page sends from now on; an ignored press sends none. */
+function sentStarts(page: Page) {
+	const sent: string[] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'POST' && /[?]\/(start|giveBack)$/.test(request.url()))
+			sent.push(request.url());
+	});
+	return sent;
+}
+
 async function openFocusedBoard(page: Page, name: string) {
 	await open(page, '/board');
 	await page.getByRole('button', { name: new RegExp(name) }).click();
@@ -159,9 +174,10 @@ test('s on a board that is out of date starts nothing and names who would work n
 		);
 		expect(project.startedBy(planning)).toBeUndefined();
 
-		await page.keyboard.press('s');
-
-		await expect.poll(() => project.startedBy(planning)).toBe(project.cloud);
+		await expect(async () => {
+			await page.keyboard.press('s');
+			expect(project.startedBy(planning)).toBe(project.cloud);
+		}).toPass();
 	} finally {
 		project.cleanUp();
 	}
@@ -200,7 +216,10 @@ test('giving back names who works in the form and the toast, and refuses a chang
 		await expect(row(page, building).getByRole('alert')).toBeVisible();
 		expect(project.startedBy(building)).toBeUndefined();
 
-		await comment.press('Enter');
+		await expect(async () => {
+			if (await comment.isVisible()) await comment.press('Enter', { timeout: 1000 });
+			expect(project.startedBy(building)).toBe(project.coder);
+		}).toPass();
 
 		await expect(
 			page.getByText(
@@ -308,6 +327,261 @@ test('a picked profile survives live events, until the run starts or the ticket 
 		await page.getByRole('button', { name: /^Starten/ }).click();
 		await expect.poll(() => project.startedBy(planning)).toBe(project.model);
 		await expect(select).toHaveValue(String(project.cloud));
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('right after a refusal, s and the start button start nothing until the new names have been read', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning] = project.tickets;
+	const start = row(page, planning).getByRole('button', { name: /^Starten/ });
+	try {
+		await page.clock.install();
+		await openFocusedBoard(page, project.name);
+		await freezeTime(page);
+		project.staff({ model: project.cloud });
+		const sent = sentStarts(page);
+		await page.keyboard.press('s');
+		const refusal = row(page, planning).getByRole('alert');
+		await expect(refusal).toContainText(`Wolke ${project.id} · online`);
+		await expect(row(page, planning)).toBeFocused();
+
+		for (const gap of [150, 150, 600]) {
+			await page.clock.runFor(gap);
+			await page.keyboard.press('s');
+			await start.click();
+		}
+
+		await expect(start).toBeEnabled();
+		await expect(refusal).toBeVisible();
+		await page.clock.runFor(200);
+		await start.click();
+		await expect.poll(() => project.startedBy(planning)).toBe(project.cloud);
+		expect(sent).toHaveLength(2);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('the hold after a refusal counts from the moment the new names are on the page', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning] = project.tickets;
+	try {
+		await page.clock.install();
+		await openFocusedBoard(page, project.name);
+		await freezeTime(page);
+		let release = () => {};
+		const released = new Promise<void>((resolve) => (release = resolve));
+		let asked = false;
+		await page.route('**/__data.json*', async (route) => {
+			asked = true;
+			await released;
+			await route.continue();
+		});
+		project.staff({ model: project.cloud });
+		const sent = sentStarts(page);
+		await page.keyboard.press('s');
+		await expect.poll(() => asked).toBe(true);
+		await page.clock.runFor(5000);
+		release();
+		await expect(row(page, planning).getByRole('alert')).toBeVisible();
+
+		await page.keyboard.press('s');
+
+		await page.clock.runFor(1100);
+		await page.keyboard.press('s');
+		await expect.poll(() => project.startedBy(planning)).toBe(project.cloud);
+		expect(sent).toHaveLength(2);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('right after a refusal, Enter and the button give nothing back', async ({ page, db }) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [, building] = project.tickets;
+	const acceptance = board.columns(db, project.projectId).find((c) => c.step === 'acceptance')!.id;
+	db.prepare('UPDATE tickets SET column_id = ? WHERE id = ?').run(acceptance, building);
+	try {
+		await page.clock.install();
+		await openFocusedBoard(page, project.name);
+		await freezeTime(page);
+		await row(page, building)
+			.getByRole('button', { name: /^Zurückgeben/ })
+			.click();
+		const comment = row(page, building).getByRole('textbox');
+		await comment.fill('Spalte fehlt');
+		project.staff({ model: project.cloud });
+		const sent = sentStarts(page);
+		await comment.press('Enter');
+		await expect(row(page, building).getByRole('alert')).toBeVisible();
+		await expect(comment).toBeFocused();
+
+		for (const gap of [150, 150, 600]) {
+			await page.clock.runFor(gap);
+			await comment.press('Enter');
+			await row(page, building)
+				.getByRole('button', { name: /^Zurückgeben/ })
+				.last()
+				.click();
+		}
+
+		await page.clock.runFor(200);
+		await comment.press('Enter');
+		await expect.poll(() => project.startedBy(building)).toBe(project.coder);
+		expect(sent).toHaveLength(2);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('right after a refusal, the ticket page starts nothing by click, Enter or command', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning] = project.tickets;
+	const start = page.getByRole('button', { name: /^Starten/ });
+	try {
+		await page.clock.install();
+		await open(page, `/p/${project.key}/t/1`);
+		await freezeTime(page);
+		project.staff({ model: project.cloud });
+		const sent = sentStarts(page);
+		await start.focus();
+		await page.keyboard.press('Enter');
+		const refusal = page.getByRole('alert').filter({ hasText: 'Besetzung' });
+		await expect(refusal).toBeVisible();
+		await expect(start).toBeFocused();
+
+		for (const gap of [150, 150, 600]) {
+			await page.clock.runFor(gap);
+			await page.keyboard.press('Enter');
+			await start.click();
+			await page.keyboard.press(':');
+			await page.keyboard.type('starten');
+			await page.keyboard.press('Enter');
+		}
+
+		await expect(start).toBeEnabled();
+		await expect(refusal).toBeVisible();
+		await page.clock.runFor(200);
+		await start.click();
+		await expect.poll(() => project.startedBy(planning)).toBe(project.cloud);
+		expect(sent).toHaveLength(2);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('a refusal for another reason does not hold the next start', async ({ page, db }) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [, building] = project.tickets;
+	// a run that waits for next century keeps the ticket busy, so a start is refused
+	createRun(db, HUMAN, {
+		ticketId: building,
+		profileId: project.model,
+		notBefore: '2999-01-01T00:00:00Z'
+	});
+	try {
+		await page.clock.install();
+		await open(page, `/p/${project.key}/t/2`);
+		await freezeTime(page);
+		const sent = sentStarts(page);
+		const start = page.getByRole('button', { name: /^Starten/ });
+
+		await start.click();
+		await expect(page.getByRole('alert').filter({ hasText: 'Durchlauf' })).toBeVisible();
+		await start.click();
+
+		await expect.poll(() => sent.length).toBe(2);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('a held key starts once on the board, and a released one does not block the next start', async ({
+	page,
+	db
+}) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning, building] = project.tickets;
+	try {
+		await openFocusedBoard(page, project.name);
+		const sent = sentStarts(page);
+
+		await page.keyboard.down('s');
+		await page.keyboard.down('s');
+		await page.keyboard.up('s');
+		await expect.poll(() => project.startedBy(planning)).toBe(project.model);
+		expect(sent).toHaveLength(1);
+
+		await row(page, building)
+			.getByRole('button', { name: /^Starten/ })
+			.dispatchEvent('click');
+		await expect.poll(() => project.startedBy(building)).toBe(project.coder);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('a pointer ends a key repeat whose release got lost', async ({ page, db }) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [, building] = project.tickets;
+	try {
+		await openFocusedBoard(page, project.name);
+		await page.keyboard.down('x');
+		await page.keyboard.down('x');
+
+		await row(page, building)
+			.getByRole('button', { name: /^Starten/ })
+			.click();
+
+		await expect.poll(() => project.startedBy(building)).toBe(project.coder);
+	} finally {
+		project.cleanUp();
+	}
+});
+
+test('a held Enter gives nothing back and starts once on the ticket page', async ({ page, db }) => {
+	const project = staffedProject(db);
+	project.staff({ model: project.model });
+	const [planning, building] = project.tickets;
+	const acceptance = board.columns(db, project.projectId).find((c) => c.step === 'acceptance')!.id;
+	db.prepare('UPDATE tickets SET column_id = ? WHERE id = ?').run(acceptance, building);
+	try {
+		await openFocusedBoard(page, project.name);
+		const sent = sentStarts(page);
+		await row(page, building)
+			.getByRole('button', { name: /^Zurückgeben/ })
+			.focus();
+		await page.keyboard.down('Enter');
+		await expect(row(page, building).getByRole('textbox')).toBeFocused();
+		await page.keyboard.down('Enter');
+		await page.keyboard.up('Enter');
+		expect(sent).toHaveLength(0);
+
+		await open(page, `/p/${project.key}/t/1`);
+		await page.getByRole('button', { name: /^Starten/ }).focus();
+		await page.keyboard.down('Enter');
+		await page.keyboard.down('Enter');
+		await page.keyboard.up('Enter');
+		await expect.poll(() => project.startedBy(planning)).toBe(project.model);
+		expect(sent).toHaveLength(1);
 	} finally {
 		project.cleanUp();
 	}
