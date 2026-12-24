@@ -159,6 +159,22 @@ for (const viewport of VIEWPORTS) {
 			expect(posts.map((post) => post.split(' ')[0])).toEqual(['/?/stop']);
 		});
 
+		test('says so when a run could not be stopped', async ({ page, db, seedTicket }) => {
+			const ticket = seedTicket('A run whose stop is lost');
+			queuedRun(db, ticket.id);
+			await open(page, '/');
+			await page.route(
+				(url) => url.search === '?/stop',
+				(route) => route.abort('internetdisconnected')
+			);
+			await page.locator('[data-item]', { hasText: ticket.ref }).first().focus();
+			await page.keyboard.press('x');
+			const sheet = await atRest(page);
+			await sheet.locator('button[type="submit"]').click();
+			await expect(page.locator('.rk-toast', { hasText: 'Das hat nicht geklappt' })).toBeVisible();
+			await expect(page).toHaveURL('/');
+		});
+
 		test('disconnects a runner once on a double click and leaves the focus on connect', async ({
 			page,
 			db

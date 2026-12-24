@@ -650,6 +650,11 @@
 			bind:this={stopForm}
 			use:enhance={() => {
 				stopping = undefined;
+				return async ({ result, update }) => {
+					const failure = failureOf(result);
+					if (failure) toast(failure, 'error');
+					else await update();
+				};
 			}}
 		>
 			<input type="hidden" name="runId" value={stopping} />
