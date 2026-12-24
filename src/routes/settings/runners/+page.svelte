@@ -7,7 +7,7 @@
 	import { invalidateLive, onLiveEvent } from '#lib/shell/live.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Crumb from '#lib/ui/Crumb.svelte';
-	import Dialog, { sheetsGone } from '#lib/ui/Dialog.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import FormField from '#lib/ui/FormField.svelte';
 	import { toast } from '#lib/ui/toast.svelte.ts';
@@ -47,7 +47,6 @@
 	// The disconnected row and the button that opened the sheet are gone, so focus goes back to the page's action.
 	async function focusConnect() {
 		await tick();
-		await sheetsGone();
 		document.getElementById(connectId)?.focus();
 	}
 </script>

@@ -648,11 +648,9 @@
 			method="POST"
 			action="?/stop"
 			bind:this={stopForm}
-			use:enhance={() =>
-				async ({ result, update }) => {
-					await update();
-					if (result.type === 'success') stopping = undefined;
-				}}
+			use:enhance={() => {
+				stopping = undefined;
+			}}
 		>
 			<input type="hidden" name="runId" value={stopping} />
 			<!-- svelte-ignore a11y_autofocus -->

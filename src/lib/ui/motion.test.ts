@@ -113,6 +113,24 @@ describe('with full motion', () => {
 		expect(rendered).not.toHaveBeenCalled();
 	});
 
+	it('does not let a place come in once a newer navigation has overtaken it', async () => {
+		const arrive = await transitionPage(navigation('/', '/settings'));
+		void transitionPage(navigation('/', '/board'));
+		arrive!();
+		expect(rekta.enter).not.toHaveBeenCalled();
+	});
+
+	it('leaves the place to the newer navigation when the overtaken one is aborted', async () => {
+		let abort = (_: Error) => {};
+		const complete = new Promise((_, reject) => (abort = reject));
+		await transitionPage(navigation('/', '/activity', { complete }));
+		void transitionPage(navigation('/', '/board'));
+
+		abort(new Error('aborted'));
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(place.style.opacity).toBe('0');
+	});
+
 	it('shows the place again when the navigation is aborted after it left', async () => {
 		let abort = (_: Error) => {};
 		const complete = new Promise((_, reject) => (abort = reject));

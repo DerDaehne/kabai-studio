@@ -1,13 +1,3 @@
-<script lang="ts" module>
-	/** Resolves once no sheet is on its way out: until then the page behind it is inert and takes no focus. */
-	export async function sheetsGone(): Promise<void> {
-		const leaving = [...document.querySelectorAll('dialog[data-rk-phase="leaving"]')];
-		await Promise.all(
-			leaving.map((el) => new Promise((done) => el.addEventListener('close', done, { once: true })))
-		);
-	}
-</script>
-
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/t.ts';
@@ -19,8 +9,8 @@
 	 * A modal dialog on a native <dialog> with showModal(): top layer, inert background (focus stays in the dialog),
 	 * Escape closes, and focus returns to the trigger on close. variant="sheet" is Rekta's sheet, run by its `sheet()`:
 	 * from the top, on a phone from the bottom edge; "bar-sheet" a sheet rising above the app bar. Initial focus: the
-	 * first focusable element — `autofocus` on
-	 * a field or on the safe answer sets it explicitly; a sheet that asks to confirm puts the safe answer first.
+	 * first focusable element — `autofocus` on a field or on the safe answer sets it explicitly; a sheet that asks to
+	 * confirm puts the safe answer first.
 	 *
 	 * A sheet without a `footer` ends in a close action, so touch has a visible way out.
 	 *
@@ -51,21 +41,26 @@
 	let lastFocusedControl: HTMLElement | undefined;
 	const id = $props.id();
 	const isSheet = $derived(variant === 'sheet');
-	// a sheet slides away after its caller has dropped what the title names
-	let heldTitle = '';
-	const shownTitle = $derived.by(() => {
-		if (open) heldTitle = title;
-		return heldTitle || title;
-	});
 
 	// before the effect that opens: sheet() takes over the element's showModal() and close()
 	$effect(() => {
-		if (isSheet) return sheet(el, { dirty: () => dirty }).destroy;
+		if (!isSheet) return;
+		const rekta = sheet(el, { dirty: () => dirty });
+		// Until the native close, a leaving sheet still acts and the page behind stays inert: end its way out at once.
+		const phase = new MutationObserver(() => {
+			if (el.dataset.rkPhase !== 'leaving') return;
+			open = false;
+			el.close();
+		});
+		phase.observe(el, { attributeFilter: ['data-rk-phase'] });
+		return () => {
+			phase.disconnect();
+			rekta.destroy();
+		};
 	});
 
 	$effect(() => {
-		// showModal() on a sheet that is still leaving calls it back
-		if (open && (isSheet || !el.open)) el.showModal();
+		if (open && !el.open) el.showModal();
 		else if (!open && el.open) {
 			leavingForSure = true;
 			el.close();
@@ -136,7 +131,7 @@
 	}}
 >
 	{#if isSheet}
-		<h2 class="rk-group" id="{id}-title">{shownTitle}</h2>
+		<h2 class="rk-group" id="{id}-title">{title}</h2>
 		<div>{@render children()}</div>
 		{#if footer}
 			<div class="rk-actions">{@render footer()}</div>
@@ -148,7 +143,7 @@
 	{:else}
 		<div class="frame">
 			<header>
-				<h2 id="{id}-title">{shownTitle}</h2>
+				<h2 id="{id}-title">{title}</h2>
 				<button
 					class="rk-btn rk-btn--icon rk-btn--quiet"
 					aria-label={t('dialog.close')}

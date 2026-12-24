@@ -194,6 +194,22 @@ test.describe('the sheet', () => {
 		await expect(sheet(page)).toHaveCount(0);
 	});
 
+	test('gives the focus back to the field after a tap on the shading and keep editing', async ({
+		page
+	}) => {
+		test.fail(
+			true,
+			"Rekta's sheet() reads the focus after that tap has already taken it from the field"
+		);
+		await open(page, '/dev/ui?open=sheet');
+		const note = page.getByLabel('Notiz (optional)');
+		await note.fill('half a thought');
+		await page.mouse.click(5, 650);
+		await discardQuestion(page).getByRole('button', { name: 'Weiter bearbeiten' }).click();
+		await expect(discardQuestion(page)).toHaveCount(0);
+		await expect(note).toBeFocused();
+	});
+
 	test('discarding in the showcase puts the form back as it was', async ({ page }) => {
 		await open(page, '/dev/ui?open=sheet');
 		const note = page.getByLabel('Notiz (optional)');
@@ -306,24 +322,6 @@ test.describe('a sheet on a phone', () => {
 		await touch('touchEnd');
 
 		await expect(sheet(page)).toHaveCount(0);
-	});
-
-	test('keeps its words while it slides away', async ({ page }) => {
-		await open(page, '/');
-		await page.keyboard.press(':');
-		await page.keyboard.type('stop');
-		await page.keyboard.press('Enter');
-		const dialog = page.locator('dialog.rk-sheet[open]');
-		await expect(dialog).toContainText('Alles stoppen?');
-		const words = await dialog.innerText();
-
-		// read in the same task as the click: the sheet is gone a fifth of a second later
-		const leaving = await dialog.evaluate(async (el: HTMLDialogElement) => {
-			el.querySelector<HTMLButtonElement>('button')!.click();
-			await new Promise(requestAnimationFrame);
-			return { phase: el.dataset.rkPhase, words: el.innerText };
-		});
-		expect(leaving).toEqual({ phase: 'leaving', words });
 	});
 });
 

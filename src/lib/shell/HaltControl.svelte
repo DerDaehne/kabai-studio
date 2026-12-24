@@ -43,28 +43,22 @@
 		}
 	};
 	/** The global `:stop` or `:anhalten` waiting for its confirmation. */
-	let asking = $state(false);
-	/** Outlives `asking`, so the sheet keeps its words while it leaves. */
-	let confirming = $state<keyof typeof CONFIRMATIONS>('stop');
-	const confirmation = $derived(CONFIRMATIONS[confirming]);
-
-	function ask(what: keyof typeof CONFIRMATIONS) {
-		confirming = what;
-		asking = true;
-	}
+	let confirming = $state<keyof typeof CONFIRMATIONS>();
+	const confirmation = $derived(confirming && CONFIRMATIONS[confirming]);
 
 	onNavigate(() => {
-		asking = false;
+		confirming = undefined;
 	});
 
 	async function confirm() {
-		asking = false;
-		await confirmation.run();
+		const run = confirmation?.run;
+		confirming = undefined;
+		await run?.();
 	}
 
 	// The router stays out of open dialogs, so the confirmation takes its y itself — with Alt when single keys are off.
 	function confirmWithY(event: KeyboardEvent) {
-		if (asking && readKey(event) === 'y') {
+		if (confirming && readKey(event) === 'y') {
 			event.preventDefault();
 			void confirm();
 		}
@@ -75,8 +69,8 @@
 	$effect.pre(() =>
 		bindCommands(
 			globalHaltCommands({
-				confirmStop: () => ask('stop'),
-				confirmPause: () => ask('pause'),
+				confirmStop: () => (confirming = 'stop'),
+				confirmPause: () => (confirming = 'pause'),
 				askWhichRun,
 				resumeAll: () => void resumeAll()
 			})
@@ -91,7 +85,7 @@
 	class="rk-ab"
 	data-rk-priority="2"
 	title={t('shell.pauseAll.title')}
-	onclick={() => ask('pause')}
+	onclick={() => (confirming = 'pause')}
 >
 	<Icon name="pause" size={20} /><span>{t('shell.pauseAll.label')}</span>
 </button>
@@ -100,18 +94,22 @@
 	class="rk-ab"
 	data-rk-priority="3"
 	title={t('shell.stopAll.title')}
-	onclick={() => ask('stop')}
+	onclick={() => (confirming = 'stop')}
 >
 	<Icon name="stop" size={20} /><span>{t('shell.stopAll.label')}</span>
 </button>
 
-<Dialog variant="sheet" bind:open={asking} title={t(confirmation.title)}>
-	<p>{confirmation.question(live.activeRuns)}</p>
+<Dialog
+	variant="sheet"
+	bind:open={() => confirming !== undefined, (open) => !open && (confirming = undefined)}
+	title={confirmation ? t(confirmation.title) : ''}
+>
+	<p>{confirmation?.question(live.activeRuns)}</p>
 	{#snippet footer()}
 		<!-- svelte-ignore a11y_autofocus -->
-		<Button variant="primary" autofocus onclick={() => (asking = false)}>
+		<Button variant="primary" autofocus onclick={() => (confirming = undefined)}>
 			{t('start.stop.keep')}
 		</Button>
-		<Button variant="danger" onclick={confirm}>{t(confirmation.action)}</Button>
+		<Button variant="danger" onclick={confirm}>{confirmation && t(confirmation.action)}</Button>
 	{/snippet}
 </Dialog>
