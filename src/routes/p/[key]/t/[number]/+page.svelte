@@ -203,7 +203,7 @@
 	// Agent changes (comment, task, column, run) reach this tab's one live connection; a matching event reloads the ticket.
 	$effect(() =>
 		onLiveEvent((event) => {
-			if (reloadsTicket(event, ticket.id)) reloadTicket();
+			if (reloadsTicket(event, ticket.id, ticket.project.id)) reloadTicket();
 		})
 	);
 </script>

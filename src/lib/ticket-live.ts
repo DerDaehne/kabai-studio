@@ -6,9 +6,13 @@ export const concernsTicket = (event: Record<string, unknown>, ticketId: number)
 const STREAMED_INTO_TRACE = new Set(['run.event', 'run.phase']);
 
 /** Whether a live event changes what the Run-Akte loads for this ticket, so that it reloads. */
-export const reloadsTicket = (event: Record<string, unknown>, ticketId: number): boolean =>
+export const reloadsTicket = (
+	event: Record<string, unknown>,
+	ticketId: number,
+	projectId: number
+): boolean =>
 	// a saved staffing concerns no ticket, yet changes who this one's start would put to work
-	event.type === 'project.staffed' ||
+	(event.type === 'project.staffed' && event.projectId === projectId) ||
 	(concernsTicket(event, ticketId) && !STREAMED_INTO_TRACE.has(event.type as string));
 
 /** Whether a live event changes what the board shows; the run events and phases of a working agent do not. */

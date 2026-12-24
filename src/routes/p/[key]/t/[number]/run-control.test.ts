@@ -257,7 +257,7 @@ describe('live', () => {
 		const followed: { event: Change; tab?: RunTab }[] = [];
 		const off = subscribe((event) => {
 			// the second tab reloads on exactly the events reloadsTicket names, and loads again
-			if (!reloadsTicket(event, id) || !('runId' in event)) return;
+			if (!reloadsTicket(event, id, projectId) || !('runId' in event)) return;
 			const change = event as unknown as Change;
 			followed.push({
 				event: change,

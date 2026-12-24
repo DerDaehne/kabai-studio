@@ -61,6 +61,7 @@ afterEach(() => stops.splice(0).forEach((stop) => stop()));
 
 it('reloads the ticket for its run starting and ending, but leaves its run events and phases to the live trace', async () => {
 	const { db, a, b } = setup();
+	const projectId = board.ticket(db, a).project_id;
 	const events: StudioEvent[] = [];
 	const off = subscribe((e) => events.push(e));
 	const work: Executor['execute'] = async (_run, io) => {
@@ -73,14 +74,14 @@ it('reloads the ticket for its run starting and ending, but leaves its run event
 		await new Promise((resolve) => setImmediate(resolve));
 	off();
 
-	const reloads = events.map((e) => [e.type, reloadsTicket(e, a)]);
+	const reloads = events.map((e) => [e.type, reloadsTicket(e, a, projectId)]);
 	expect(reloads).toContainEqual(['run.phase', false]);
 	expect(reloads).toContainEqual(['run.event', false]);
 	expect(reloads.filter(([type]) => type === 'run.state_changed')).toEqual([
 		['run.state_changed', true],
 		['run.state_changed', true]
 	]);
-	expect(events.every((e) => !reloadsTicket(e, b))).toBe(true);
+	expect(events.every((e) => !reloadsTicket(e, b, projectId))).toBe(true);
 	expect(events.filter((e) => e.type === 'run.phase' || e.type === 'run.event')).toHaveLength(3); // phase, message and the handoff the domain adds
 });
 
@@ -135,6 +136,7 @@ it('reloads the board when a run starts and ends, but not for each run event and
 	]);
 });
 
-it('reloads a ticket page when a staffing was saved, which names no ticket', () => {
-	expect(reloadsTicket({ type: 'project.staffed', projectId: 1 }, 7)).toBe(true);
+it('reloads a ticket page when a staffing of its project was saved, which names no ticket', () => {
+	expect(reloadsTicket({ type: 'project.staffed', projectId: 1 }, 7, 1)).toBe(true);
+	expect(reloadsTicket({ type: 'project.staffed', projectId: 2 }, 7, 1)).toBe(false);
 });
