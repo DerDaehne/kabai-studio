@@ -134,3 +134,7 @@ it('reloads the board when a run starts and ends, but not for each run event and
 		['run.state_changed', true]
 	]);
 });
+
+it('reloads a ticket page when a staffing was saved, which names no ticket', () => {
+	expect(reloadsTicket({ type: 'project.staffed', projectId: 1 }, 7)).toBe(true);
+});
