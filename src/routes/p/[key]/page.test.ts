@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '#lib/server/db.ts';
 import * as board from '#lib/server/domain/board.ts';
 import { ROLES, VARIANTS } from '#lib/server/domain/variants.ts';
@@ -116,6 +116,11 @@ describe('the workspace of a project', () => {
 		const event = { request, params: { key: 'STU' }, locals: { locale: 'de' } };
 		return await actions.setWorkspace(event as never);
 	}
+
+	afterEach(() => {
+		machines.clear();
+		db().prepare('DELETE FROM runners').run();
+	});
 
 	it('exists for software projects only', () => {
 		expect(loaded('WIS').workspace).toBeNull();
