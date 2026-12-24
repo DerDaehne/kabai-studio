@@ -38,7 +38,7 @@ export const load: PageServerLoad = ({ params, url, cookies, depends }) => {
 		trace: selectedTrace(id, url),
 		flow: cookies.get(FLOW_COOKIE) === 'flow',
 		runs: runTabs(db(), id),
-		start: runStart(db(), ticket.project.id)
+		start: runStart(db(), id)
 	};
 };
 

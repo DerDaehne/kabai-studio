@@ -13,7 +13,8 @@ import {
 import { DomainError, stepName, tx, type Actor } from './core';
 import { translate } from '../../i18n/index.ts';
 import { requestHuman, type QuestionOption } from './questions';
-import { createRun, isWorkspaceRefusal } from './runs';
+import { createRun } from './runs';
+import { noProfile, profileForStep } from './staffing';
 import type { Step } from './variants';
 
 export type StepResult = 'done' | 'back' | 'blocked';
@@ -144,11 +145,27 @@ export function finishStep(
 		const to =
 			input.result === 'done' ? nextColumn(db, actor, t, cols) : backColumn(actor, t, cols);
 		if (input.result === 'done' && t.column_step === 'critique') assertNotOwnWork(db, actor, t);
-		appendComment(db, emit, actor, t, input.summary);
+		appendComment(db, emit, actor, t, input.summary + sameProfileNote(db, actor, t));
 		writeMove(db, emit, actor, t, to);
 		recordStepResult(db, actor, input.result);
 		return outcomeOf(to.step, to.phase);
 	});
+}
+
+/** A review by the profile that did the work is weaker than a second opinion, so the handoff says so. */
+function sameProfileNote(db: DatabaseSync, actor: Actor, t: Ticket): string {
+	if (t.column_step !== 'critique') return '';
+	const shared = db
+		.prepare(
+			`SELECT p.name FROM runs r JOIN agent_profiles p ON p.id = r.agent_profile_id
+			WHERE r.id = ?1 AND r.agent_profile_id = (
+				SELECT a.agent_profile_id FROM runs a JOIN columns c ON c.id = a.column_id
+				WHERE a.ticket_id = ?2 AND a.step_result = 'done' AND c.step IN ('implement', 'draft')
+				ORDER BY a.id DESC LIMIT 1)`
+		)
+		.get(actor.runId!, t.id) as { name: string } | undefined;
+	if (!shared) return '';
+	return `\n\nHinweis: Geprüft hat dasselbe Profil („${shared.name}“), das auch die Arbeit gemacht hat. Ein Prüf-Profil auf der Projektseite gibt einen zweiten Blick.`;
 }
 
 const recordStepResult = (db: DatabaseSync, actor: Actor, result: StepResult) =>
@@ -156,32 +173,29 @@ const recordStepResult = (db: DatabaseSync, actor: Actor, result: StepResult) =>
 
 /**
  * The chain: after a run finished its step with done or back, queues the run for the work step the ticket is in now,
- * with the same profile and a fresh context. Nothing is queued once the ticket left the work phase, while it has an
+ * with the staffed profile of that step and a fresh context. Nothing is queued once the ticket left the work phase, while it has an
  * open question, while another run of it is active or waiting, or while an open `blocks` predecessor stands before it.
  */
 export function queueNextStep(db: DatabaseSync, runId: number): { id: number } | undefined {
 	return tx(db, (emit) => {
-		const run = db
-			.prepare('SELECT ticket_id, agent_profile_id, step_result FROM runs WHERE id = ?')
-			.get(runId) as FinishedRun | undefined;
-		if (!run || run.agent_profile_id === null) return undefined;
+		const run = db.prepare('SELECT ticket_id, step_result FROM runs WHERE id = ?').get(runId) as
+			FinishedRun | undefined;
+		if (!run) return undefined;
 		if (run.step_result !== 'done' && run.step_result !== 'back') return undefined;
 		const t = ticket(db, run.ticket_id);
 		if (t.column_phase !== 'work' || blockingPredecessors(db, t.id).length > 0) return undefined;
 		const actor: Actor = { kind: 'system', runId };
 		try {
-			return createRun(db, actor, {
-				ticketId: t.id,
-				profileId: run.agent_profile_id,
-				trigger: 'on_enter'
-			});
+			const profileId = profileForStep(db, t.project_id, t.column_step);
+			if (profileId === undefined) throw noProfile(db, t.project_id);
+			return createRun(db, actor, { ticketId: t.id, profileId, trigger: 'on_enter' });
 		} catch (err) {
 			if (
 				err instanceof DomainError &&
 				(err.code === 'run_pending' || err.code === 'open_question')
 			)
 				return undefined;
-			if (!(err instanceof DomainError && isWorkspaceRefusal(err))) throw err;
+			if (!(err instanceof DomainError && err.code === 'no_profile')) throw err;
 			// the move that unblocked this chain must not fail for it, but it must not stop in silence either
 			appendComment(db, emit, actor, t, `${err.message}\nAusweg: ${err.hint}`, true);
 			return undefined;
@@ -212,7 +226,6 @@ export function queueUnblockedSuccessors(db: DatabaseSync, ticketId: number): { 
 
 type FinishedRun = {
 	ticket_id: number;
-	agent_profile_id: number | null;
 	step_result: StepResult | null;
 };
 

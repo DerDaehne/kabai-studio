@@ -25,8 +25,8 @@ const tab = (overrides: Partial<RunTab>): RunTab => ({
 
 const profiles: RunStart = {
 	profiles: [
-		{ id: 1, name: 'Cloud' },
-		{ id: 2, name: 'Lokal' }
+		{ id: 1, name: 'Cloud', machine: null, local: false },
+		{ id: 2, name: 'Lokal', machine: null, local: true }
 	],
 	preselected: 2
 };
@@ -43,7 +43,7 @@ const text = (body: string) =>
 it('offers to start a run with the preselected profile chosen', () => {
 	const body = html();
 	expect(body).toMatch(/<form[^>]*action="\?\/start"/);
-	expect(body).toMatch(/<option value="2"[^>]*selected[^>]*>Lokal<\/option>/);
+	expect(body).toMatch(/<option value="2"[^>]*selected[^>]*>Lokal · lokal<\/option>/);
 	expect(body).not.toMatch(/<option value="1"[^>]*selected/);
 	expect(text(body)).toContain('Starten');
 });

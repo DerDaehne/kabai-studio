@@ -9,6 +9,7 @@ import {
 	createRun,
 	deleteProfile,
 	finishRun,
+	setWorkspace,
 	startRun
 } from './domain/runs';
 import { migrate, openDb } from './db';
@@ -420,6 +421,27 @@ describe('runTabs', () => {
 });
 
 describe('runStart', () => {
+	it('preselects the coding agent once the next step is implementing', () => {
+		const { db, projectId } = setup();
+		const model = createProfile(db, user, {
+			name: 'Lokal',
+			executor: 'builtin',
+			provider: 'openai-compatible',
+			model: 'm'
+		}).id;
+		const coder = createProfile(db, user, {
+			name: 'Coder',
+			executor: 'acp',
+			agent: 'coder',
+			pool: 'runner:box'
+		}).id;
+		setWorkspace(db, user, projectId, { machine: 'box', workspace: 'app' });
+		const planned = board.createTicket(db, user, projectId, { title: 'Backlog' }).id;
+
+		expect(runStart(db, planned).preselected).toBe(model);
+		expect(runStart(db, newTicket(db, projectId)).preselected).toBe(coder);
+	});
+
 	const profile = (db: ReturnType<typeof setup>['db'], name: string) =>
 		createProfile(db, user, {
 			name,
@@ -430,17 +452,18 @@ describe('runStart', () => {
 
 	it('offers no profile and preselects none before the first profile exists', () => {
 		const { db, projectId } = setup();
-		expect(runStart(db, projectId)).toEqual({ profiles: [], preselected: undefined });
+		const ticketId = newTicket(db, projectId);
+		expect(runStart(db, ticketId)).toEqual({ profiles: [], preselected: undefined });
 	});
 
 	it('preselects the first profile by name before the project has run', () => {
 		const { db, projectId } = setup();
 		const zeta = profile(db, 'Zeta');
 		const alpha = profile(db, 'Alpha');
-		expect(runStart(db, projectId)).toEqual({
+		expect(runStart(db, newTicket(db, projectId))).toEqual({
 			profiles: [
-				{ id: alpha, name: 'Alpha' },
-				{ id: zeta, name: 'Zeta' }
+				{ id: alpha, name: 'Alpha', machine: null, local: true },
+				{ id: zeta, name: 'Zeta', machine: null, local: true }
 			],
 			preselected: alpha
 		});
@@ -462,7 +485,7 @@ describe('runStart', () => {
 			column_id: board.columns(db, otherProject).find((c) => c.step === 'implement')!.id
 		}).id;
 		createRun(db, user, { ticketId: otherTicket, profileId: alpha });
-		expect(runStart(db, projectId).preselected).toBe(zeta);
-		expect(runStart(db, otherProject).preselected).toBe(alpha);
+		expect(runStart(db, ticketId).preselected).toBe(zeta);
+		expect(runStart(db, otherTicket).preselected).toBe(alpha);
 	});
 });

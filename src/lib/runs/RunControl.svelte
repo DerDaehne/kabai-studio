@@ -12,6 +12,7 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import FormField from '#lib/ui/FormField.svelte';
 	import { toast } from '#lib/ui/toast.svelte.ts';
+	import { workerText } from '#lib/worker.ts';
 	import {
 		durationText,
 		haltCommands,
@@ -111,7 +112,7 @@
 			<FormField label={t('runs.profile')}>
 				{#snippet children(a)}<select {...a} name="profileId" bind:value={profileId}>
 						{#each start.profiles as profile (profile.id)}
-							<option value={profile.id}>{profile.name}</option>
+							<option value={profile.id}>{workerText(profile)}</option>
 						{/each}
 					</select>{/snippet}
 			</FormField>

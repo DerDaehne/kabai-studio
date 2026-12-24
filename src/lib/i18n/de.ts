@@ -619,6 +619,7 @@ export const de: Catalogue = {
 		'Der Agent bricht sofort ab. Das lässt sich nicht rückgängig machen — für einen neuen Versuch startest du einen neuen Durchlauf.',
 	'start.stop.keep': 'Weiterlaufen lassen',
 	'start.stop.confirm': 'Durchlauf abbrechen (y)',
+	'worker.onMachine': 'auf {machine}',
 
 	'takt.title': 'Aktivität – kabai studio',
 	'takt.heading': 'Aktivität',
@@ -793,6 +794,24 @@ export const de: Catalogue = {
 	'projects.steps.heading': 'Schritte',
 	'projects.steps.intro':
 		'Variante {variant}: Ein Ticket durchläuft diese Schritte der Reihe nach.',
+	'projects.staffing.heading': 'Besetzung',
+	'projects.staffing.intro': 'Welches Profil welchen Schritt macht.',
+	'projects.staffing.profiles': 'Agent-Profile verwalten',
+	'projects.staffing.automatic': 'Automatisch: {worker}',
+	'projects.staffing.model.label': 'Modell-Profil',
+	'projects.staffing.model.hint': 'Macht die Denk-Schritte, zum Beispiel Präzisieren und Planen.',
+	'projects.staffing.model.none': 'Noch keines angelegt',
+	'projects.staffing.coding.label': 'Coding-Agent',
+	'projects.staffing.coding.hint': 'Setzt um und ändert dabei Dateien im Workspace.',
+	'projects.staffing.coding.noWorkspace':
+		'Ein Coding-Agent braucht einen Workspace auf seinem Rechner.',
+	'projects.staffing.coding.none': 'Keiner: Das Modell-Profil setzt als Text um',
+	'projects.staffing.critique.label': 'Prüf-Profil',
+	'projects.staffing.critique.hint':
+		'Prüft das Ergebnis. Ein anderes Modell findet mehr als der Autor selbst.',
+	'projects.staffing.critique.none': 'Noch keines angelegt',
+	'projects.staffing.save': 'Besetzung speichern',
+	'projects.staffing.saved': 'Besetzung gespeichert.',
 
 	'variant.software.name': 'Software',
 	'variant.software.description':
@@ -883,6 +902,9 @@ export const de: Catalogue = {
 	'board.giveBack.send': 'Zurückgeben',
 	'board.giveBack.hintSend': 'zurückgeben',
 	'board.giveBack.hintDiscard': 'verwerfen',
+	'board.startsWith': 'Startet mit {worker}',
+	'board.worksWith': 'Es arbeitet {worker}',
+	'board.implementsWith': 'Umsetzen: {worker}',
 
 	'ticket.title': '{ref} {title} – kabai studio',
 	'ticket.facets': 'Bereiche des Tickets',

@@ -141,8 +141,8 @@ describe('haltCommands', () => {
 
 describe('runCommands', () => {
 	const profiles = [
-		{ id: 1, name: 'Cloud' },
-		{ id: 2, name: 'Lokal' }
+		{ id: 1, name: 'Cloud', machine: null, local: false },
+		{ id: 2, name: 'Lokal', machine: null, local: true }
 	];
 
 	it('offers :starten with the chosen profile first and one :starten per other profile', () => {

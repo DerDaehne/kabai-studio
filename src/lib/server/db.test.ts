@@ -864,7 +864,8 @@ describe('016 on a database at 015 with both template generations in real use', 
 			before.runs.map((run) => ({
 				...run,
 				...(run.id === 5 || run.id === 7 || run.id === 11 ? { column_id: null } : {}),
-				step_result: null
+				step_result: null,
+				one_off_profile: 0
 			}))
 		);
 	});
@@ -1822,7 +1823,7 @@ describe('022 one active run per ticket', () => {
 		const rows = db.prepare('SELECT * FROM runs ORDER BY id').all();
 		const comments = db.prepare('SELECT * FROM comments ORDER BY id').all();
 
-		migrate(db);
+		migrate(db, shippedBefore('/migrations/025'));
 
 		expect(db.prepare('SELECT * FROM runs ORDER BY id').all()).toEqual(rows);
 		expect(db.prepare('SELECT * FROM comments ORDER BY id').all()).toEqual(comments);
@@ -1989,5 +1990,63 @@ describe('migration 024: agent on a machine', () => {
 		expect(db.prepare('SELECT agent_profile_id AS profile FROM runs WHERE id = 6').get()).toEqual({
 			profile: null
 		});
+	});
+});
+
+describe('migration 025: staffing of a project', () => {
+	function databaseAt024() {
+		const db = openDb(':memory:');
+		migrate(db, shippedBefore('/migrations/025'));
+		db.exec(`
+			INSERT INTO projects (id, key, name, variant, ticket_seq, machine, workspace)
+				VALUES (1, 'P', 'P', 'software', 1, 'box', 'app');
+			INSERT INTO columns (id, project_id, step, name, position) VALUES (10, 1, 'implement', 'impl', 0);
+			INSERT INTO tickets (id, project_id, number, column_id, title, position) VALUES (1, 1, 1, 10, 'a', 0);
+			INSERT INTO agent_profiles (id, name, executor, provider, model) VALUES (1, 'M', 'builtin', 'anthropic', 'm');
+			INSERT INTO runs (id, ticket_id, column_id, agent_profile_id, trigger) VALUES (1, 1, 10, 1, 'manual');
+		`);
+		return db;
+	}
+	const rows = (db: ReturnType<typeof openDb>) => ({
+		projects: db.prepare('SELECT * FROM projects').all(),
+		profiles: db.prepare('SELECT * FROM agent_profiles').all(),
+		runs: db.prepare('SELECT * FROM runs').all()
+	});
+
+	it('keeps every row, leaves projects unstaffed and counts earlier runs as use', () => {
+		const db = databaseAt024();
+		const before = rows(db);
+
+		expect(migrate(db)).toEqual(['025_project_staffing.sql']);
+
+		const unstaffed = {
+			model_profile_id: null,
+			coding_profile_id: null,
+			critique_profile_id: null
+		};
+		expect(rows(db)).toEqual({
+			projects: before.projects.map((row) => ({ ...row, ...unstaffed })),
+			profiles: before.profiles,
+			runs: before.runs.map((row) => ({ ...row, one_off_profile: 0 }))
+		});
+		expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+	});
+
+	it('clears a staffed place when its profile is deleted', () => {
+		const db = databaseAt024();
+		migrate(db);
+		db.exec(
+			'UPDATE projects SET model_profile_id = 1, coding_profile_id = 1, critique_profile_id = 1'
+		);
+
+		db.exec('DELETE FROM agent_profiles WHERE id = 1');
+
+		expect(
+			db
+				.prepare(
+					'SELECT model_profile_id AS m, coding_profile_id AS c, critique_profile_id AS k FROM projects'
+				)
+				.get()
+		).toEqual({ m: null, c: null, k: null });
 	});
 });

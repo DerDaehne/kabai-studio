@@ -9,7 +9,7 @@ import { setSecret } from '../secrets';
 import * as board from './board';
 import { DomainError, type Actor } from './core';
 import { pauseRun } from './halt';
-import { defaultProfileId } from './intents';
+import { profileForStep } from './staffing';
 import * as runs from './runs';
 import { CLAIM } from './runs';
 
@@ -805,7 +805,7 @@ describe('coding agent profiles and workspaces', () => {
 	});
 });
 
-describe('default profile of a project', () => {
+describe('profile of a project without any choice', () => {
 	it('prefers a model profile over a coding agent, which needs a workspace first', () => {
 		const { db, projectId, profileId } = setup();
 		runs.createProfile(db, user, {
@@ -814,6 +814,6 @@ describe('default profile of a project', () => {
 			agent: 'coder',
 			pool: 'runner:box'
 		});
-		expect(defaultProfileId(db, projectId)).toBe(profileId);
+		expect(profileForStep(db, projectId, 'refine')).toBe(profileId);
 	});
 });

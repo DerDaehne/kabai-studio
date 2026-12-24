@@ -601,6 +601,7 @@ export const en = {
 		'The agent stops at once. This cannot be undone — for another attempt you start a new run.',
 	'start.stop.keep': 'Let it run',
 	'start.stop.confirm': 'Cancel run (y)',
+	'worker.onMachine': 'on {machine}',
 
 	'takt.title': 'Activity – kabai studio',
 	'takt.heading': 'Activity',
@@ -770,6 +771,23 @@ export const en = {
 	'projects.ticket.create': 'Create ticket',
 	'projects.steps.heading': 'Steps',
 	'projects.steps.intro': 'The {variant} variant: a ticket passes these steps in order.',
+	'projects.staffing.heading': 'Who works',
+	'projects.staffing.intro': 'Which profile does which step.',
+	'projects.staffing.profiles': 'Manage agent profiles',
+	'projects.staffing.automatic': 'Automatic: {worker}',
+	'projects.staffing.model.label': 'Model profile',
+	'projects.staffing.model.hint': 'Does the thinking steps, such as refining and planning.',
+	'projects.staffing.model.none': 'None created yet',
+	'projects.staffing.coding.label': 'Coding agent',
+	'projects.staffing.coding.hint': 'Implements and changes files in the workspace.',
+	'projects.staffing.coding.noWorkspace': 'A coding agent needs a workspace on its machine.',
+	'projects.staffing.coding.none': 'None: the model profile implements as text',
+	'projects.staffing.critique.label': 'Review profile',
+	'projects.staffing.critique.hint':
+		'Reviews the result. Another model finds more than the author does.',
+	'projects.staffing.critique.none': 'None created yet',
+	'projects.staffing.save': 'Save who works',
+	'projects.staffing.saved': 'Saved who works.',
 
 	'variant.software.name': 'Software',
 	'variant.software.description':
@@ -860,6 +878,9 @@ export const en = {
 	'board.giveBack.send': 'Give back',
 	'board.giveBack.hintSend': 'give back',
 	'board.giveBack.hintDiscard': 'discard',
+	'board.startsWith': 'Starts with {worker}',
+	'board.worksWith': 'Working: {worker}',
+	'board.implementsWith': 'Implementing: {worker}',
 
 	'ticket.title': '{ref} {title} – kabai studio',
 	'ticket.facets': 'Sections of the ticket',

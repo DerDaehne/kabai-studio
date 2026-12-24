@@ -183,18 +183,7 @@ function transition(
  * stand in a work step (`not_in_work`), have no other pending run (`run_pending`) and no open question (`open_question`).
  * With `resumedFromRunId` it continues a paused run, which does not stand in its own way.
  */
-export function createRun(
-	db: DatabaseSync,
-	actor: Actor,
-	r: {
-		ticketId: number;
-		profileId: number;
-		trigger?: 'manual' | 'on_enter';
-		resumedFromRunId?: number;
-		resumeReason?: ResumeReason;
-		notBefore?: string;
-	}
-): { id: number } {
+export function createRun(db: DatabaseSync, actor: Actor, r: NewRun): { id: number } {
 	return tx(db, (emit) => {
 		const t = ticket(db, r.ticketId);
 		if (t.column_phase !== 'work') throw notInWork(actor, t);
@@ -203,25 +192,50 @@ export function createRun(
 		assertAdmitted(db, t, profile, r.resumedFromRunId);
 		const trigger = r.resumedFromRunId === undefined ? (r.trigger ?? 'manual') : 'resume';
 		const priority = derivePriority(db, t.id, t.column_id, trigger);
-		const notBefore = r.notBefore === undefined ? null : canonicalTime(r.notBefore);
-		const { id } = db
-			.prepare(
-				`INSERT INTO runs (ticket_id, column_id, agent_profile_id, trigger, priority, resumed_from_run_id, resume_reason, not_before)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
-			)
-			.get(
-				t.id,
-				t.column_id,
-				r.profileId,
-				trigger,
-				priority,
-				r.resumedFromRunId ?? null,
-				r.resumeReason ?? null,
-				notBefore
-			) as { id: number };
+		const id = insertRun(db, t, r, trigger, priority);
 		emit({ type: 'run.created', projectId: t.project_id, ticketId: t.id, actor, runId: id });
 		return { id };
 	});
+}
+
+type NewRun = {
+	ticketId: number;
+	profileId: number;
+	trigger?: 'manual' | 'on_enter';
+	resumedFromRunId?: number;
+	resumeReason?: ResumeReason;
+	notBefore?: string;
+	/** The human picked this profile for this one run; a continuation inherits it. */
+	oneOff?: boolean;
+};
+
+function insertRun(
+	db: DatabaseSync,
+	t: Ticket,
+	r: NewRun,
+	trigger: 'manual' | 'on_enter' | 'resume',
+	priority: Priority
+): number {
+	const notBefore = r.notBefore === undefined ? null : canonicalTime(r.notBefore);
+	const { id } = db
+		.prepare(
+			`INSERT INTO runs (ticket_id, column_id, agent_profile_id, trigger, priority,
+				resumed_from_run_id, resume_reason, not_before, one_off_profile)
+			VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+				coalesce(?9, (SELECT one_off_profile FROM runs WHERE id = ?6), 0)) RETURNING id`
+		)
+		.get(
+			t.id,
+			t.column_id,
+			r.profileId,
+			trigger,
+			priority,
+			r.resumedFromRunId ?? null,
+			r.resumeReason ?? null,
+			notBefore,
+			r.oneOff === undefined ? null : Number(r.oneOff)
+		) as { id: number };
+	return id;
 }
 
 /** Backlog waits for the human's start; acceptance and done are the human's to decide. */

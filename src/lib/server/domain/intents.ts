@@ -12,6 +12,7 @@ import {
 } from './board';
 import { DomainError, stepName, tx, type Actor } from './core';
 import { abandonHaltedRuns, createRun, notInWork, prioritizeRun } from './runs';
+import { noProfile, profileForStep } from './staffing';
 
 type Emit = (event: StudioEvent) => void;
 
@@ -116,35 +117,14 @@ function queueRunForHuman(
 	emit: Emit,
 	actor: Actor,
 	t: Ticket,
-	profileId?: number
+	chosen?: number
 ): number {
 	if (t.column_phase !== 'work')
 		abandonHaltedRuns(db, emit, actor, t, `du hast ${t.ref} neu gestartet`);
-	const { id } = createRun(db, actor, { ticketId: t.id, profileId: profileFor(db, t, profileId) });
+	const usual = profileForStep(db, t.project_id, ticket(db, t.id).column_step);
+	const profileId = chosen ?? usual;
+	if (profileId === undefined) throw noProfile(db, t.project_id);
+	const { id } = createRun(db, actor, { ticketId: t.id, profileId, oneOff: profileId !== usual });
 	prioritizeRun(db, actor, id);
 	return id;
-}
-
-function profileFor(db: DatabaseSync, t: Ticket, chosen: number | undefined): number {
-	const profileId = chosen ?? defaultProfileId(db, t.project_id);
-	if (profileId !== undefined) return profileId;
-	throw new DomainError(
-		'no_profile',
-		'Es gibt noch kein Agent-Profil, mit dem ein Durchlauf starten könnte.',
-		'Lege unter Einstellungen → Profile eines an, dann erneut „Starten“.'
-	);
-}
-
-/** The profile the project's newest run used, else the first model profile by name — the one the Run-Akte preselects. */
-export function defaultProfileId(db: DatabaseSync, projectId: number): number | undefined {
-	const row = db
-		.prepare(
-			`SELECT coalesce(
-				(SELECT r.agent_profile_id FROM runs r JOIN tickets t ON t.id = r.ticket_id
-					WHERE t.project_id = ? AND r.agent_profile_id IS NOT NULL ORDER BY r.id DESC LIMIT 1),
-				-- a coding agent needs a workspace, so it is never the default of a project that has not run yet
-				(SELECT id FROM agent_profiles ORDER BY executor = 'acp', name LIMIT 1)) AS id`
-		)
-		.get(projectId) as { id: number | null };
-	return row.id ?? undefined;
 }
