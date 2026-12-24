@@ -104,7 +104,7 @@ test('the price of a workspace is said in English and goes away with the choice'
 	const context = await browser.newContext({ locale: 'en-US', baseURL });
 	const page = await context.newPage();
 	const price = page.getByText(
-		'Here the agent works with your rights and runs shell commands and uses the network without asking for permission.'
+		'Here the agent works with your rights. It runs commands and uses the network without asking for permission.'
 	);
 	await open(page, PROJECT_PAGE);
 	const workspace = page.getByRole('combobox', { name: 'Workspace' });
@@ -177,13 +177,15 @@ test('a coding agent profile and a workspace are chosen by keyboard and survive 
 	await open(page, PROJECT_PAGE);
 	const workspace = page.getByRole('combobox', { name: 'Workspace' });
 	const price = page.getByText(
-		'Hier arbeitet der Agent mit deinen Rechten und nutzt Shell und Netz, ohne um Erlaubnis zu fragen.'
+		'Hier arbeitet der Agent mit deinen Rechten. Er führt Befehle aus und nutzt das Netz, ohne um Erlaubnis zu fragen.'
 	);
 	await expect(price).toHaveCount(0);
 	await workspace.focus();
 	await page.keyboard.press('ArrowDown');
 	// said before the choice is saved, so before a first run can start
 	await expect(price).toBeVisible();
+	// read out with the field, not only shown near it
+	await expect(workspace).toHaveAccessibleDescription(await price.innerText());
 	await page.getByRole('button', { name: 'Workspace speichern' }).press('Enter');
 	await expect(page.getByText('Workspace gespeichert.')).toBeVisible();
 	await expectAccessible(page);

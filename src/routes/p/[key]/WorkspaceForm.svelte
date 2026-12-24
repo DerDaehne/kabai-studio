@@ -30,7 +30,11 @@
 					if (result.type === 'success') toast(t('projects.workspace.saved'), 'success');
 				}}
 		>
-			<FormField label={t('projects.workspace.label')} {error}>
+			<FormField
+				label={t('projects.workspace.label')}
+				hint={selected ? t('projects.workspace.unattended') : undefined}
+				{error}
+			>
 				{#snippet children(attrs)}
 					<select {...attrs} name="workspace" bind:value={selected}>
 						<option value="">{t('projects.workspace.none')}</option>
@@ -42,9 +46,6 @@
 			</FormField>
 			<Button type="submit">{t('projects.workspace.save')}</Button>
 		</form>
-	{/if}
-	{#if selected}
-		<p>{t('projects.workspace.unattended')}</p>
 	{/if}
 	<MachineHint choices={workspace.choices} kind="workspaces" />
 </section>
@@ -67,7 +68,7 @@
 	}
 	form :global(.field),
 	form :global(.rk-field) {
-		flex: 1 1 24ch;
+		flex: 1 1 100%;
 		min-width: 0;
 	}
 	select {

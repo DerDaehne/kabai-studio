@@ -751,7 +751,7 @@ export const en = {
 	'projects.workspace.saved': 'Workspace saved.',
 	'projects.workspace.notOffered': 'Choose one of the offered workspaces.',
 	'projects.workspace.unattended':
-		'Here the agent works with your rights and runs shell commands and uses the network without asking for permission.',
+		'Here the agent works with your rights. It runs commands and uses the network without asking for permission.',
 
 	'projects.heading': 'Projects',
 	'projects.intro': 'A project collects tickets and moves them through the steps of its variant.',

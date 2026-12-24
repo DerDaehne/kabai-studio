@@ -772,7 +772,7 @@ export const de: Catalogue = {
 	'projects.workspace.saved': 'Workspace gespeichert.',
 	'projects.workspace.notOffered': 'Wähle einen der angebotenen Workspaces.',
 	'projects.workspace.unattended':
-		'Hier arbeitet der Agent mit deinen Rechten und nutzt Shell und Netz, ohne um Erlaubnis zu fragen.',
+		'Hier arbeitet der Agent mit deinen Rechten. Er führt Befehle aus und nutzt das Netz, ohne um Erlaubnis zu fragen.',
 
 	'projects.heading': 'Projekte',
 	'projects.intro': 'Ein Projekt sammelt Tickets und führt sie durch die Schritte seiner Variante.',
