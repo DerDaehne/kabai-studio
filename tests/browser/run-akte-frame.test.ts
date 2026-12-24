@@ -8,10 +8,10 @@ import type { FakeModel } from './fake-model.ts';
 import {
 	expect,
 	intoWorkStep,
-	holdNextViewTransition,
+	holdNextPlaceChange,
 	open,
 	queueRun,
-	releaseViewTransition,
+	releasePlaceChanges,
 	sidewaysScrollers,
 	test,
 	waitForTransitionsEnd,
@@ -580,12 +580,12 @@ test('going back before the next view is drawn leaves the file and its scroll po
 	await page.setViewportSize({ width: 1440, height: 600 });
 	await open(page, `${ticket.path}?facet=akte`);
 	await page.evaluate(() => scrollTo(0, 400));
-	await holdNextViewTransition(page);
+	await holdNextPlaceChange(page);
 	await page.getByRole('link', { name: 'aktivität' }).first().click();
 	await expect(page).toHaveURL('/activity');
+	await releasePlaceChanges(page);
 	await page.goBack();
 	await expect(page).toHaveURL(`${ticket.path}?facet=akte`);
-	await releaseViewTransition(page);
 	await expect(page.getByRole('heading', { level: 1, name: /^Aktivität/ })).toHaveCount(0);
 	await expect(selectedTab(page)).toContainText('details');
 	expect(await page.evaluate(() => scrollY)).toBe(400);

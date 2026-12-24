@@ -1,11 +1,11 @@
 /*!
  * Rekta Design, vendored unchanged. Regenerate with scripts/sync-rekta.ts; never edit by hand.
  * Source: https://github.com/DerDaehne/Rekta-Design
- * Commit: 40ccca119f58944f428042578fee19bfabfe60ae
- * Tag: v0.7.0
+ * Commit: 8de519b95aceb52e2bbbb0555fe53a77d82a09ca
+ * Tag: v0.8.0
  * Generator: scripts/build.mjs of Rekta Design
  * Output: dist/rekta.tokens.css
- * SHA-256 of everything below this header: 39d814f1249c247ee01256422f96c25ac73abb11eeff61e5115a11797ea5a0a8
+ * SHA-256 of everything below this header: 1576eeb2c9e205bda1ce1c2d0a9fdeef6e6617bddab38170648c19e5888bd86b
  * License: MIT, Copyright (c) 2026 DerDaehne; full text in NOTICE.
  * Notice: some token values derive from the Porsche Design System source code (Apache License 2.0).
  * No Porsche fonts, icons, assets or marks are included.
@@ -188,6 +188,7 @@
   --rk-duration-stale: 30000ms;
   --rk-duration-restore: 5000ms;
   --rk-duration-type-ahead: 1000ms;
+  --rk-duration-second-press: 500ms;
   --rk-duration-level: 1500ms;
   --rk-layer-sticky: 10;
   --rk-layer-appbar: 20;

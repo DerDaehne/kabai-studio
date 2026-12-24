@@ -122,35 +122,14 @@ export async function waitForTransitionsEnd(page: Page): Promise<void> {
 }
 
 /**
- * Holds the next view transition's update until release, like a browser that is slow to capture the old page: the new
- * address is there, the new page is not. finished resolves once that held navigation is over, rendered or dropped.
+ * The next change of place stays on its way out, like a slow one: the new address is there, the new page is not.
+ * `releasePlaceChanges` gives later changes their pace back; the held one stays behind until another overtakes it.
  */
-export async function holdNextViewTransition(page: Page) {
-	await page.evaluate(() => {
-		const start = document.startViewTransition.bind(document);
-		const held = Promise.withResolvers<void>();
-		const over = Promise.withResolvers<void>();
-		document.startViewTransition = (update) => {
-			document.startViewTransition = start;
-			const transition = start(async () => {
-				await held.promise;
-				await (update as ViewTransitionUpdateCallback)();
-			});
-			void transition.finished.catch(() => {}).then(over.resolve);
-			return transition;
-		};
-		Object.assign(window, { heldTransition: { release: held.resolve, finished: over.promise } });
-	});
-}
+export const holdNextPlaceChange = (page: Page) =>
+	page.evaluate(() => document.documentElement.style.setProperty('--rk-duration-quick', '60s'));
 
-export const releaseViewTransition = (page: Page) =>
-	page.evaluate(() => {
-		const { heldTransition } = window as unknown as {
-			heldTransition: { release: () => void; finished: Promise<void> };
-		};
-		heldTransition.release();
-		return heldTransition.finished;
-	});
+export const releasePlaceChanges = (page: Page) =>
+	page.evaluate(() => document.documentElement.style.removeProperty('--rk-duration-quick'));
 
 const isDataReload = (url: string) => new URL(url).pathname.endsWith('/__data.json');
 

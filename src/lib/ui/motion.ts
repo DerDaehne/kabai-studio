@@ -1,6 +1,7 @@
 import type { OnNavigate } from '$app/navigation';
 import { prefersReducedMotion } from 'svelte/motion';
 import type { TransitionConfig } from 'svelte/transition';
+import { turn } from '#lib/rekta/rekta.js';
 
 /** Durations in milliseconds, the same values as Rekta's duration tokens. */
 export const duration = { short: 250, moderate: 400 } as const;
@@ -44,30 +45,55 @@ export function travel(
 	};
 }
 
-const ignore = () => {};
-
 let latestNavigation = 0;
 
+/** The place on screen; a change between the bare pages and the app's frame replaces the element. */
+const currentPlace = () => document.getElementById('main');
+
+/** Brings back a place that a broken-off change left hidden. */
+function reveal() {
+	const place = currentPlace();
+	if (!place) return;
+	place.hidden = false;
+	place.style.opacity = '';
+}
+
 /**
- * For onNavigate: a change of place turns the page like a turnstile inside a view transition (keyframes in base.css).
- * Skipped within the same route (only parameters change), with reduced motion and without browser support.
- * A navigation overtaken before the browser captured the old page never resolves: SvelteKit does not check for a newer
- * one after onNavigate and would render the old target under the new address (back pressed right after a link).
+ * For onNavigate: the place you leave slides away and the next one comes in waves (Rekta's `turn`).
+ * Skipped within the same route (only parameters change) and with reduced motion.
+ * The returned function, run by SvelteKit once the new page is rendered, scrolled and focused, lets it come.
+ * A navigation overtaken while its old place leaves never resolves: SvelteKit does not check for a newer one after
+ * onNavigate and would render the old target under the new address (back pressed right after a link).
  * Its goto() and update() never return: state a caller sets before them has to be reset in afterNavigate too.
  */
-export function transitionPage(navigation: OnNavigate): Promise<void> | undefined {
+export function transitionPage(navigation: OnNavigate): Promise<() => void> | undefined {
 	const thisNavigation = ++latestNavigation;
+	const place = currentPlace();
 	const samePage = navigation.from?.route.id === navigation.to?.route.id;
-	if (samePage || !document.startViewTransition || motionMode() === 'reduced') return;
+	if (!place || samePage || motionMode() === 'reduced') {
+		turn.finish();
+		reveal();
+		return;
+	}
+	const back = navigation.type === 'popstate' && navigation.delta < 0;
+	const overtaken = () => thisNavigation !== latestNavigation;
+	// aborted by a newer navigation that has not reached onNavigate yet, and may never
+	navigation.complete.catch(() => {
+		if (!overtaken()) reveal();
+	});
 	return new Promise((resolve) => {
-		const transition = document.startViewTransition(async () => {
-			if (thisNavigation !== latestNavigation) return;
-			resolve();
-			await navigation.complete;
+		void turn.leave(place, { back }).then(() => {
+			place.hidden = false;
+			if (overtaken()) return;
+			// invisible but still laid out and focusable, so SvelteKit can restore scroll and focus
+			place.style.opacity = '0';
+			resolve(() => {
+				const next = currentPlace();
+				if (overtaken() || !next) return;
+				void turn.enter(next, { back });
+				next.style.opacity = '';
+			});
 		});
-		// A newer navigation aborts this one and skips its transition: the normal case while clicking on, not an error.
-		for (const step of [transition.updateCallbackDone, transition.ready, transition.finished])
-			step.catch(ignore);
 	});
 }
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, holdNextViewTransition, open, releaseViewTransition, test } from './fixtures.ts';
+import { expect, holdNextPlaceChange, open, releasePlaceChanges, test } from './fixtures.ts';
 import { createProject } from '../../src/lib/server/domain/board.ts';
 import { VARIANTS, type Variant } from '../../src/lib/server/domain/variants.ts';
 import { PROJECT } from './global-setup.ts';
@@ -41,12 +41,12 @@ async function createAndGoBackBeforeTheDraw(
 ) {
 	const form = page.url();
 	const create = page.getByRole('button', { name: button });
-	await holdNextViewTransition(page);
+	await holdNextPlaceChange(page);
 	await create.click();
 	await expect(page).toHaveURL(createdAt);
+	await releasePlaceChanges(page);
 	await page.goBack();
 	await expect(page).toHaveURL(form);
-	await releaseViewTransition(page);
 	await expect(create).not.toHaveAttribute('aria-busy', 'true');
 	await expect(create).toBeEnabled();
 }

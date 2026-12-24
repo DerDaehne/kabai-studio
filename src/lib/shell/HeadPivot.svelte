@@ -86,7 +86,6 @@
 		z-index: 10;
 		padding-top: var(--space-2);
 		background: var(--bg);
-		view-transition-name: head;
 	}
 	.titles {
 		position: relative;
@@ -177,9 +176,6 @@
 	}
 	:global(:root[data-motion='off']) .wave {
 		display: none;
-	}
-	:global(::view-transition-group(head)) {
-		animation: none;
 	}
 	.count::before {
 		content: '';

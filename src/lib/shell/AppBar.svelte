@@ -86,9 +86,6 @@
 </footer>
 
 <style>
-	.rk-appbar {
-		view-transition-name: app-bar;
-	}
 	.rk-ab-mid {
 		margin-left: var(--space-4);
 	}
@@ -99,8 +96,5 @@
 		gap: var(--space-1);
 		color: var(--text-muted);
 		font-size: var(--type-label);
-	}
-	:global(::view-transition-group(app-bar)) {
-		animation: none;
 	}
 </style>

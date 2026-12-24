@@ -6,8 +6,6 @@ import { createProfile, createRun, finishRun, startRun } from '../../src/lib/ser
 import { expect, intoWorkStep, open, queueRun, test } from './fixtures.ts';
 
 const HUMAN: Actor = { kind: 'user' };
-const REKTA_EASE_TURN_OUT = 'cubic-bezier(0.35, 0, 0.65, 0.6)';
-const REKTA_EASE_TURN_IN = 'cubic-bezier(0.22, 0.9, 0.6, 0.98)';
 
 /** Seeds a run of `ticketId` that already ended in failure, so the start page shows a tile for it. */
 function failedRun(db: DatabaseSync, ticketId: number): void {
@@ -68,42 +66,6 @@ test('headings use the Rekta weights: the title 600, the group headings 500', as
 		})
 	);
 	expect(weights).toEqual(['600', '500', '500']);
-});
-
-test("the turnstile turns out and in on Rekta's two turn curves and keeps its duration", async ({
-	page
-}) => {
-	await open(page, '/');
-	await page.evaluate(() => {
-		const seen: Record<string, string[][]> = { old: [], new: [] };
-		(window as unknown as { turnstile: typeof seen }).turnstile = seen;
-		const sample = () => {
-			for (const side of ['old', 'new'] as const) {
-				const style = getComputedStyle(document.documentElement, `::view-transition-${side}(root)`);
-				if (style.animationName.startsWith('turnstile-'))
-					seen[side].push([
-						style.animationName,
-						style.animationTimingFunction,
-						style.animationDuration
-					]);
-			}
-			if (seen.old.length + seen.new.length < 10) requestAnimationFrame(sample);
-		};
-		sample();
-	});
-	await page
-		.getByRole('navigation', { name: 'Ansichten' })
-		.getByRole('link', { name: /^aktivität/i })
-		.click();
-	await expect(page).toHaveURL('/activity');
-	const turnstile = () =>
-		page.evaluate(() => (window as unknown as { turnstile: Record<string, string[][]> }).turnstile);
-	await expect
-		.poll(async () => (await turnstile()).old)
-		.toContainEqual(['turnstile-out', REKTA_EASE_TURN_OUT, '0.4s']);
-	await expect
-		.poll(async () => (await turnstile()).new)
-		.toContainEqual(['turnstile-in', REKTA_EASE_TURN_IN, '0.4s']);
 });
 
 test.describe('tiles build in', () => {
@@ -181,7 +143,7 @@ const reducedMotion: Record<string, (page: Page) => Promise<unknown>> = {
 };
 
 for (const [reason, reduce] of Object.entries(reducedMotion)) {
-	test(`when ${reason} nothing keeps running in the start view, the head, the turnstile and the pivot`, async ({
+	test(`when ${reason} nothing keeps running in the start view, the head, the place change and the pivot`, async ({
 		page,
 		db,
 		seedTicket
@@ -199,7 +161,7 @@ for (const [reason, reduce] of Object.entries(reducedMotion)) {
 			.click();
 		await expect(page).toHaveURL('/board');
 		await twoFrames(page);
-		expect(await runningAnimations(page), 'head and turnstile').toEqual([]);
+		expect(await runningAnimations(page), 'head and place change').toEqual([]);
 
 		await open(page, '/dev/ui');
 		await page

@@ -138,35 +138,6 @@ a.rk-btn {
 	white-space: nowrap;
 }
 
-/* A change of place (motion.ts starts the view transition): the page swings around its left edge like a turnstile,
-   the head and the app bar stand still under their own transition names. */
-::view-transition-old(root),
-::view-transition-new(root) {
-	transform-origin: left center;
-	animation-duration: var(--motion-moderate);
-	animation-fill-mode: both;
-}
-::view-transition-old(root) {
-	animation-name: turnstile-out;
-	animation-timing-function: var(--ease-turn-out);
-}
-::view-transition-new(root) {
-	animation-name: turnstile-in;
-	animation-timing-function: var(--ease-turn-in);
-}
-@keyframes turnstile-out {
-	to {
-		opacity: 0;
-		transform: perspective(1400px) rotateY(calc(-1 * var(--motion-turnstile-out)));
-	}
-}
-@keyframes turnstile-in {
-	from {
-		opacity: 0;
-		transform: perspective(1400px) rotateY(var(--motion-turnstile-in));
-	}
-}
-
 /* Reduced motion, from the system or the in-app setting: state changes at once, nothing drifts or glides.
    Script transitions go through motion.ts, which applies the same switch. */
 @media (prefers-reduced-motion: reduce) {

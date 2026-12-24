@@ -47,7 +47,7 @@ the following third-party material under its own licence.
    Licensed under the SIL Open Font License, Version 1.1; the full licence text is
    static/fonts/figtree/OFL.txt. The two variable woff2 files (latin and
    latin-ext subsets, weights 300 to 700) are those Rekta Design ships, taken
-   unchanged from its v0.7.0.
+   unchanged from its v0.7.0 (the same bytes in v0.8.0).
 
 
 3. ws — node_modules/ws, used by the runner channel (server) and `kabai-studio runner start`

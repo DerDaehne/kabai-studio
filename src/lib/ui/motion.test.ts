@@ -13,6 +13,12 @@ import {
 } from './motion';
 
 const system = vi.hoisted(() => ({ prefersReducedMotion: false }));
+const rekta = vi.hoisted(() => ({
+	leave: vi.fn(() => Promise.resolve()),
+	enter: vi.fn(() => Promise.resolve()),
+	finish: vi.fn()
+}));
+vi.mock('#lib/rekta/rekta.js', () => ({ turn: rekta }));
 vi.mock('svelte/motion', () => ({
 	prefersReducedMotion: {
 		get current() {
@@ -25,23 +31,23 @@ const node = {} as Element;
 const transitions = {
 	travel: () => travel(node, { y: 32, delay: 80 })
 };
-const navigation = (from: string, to: string) =>
+const navigation = (from: string, to: string, extra: object = {}) =>
 	({
+		type: 'link',
 		complete: Promise.resolve(),
 		from: { route: { id: from } },
-		to: { route: { id: to } }
+		to: { route: { id: to } },
+		...extra
 	}) as unknown as OnNavigate;
-const startViewTransition = vi.fn((update: () => Promise<void>) => {
-	const done = update();
-	return { updateCallbackDone: done, ready: done, finished: done };
-});
 const dataset: DOMStringMap = {};
+let place: { hidden: boolean; style: { opacity: string } };
 
 beforeEach(() => {
 	system.prefersReducedMotion = false;
 	delete dataset.motion;
-	startViewTransition.mockClear();
-	vi.stubGlobal('document', { documentElement: { dataset }, startViewTransition });
+	vi.clearAllMocks();
+	place = { hidden: false, style: { opacity: '' } };
+	vi.stubGlobal('document', { documentElement: { dataset }, getElementById: () => place });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -61,9 +67,9 @@ describe.each([
 		expect(config.css?.(0.4, 0.6)).toBe('opacity: 0.4');
 	});
 
-	it('swaps pages without a view transition', () => {
+	it('changes the place at once', () => {
 		expect(transitionPage(navigation('/', '/settings'))).toBeUndefined();
-		expect(startViewTransition).not.toHaveBeenCalled();
+		expect(rekta.leave).not.toHaveBeenCalled();
 	});
 });
 
@@ -74,33 +80,56 @@ describe('with full motion', () => {
 		);
 	});
 
-	it('runs page swaps inside a view transition and resolves once the transition has started', async () => {
-		await transitionPage(navigation('/', '/settings'));
-		expect(startViewTransition).toHaveBeenCalledOnce();
+	it('lets the old place leave and hands SvelteKit what lets the new one come', async () => {
+		const arrive = await transitionPage(navigation('/', '/settings'));
+		expect(rekta.leave).toHaveBeenCalledWith(place, { back: false });
+		expect(place.style.opacity).toBe('0');
+		expect(rekta.enter).not.toHaveBeenCalled();
+
+		arrive!();
+		expect(rekta.enter).toHaveBeenCalledWith(place, { back: false });
+		expect(place.style.opacity).toBe('');
 	});
 
-	it('takes a transition that a newer navigation aborts or skips in its stride, with no unhandled rejection', async () => {
-		const unhandled = vi.fn();
-		process.on('unhandledRejection', unhandled);
-		const aborted = {
-			...navigation('/', '/activity'),
-			complete: Promise.reject(new Error('aborted'))
-		};
-		const skipped = () => Promise.reject(new DOMException('Transition was skipped', 'AbortError'));
-		startViewTransition.mockImplementationOnce((update) => {
-			void update().catch(() => {});
-			return { updateCallbackDone: skipped(), ready: skipped(), finished: skipped() };
-		});
-
-		await transitionPage(aborted as OnNavigate);
-		await new Promise((resolve) => setTimeout(resolve, 10));
-		process.off('unhandledRejection', unhandled);
-		expect(unhandled).not.toHaveBeenCalled();
+	it.each([
+		['back through history', -1, true],
+		['forward through history', 1, false]
+	])('runs %s the matching way round', async (_, delta, back) => {
+		const arrive = await transitionPage(navigation('/', '/settings', { type: 'popstate', delta }));
+		arrive!();
+		expect(rekta.leave).toHaveBeenCalledWith(place, { back });
+		expect(rekta.enter).toHaveBeenCalledWith(place, { back });
 	});
 
-	it('keeps parameter changes within the same route free of page transitions', () => {
+	it('never lets SvelteKit render a place that a newer navigation has overtaken', async () => {
+		let goneBy = () => {};
+		rekta.leave.mockImplementationOnce(() => new Promise<void>((done) => (goneBy = done)));
+		const rendered = vi.fn();
+		void transitionPage(navigation('/', '/settings'))!.then(rendered);
+		await transitionPage(navigation('/', '/board'));
+
+		goneBy();
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(rendered).not.toHaveBeenCalled();
+	});
+
+	it('shows the place again when the navigation is aborted after it left', async () => {
+		let abort = (_: Error) => {};
+		const complete = new Promise((_, reject) => (abort = reject));
+		await transitionPage(navigation('/', '/activity', { complete }));
+		expect(place.style.opacity).toBe('0');
+
+		abort(new Error('aborted'));
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(place.style.opacity).toBe('');
+	});
+
+	it('keeps parameter changes within the same route free of a place change, and ends a running one', () => {
+		place.style.opacity = '0';
 		expect(transitionPage(navigation('/projects/[id]', '/projects/[id]'))).toBeUndefined();
-		expect(startViewTransition).not.toHaveBeenCalled();
+		expect(rekta.leave).not.toHaveBeenCalled();
+		expect(rekta.finish).toHaveBeenCalled();
+		expect(place.style.opacity).toBe('');
 	});
 });
 

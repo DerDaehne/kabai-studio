@@ -1,16 +1,16 @@
 /*!
  * Rekta Design, vendored unchanged. Regenerate with scripts/sync-rekta.ts; never edit by hand.
  * Source: https://github.com/DerDaehne/Rekta-Design
- * Commit: 40ccca119f58944f428042578fee19bfabfe60ae
- * Tag: v0.7.0
+ * Commit: 8de519b95aceb52e2bbbb0555fe53a77d82a09ca
+ * Tag: v0.8.0
  * Generator: scripts/build.mjs of Rekta Design
  * Output: dist/rekta.css
- * SHA-256 of everything below this header: 32f291a275ce55ff78f94b4e8ff09d951025975163004ca224f206cf46b514ff
+ * SHA-256 of everything below this header: 83c7828e6276061d3f37a2c7fa0385f4c1aac8652f2849c171664c7d7779cac3
  * License: MIT, Copyright (c) 2026 DerDaehne; full text in NOTICE.
  * Notice: some token values derive from the Porsche Design System source code (Apache License 2.0).
  * No Porsche fonts, icons, assets or marks are included.
  */
-/* Rekta Design 0.7.0 components. Load after rekta.tokens.css. */
+/* Rekta Design 0.8.0 components. Load after rekta.tokens.css. */
 /* Rekta Design components.
 
    Load order: rekta.tokens.css, rekta.fonts.css, rekta.css. Every colour, space, type size, radius, duration and
@@ -76,7 +76,7 @@
 /* The thin scrollbar (layout.md): every scroller asks for the native thin bar in text-contrast-low. The colour inherits from
    the root; the width does not, so each scroller names it. The pivot strip and the recent stack hide theirs (none). */
 :root { scrollbar-width: thin; scrollbar-color: var(--rk-text-contrast-low) transparent; }
-.rk-table-wrap, .rk-float, .rk-sheet, .rk-palette > :is(ul, ol), .rk-split > :is(.rk-split-list, .rk-split-detail) { scrollbar-width: thin; }
+.rk-table-wrap, .rk-code > pre, .rk-float, .rk-sheet, .rk-palette > :is(ul, ol), .rk-split > :is(.rk-split-list, .rk-split-detail) { scrollbar-width: thin; }
 /* Keyboard focus never lands under the banner, a sticky strip or the app bar. */
 :root { scroll-padding-block: calc(var(--rk-banner-h, 0px) + var(--rk-pivot-h, 0px)) calc(var(--rk-appbar-height) + env(safe-area-inset-bottom)); }
 
@@ -124,6 +124,33 @@
    pseudo-element on an image, and start() gives such a picture a transparent pixel instead. */
 img.rk-row-pic::after { content: ''; position: absolute; inset: 1px; background: var(--rk-surface); }
 .rk-rows > li > .rk-row-pic + * { flex: 1 1 auto; min-width: 0; }
+/* A person is a name with their picture beside it (docs/collections.md): in a row the row's picture, in a line of text a
+   small one, with a comment at its top. Who has none gets a quiet sign in the same box, so all names start at one edge. */
+svg.rk-row-pic { width: var(--rk-control-height); height: var(--rk-control-height); padding: calc((var(--rk-control-height) - 20px) / 2); background: none; outline: none; color: var(--rk-text-contrast-high); }
+.rk-person { display: inline-block; }
+.rk-person > svg.rk-row-pic { padding: 0; }
+.rk-person > .rk-row-pic { width: 20px; height: 20px; margin-inline-end: var(--rk-space-s); vertical-align: middle; }
+.rk-post { min-width: 0; overflow-wrap: anywhere; }
+.rk-post-text > * + * { margin-top: var(--rk-space-xs); }
+.rk-post:has(> .rk-row-pic) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--rk-space-m); }
+.rk-post > .rk-row-pic { grid-row: 1 / span 2; }
+/* A conversation (docs/live.md, chat()): its posts one under another at one edge, no bubbles; under them the button for
+   what is new, and the line to write in, whose button is as wide for "stop" as for "send". Give .rk-chat a height. */
+.rk-chat { display: flex; flex-direction: column; gap: var(--rk-space-s); min-height: 0; }
+.rk-chat-log {
+  --_rk-ring-reach: calc(2px + 4px);   /* it clips, so it leaves its children's focus ring the room (docs/accessibility.md) */
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--rk-space-m); margin: calc(-1 * var(--_rk-ring-reach)); padding: var(--_rk-ring-reach);
+  overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: var(--_rk-ring-reach);
+}
+.rk-chat-log > .rk-post { flex: none; }
+.rk-chat > .rk-live-more { align-self: flex-start; }
+.rk-chat-line { display: flex; align-items: flex-end; gap: var(--rk-space-s); }
+.rk-chat-line > textarea.rk-input {
+  flex: 1 1 auto; min-width: 0; min-height: var(--rk-control-height); max-height: calc(4 * var(--rk-control-height)); padding-block: max(0px, (var(--rk-control-height) - 1lh) / 2 - 1px);
+  resize: none; field-sizing: content; overscroll-behavior: contain;
+}
+.rk-chat-line > .rk-btn { flex: none; display: inline-grid; justify-items: center; }
+.rk-chat-line > .rk-btn > span { grid-area: 1 / 1; }
 /* Entries that can be dragged away (removable()): the browser keeps the vertical scroll and leaves the sideways
    movement to the script. */
 [data-rk-removable] > * { touch-action: pan-y; }
@@ -154,7 +181,7 @@ img.rk-row-pic::after { content: ''; position: absolute; inset: 1px; background:
    rises arrive-distance over duration-long on ease-landing, quick at first and settling long, and is whole after
    duration-short, so the eye sees it arrive rather than appear. Tiles follow one another by --rk-i, duration-greet
    apart, four steps at most: the rest go with the fourth. */
-/* A place that turned in has built itself already: its tiles do not rise a second time. */
+/* A place whose parts came in has built itself already: its tiles do not rise a second time. */
 [data-rk-arriving]:where(:not([data-rk-arriving='turned'])) .rk-tile {
   animation: rk-build-in var(--rk-duration-long) var(--rk-ease-landing) calc(min(var(--rk-i, 0), 3) * var(--rk-duration-greet)) backwards,
     rk-build-in-fade var(--rk-duration-short) var(--rk-ease-landing) calc(min(var(--rk-i, 0), 3) * var(--rk-duration-greet)) backwards;
@@ -166,6 +193,14 @@ a.rk-tile, button.rk-tile { cursor: pointer; touch-action: manipulation; -webkit
 /* Figures outside a tile (a status region, docs/tiles.md): side by side, each its number over its words. */
 .rk-figures { display: flex; flex-wrap: wrap; gap: var(--rk-space-m) var(--rk-space-xl); margin: 0; }
 .rk-figures > .rk-stat > span { display: block; margin-top: var(--rk-space-xs); font-size: var(--rk-font-size-small); color: var(--rk-text-contrast-high); }
+/* The facts of one thing (docs/data.md, "The facts of one thing"): a dl, each word and its value in a div. The words
+   share one column a tile unit wide, so every value starts at one edge; where three tile units do not fit, the value
+   goes under its word. */
+.rk-pairs { margin: 0; font-variant-numeric: tabular-nums; }
+.rk-pairs > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--rk-space-m); padding-block: var(--rk-space-xs); }
+.rk-pairs dt { flex: 0 0 var(--rk-tile-unit); max-width: 100%; font-size: var(--rk-font-size-small); color: var(--rk-text-contrast-high); }
+.rk-pairs dd { flex: 1 1 calc(2 * var(--rk-tile-unit) - var(--rk-space-m)); min-width: 0; margin: 0; }
+.rk-pairs :is(dt, dd) { overflow-wrap: anywhere; }
 /* A status region (docs/tiles.md): kicker, figures, actions, with the rhythm of a section; the kicker stands over the
    figures as in a tile (space-s), not as over a sentence. Only this class sets it: lists and tables are regions too. */
 .rk-status-region > * + * { margin-top: var(--rk-space-m); }
@@ -683,7 +718,7 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
 
 /* Tree: rows at the density's height, indented one space-m per level, a chevron that turns as an item opens. A
    selected item takes the accent, like any selection (docs/collections.md). */
-.rk-tree, .rk-tree ul { margin: 0; padding: 0; list-style: none; }
+.rk-tree, .rk-tree ul, .rk-folds { margin: 0; padding: 0; list-style: none; }
 .rk-tree [role='treeitem'] { outline: none; }
 .rk-tree-row {
   display: flex; align-items: center; gap: var(--rk-space-xs); min-height: var(--rk-control-height);
@@ -704,6 +739,31 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
 }
 .rk-tree [role='treeitem']:focus-visible > .rk-tree-row { outline: 2px solid var(--rk-focus); outline-offset: -2px; }
 .rk-tree [role='treeitem'][aria-selected='true']:focus-visible > .rk-tree-row { outline-color: currentColor; outline-offset: -4px; }
+
+/* Opening in place (docs/collections.md): a row or a heading that opens what it holds right below it: a button around the
+   tree's row and chevron. What it opens starts under the words. */
+.rk-fold { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.rk-fold > .rk-tree-row { gap: var(--rk-space-s); }
+.rk-fold > .rk-tree-row > :not(.rk-tree-twisty, .rk-meta) { min-width: 0; overflow-wrap: anywhere; }
+.rk-fold > .rk-tree-row > .rk-meta { flex: none; }
+.rk-fold:focus-visible { outline-offset: -2px; }
+.rk-fold[aria-disabled='true'] > .rk-tree-row { --_rk-tint: transparent; color: var(--rk-disabled); cursor: not-allowed; }
+.rk-fold-body { display: flow-root; padding-left: calc(20px + var(--rk-space-s)); }
+.rk-fold-body > * { margin-block: var(--rk-space-s) 0; }
+.rk-fold-body > :first-child { margin-top: var(--rk-space-xs); }
+.rk-fold-body::after { content: ''; display: block; height: var(--rk-space-m); }   /* no padding: it would hold the part open while it closes */
+@media (pointer: coarse) { .rk-fold > .rk-tree-row { min-height: var(--rk-touch-target); } }
+
+/* The steps of a flow (docs/navigation.md): the words of its steps in one row, a check before those behind, the one at
+   hand in ink and semibold, those to come grey. steps() shows two lines instead where they do not fit on one. */
+.rk-steps { position: relative; }
+.rk-steps > ol { display: flex; flex-wrap: wrap; gap: var(--rk-space-xs) var(--rk-space-l); padding: 0; list-style: none; }
+.rk-steps > ol > li { display: flex; align-items: center; gap: var(--rk-space-s); color: var(--rk-text-contrast-high); transition: color var(--rk-duration-short) var(--rk-ease-base); }
+.rk-steps > ol > [aria-current='step'] { color: var(--rk-text-primary); font-weight: var(--rk-font-weight-semibold); }
+.rk-steps-tick::before { content: ''; display: block; width: 10px; height: 6px; margin-bottom: 3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.rk-steps[data-rk-short] { overflow: clip; }   /* the unseen row may be higher than the two lines: nothing to scroll to */
+.rk-steps[data-rk-short] > ol { position: absolute; inset: 0 0 auto; visibility: hidden; }
+.rk-steps:not([data-rk-short]) > .rk-steps-short { display: none; }
 
 /* Sortable: a grip (six squares) on each item; the dragged item lifts as a floating surface (bg and a 1px edge, no
    shadow), the others make room. */
@@ -836,7 +896,7 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
   100% { left: calc(var(--rk-dots-to) * 100%); opacity: 0; }
 }
 /* deprecated: the beads, for one release. A long wait that holds the whole screen is the large busy line (below); the
-   beads and their tokens go with the next release. build.mjs --check lets only this block read the deprecated tokens. */
+   beads and their tokens go with 0.9.0. build.mjs --check lets only this block read the deprecated tokens. */
 /* The beads: three 6px squares cross the middle beads-track of the width, one after another, beads-spacing of the run
    apart, each on one even curve, fading in and out at the ends (motion.beads). */
 .rk-dots--beads { height: 6px; }
@@ -926,7 +986,7 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
   background: var(--rk-glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 .rk-ab {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; min-width: 48px; min-height: 48px; padding: 0 10px;
+  position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; min-width: 48px; min-height: 48px; padding: 0 10px;
   border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer;
   font: inherit; font-size: var(--rk-font-size-small); font-weight: var(--rk-font-weight-semibold);
   transition: background-color var(--rk-duration-short) var(--rk-ease-base), transform var(--rk-duration-short) var(--rk-ease-base);
@@ -1213,8 +1273,9 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
 .rk-crumb svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
 
 /* Sheet ---------------------------------------------------------------------------------------------------------- */
-/* A short question from the top edge; everything behind it stays where it was and does not scroll. A tap on the
-   shading cancels (closedby="any", with a script fallback); with unsaved input, use closedby="closerequest". */
+/* A short question from the top edge, in a compact window from the bottom edge; everything behind it stays where it was
+   and does not scroll. A tap on the shading cancels (closedby="any", with a script fallback); with unsaved input, use
+   closedby="closerequest". */
 .rk-sheet {
   margin: 0 auto auto; width: min(32rem, 100%); max-width: 100%; max-height: calc(100dvh - var(--rk-space-xl)); overflow-y: auto; overscroll-behavior: contain;
   padding: var(--rk-space-l) var(--rk-space-m);
@@ -1283,7 +1344,8 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
 .rk-levels > [data-rk-group] > :first-child { margin-top: auto; }   /* one block at the foot, the free room above it */
 .rk-levels > :not([data-rk-group]) > * + * { margin-top: var(--rk-space-m); }
 .rk-scrim { position: fixed; inset: 0; background: var(--rk-shading); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-@keyframes rk-from-top { from { opacity: 0; transform: translateY(-16px); } }
+/* One arrival with two starts: a window that turns compact while a sheet is open moves it, but starts nothing over. */
+@keyframes rk-from-top { from { opacity: var(--_rk-in, 0); transform: translateY(var(--_rk-rise, -16px)); } }
 /* Something that appears in place to say a thing (an error summary, a refusal, waiting updates): a fade and 8px. */
 @keyframes rk-arrive { from { opacity: 0; transform: translateY(-8px); } }
 
@@ -1308,6 +1370,15 @@ select.rk-input option { background: var(--rk-bg); color: var(--rk-text-primary)
 .rk-statement[data-rk-copyable] { min-width: 0; }
 .rk-statement[data-rk-copyable] > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rk-statement > .rk-hint { margin-top: var(--rk-space-xs); }
+/* A block of code (typography.md): its name and the button that copies it over the lines, which keep their breaks and
+   scroll sideways in their own box. The hint's line is always kept, so a refusal moves nothing. */
+.rk-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(var(--rk-control-height), auto); align-items: center; }
+.rk-code > pre { grid-area: 2 / 1 / auto / -1; margin: 0; padding-block: var(--rk-space-s); overflow-x: auto; }
+.rk-code :is(pre, code) { font-family: var(--rk-font-mono); font-size: var(--rk-font-size-small); line-height: var(--rk-line-height-body); font-feature-settings: normal; }
+.rk-code > .rk-hint { grid-area: 3 / 1 / auto / -1; min-height: 1lh; }
+.rk-code-copy { display: grid; grid-column: 2; justify-items: center; }
+.rk-code-copy > span { grid-area: 1 / 1; }
+.rk-code-copy:not([data-rk-copied]) > :last-child, .rk-code-copy[data-rk-copied] > :first-child { visibility: hidden; }
 /* Compact: a section strip that is a direct child of the place sticks under the banner. It never shrinks. A top-level
    strip (rk-pivot--nav) takes the facet level here: sticking, it holds less of a small screen. */
 .rk-place > .rk-pivot {
@@ -1444,64 +1515,27 @@ button.rk-toast-msg:focus-visible { outline: 2px solid currentColor; outline-off
 }
 
 /* Place change --------------------------------------------------------------------------------------------------- */
-/* A tile that links to another view turns the place around its leading edge (the turnstile), a page turned in a
-   book. Leaving, each part in view swings toward the viewer by turnstile-out-angle, gathering speed (ease-turn-out);
-   it stays whole for the first turn-out-whole (40%) of its time, so the swing reads, then fades. The pressed tile
-   keeps its press and goes last: its press gives way along its own turn, as its pivot moves from its middle to the
-   edge. Arriving, each part of the new place swings in from turnstile-in-angle, fast at first (ease-turn-in), whole
-   after turn-in-whole (35%). Each part's heft grows with its area (the heft-* tokens): a line of text about 0.6, a
-   tile 0.8, a wide tile 1.0, a table up to 1.4. It sets both when the part starts, (heft - heft-min) x heft-spread x
-   duration-stagger after the turn begins, and how long it takes, the token's time (duration-short leaving,
-   duration-moderate arriving) x heft: light parts go first and quickest, heavy ones later and slower, as a light
-   thing starts and stops sooner than a heavy one. Parts that weigh the same follow one another in reading order,
-   half a duration-stagger apart, six steps at most. An arriving part lands with a trace of speed left and fills
-   backwards only, so its motion, its animation and its layer end in the same frame: nothing settles afterwards. Back
-   runs the other way round. rekta.js sets data-rk-turn and the part's --_rk-turn-origin, --_rk-turn-oy,
-   --_rk-turn-delay, --_rk-turn-duration and --_rk-turn-perspective. */
-[data-rk-turn='out'], [data-rk-turn='back-out'], [data-rk-turn='pressed'] {
-  transform-origin: var(--_rk-turn-origin, 0px) var(--_rk-turn-oy, 50%); pointer-events: none;
-  animation: rk-turn-out var(--_rk-turn-duration, var(--rk-duration-short)) var(--rk-ease-turn-out) var(--_rk-turn-delay, 0ms) both;
-}
-[data-rk-turn='back-out'] { animation-name: rk-turn-back-out; }
-[data-rk-turn='pressed'] { animation-name: rk-turn-pressed; }
-/* doubled, so a tile's build-in gives way to its turn */
-[data-rk-turn][data-rk-turn='in'], [data-rk-turn][data-rk-turn='back-in'] {
-  transform-origin: var(--_rk-turn-origin, 0px) var(--_rk-turn-oy, 50%);
-  animation: rk-turn-in var(--_rk-turn-duration, var(--rk-duration-moderate)) var(--rk-ease-turn-in) var(--_rk-turn-delay, 0ms) backwards;
-}
-[data-rk-turn][data-rk-turn='back-in'] { animation-name: rk-turn-back-in; }
-/* A place called up does not turn in: each part rises as a tile builds in (the same keyframes), over the time and after the
-   delay rekta.js gives it, its fade over --_rk-turn-fade. Doubled, like the turn, so a tile's build-in gives way to it. */
+/* A tile that links to another view goes to that place (docs/motion.md, "Go"). Leaving, every part in view slides
+   arrive-distance towards the leading edge and fades, all at once, over duration-quick on ease-out; the pressed one
+   sinks in first and goes last. Arriving, the next place's parts come from the trailing side as a tile builds in,
+   duration-greet apart from the front to the back. Back runs the other way round. A place called up comes from below
+   and goes downwards, and the place it was called from fades where it stands. rekta.js sets data-rk-turn and gives each
+   part its --_rk-turn-way, time and delay, and --_rk-turn-from and --_rk-turn-opacity where it turns round midway.
+   Doubled, so a tile's build-in gives way to it. */
 [data-rk-turn][data-rk-turn='rise'] {
-  animation: rk-build-in var(--_rk-turn-duration, var(--rk-duration-long)) var(--rk-ease-landing) var(--_rk-turn-delay, 0ms) backwards,
-    rk-build-in-fade var(--_rk-turn-fade, var(--rk-duration-short)) var(--rk-ease-landing) var(--_rk-turn-delay, 0ms) backwards;
+  animation: rk-rise var(--_rk-turn-duration, var(--rk-duration-long)) var(--rk-ease-landing) var(--_rk-turn-delay, 0ms) backwards,
+    rk-rise-fade var(--_rk-turn-fade, var(--rk-duration-short)) var(--rk-ease-landing) var(--_rk-turn-delay, 0ms) backwards;
 }
-@keyframes rk-turn-out {
-  from { transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(0deg); }
-  40% { opacity: 1; }
-  to { opacity: 0; transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(calc(-1 * var(--rk-turnstile-out-angle))); }
+[data-rk-turn][data-rk-turn='leave'] {
+  pointer-events: none;
+  animation: rk-leave var(--_rk-turn-duration, var(--rk-duration-quick)) var(--rk-ease-out) var(--_rk-turn-delay, 0ms) both,
+    rk-leave-fade var(--_rk-turn-duration, var(--rk-duration-quick)) var(--rk-ease-out) var(--_rk-turn-delay, 0ms) both;
 }
-@keyframes rk-turn-back-out {
-  from { transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(0deg); }
-  40% { opacity: 1; }
-  to { opacity: 0; transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(var(--rk-turnstile-out-angle)); }
-}
-@keyframes rk-turn-pressed {
-  from { transform-origin: 50% 50%; }
-  40% { opacity: 1; }
-  to { opacity: 0; transform-origin: var(--_rk-turn-origin, 0px) var(--_rk-turn-oy, 50%); transform: perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateX(0deg) rotateY(calc(-1 * var(--rk-turnstile-out-angle))) scale(1); }
-}
-/* the end keeps the snap: the last frames sit on the pixels the part rests on */
-@keyframes rk-turn-in {
-  from { opacity: 0; transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(var(--rk-turnstile-in-angle)); }
-  35% { opacity: 1; }
-  to { transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(0deg); }
-}
-@keyframes rk-turn-back-in {
-  from { opacity: 0; transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(calc(-1 * var(--rk-turnstile-in-angle))); }
-  35% { opacity: 1; }
-  to { transform: translate(var(--_rk-turn-snap, 0px)) perspective(var(--_rk-turn-perspective, var(--rk-turnstile-perspective))) rotateY(0deg); }
-}
+@keyframes rk-rise { from { transform: translate(var(--_rk-turn-way)); } }
+@keyframes rk-rise-fade { from { opacity: var(--_rk-turn-opacity, 0); } }
+/* Its start adds to the pose the part rests in, so a pressed one leaves out of its press. */
+@keyframes rk-leave { from { transform: translate(var(--_rk-turn-from, 0px)); animation-composition: add; } to { transform: translate(var(--_rk-turn-way)); } }
+@keyframes rk-leave-fade { from { opacity: var(--_rk-turn-opacity, 1); } to { opacity: 0; } }
 
 /* Input-dependent rules ------------------------------------------------------------------------------------------ */
 /* Hover tints only where hover exists: on touch they would stick after a tap. */
@@ -1573,8 +1607,16 @@ button.rk-toast-msg:focus-visible { outline: 2px solid currentColor; outline-off
   .rk-banner, .rk-place > .rk-pivot { position: static; }
   :root { scroll-padding-top: 0; }
 }
-/* Compact viewport: toasts rise from the app bar. */
+/* Compact viewport: toasts rise from the app bar, sheets from the bottom edge. */
 @media (max-width: 759.98px), (max-height: 480px) {
+  /* Near the thumb (docs/motion.md, "From the edge"): whole from the bottom edge, no fade. A side panel and the session's
+     actions keep their edges. sheet() reads --_rk-foot, lets a finger draw it away, and keeps it above the on-screen
+     keyboard (--_rk-keyboard). */
+  .rk-sheet:not(.rk-sheet--side, .rk-session) {
+    --_rk-foot: 1; --_rk-in: 1; --_rk-rise: 100%;
+    margin: auto auto var(--_rk-keyboard, 0px); max-height: calc(100dvh - var(--rk-space-xl) - var(--_rk-keyboard, 0px));
+    padding-bottom: calc(var(--rk-space-l) + env(safe-area-inset-bottom)); scroll-padding-block: var(--rk-space-m);
+  }
   .rk-side { grid-template-columns: minmax(0, 1fr); row-gap: var(--rk-space-m); }
   .rk-pivot--side { flex-direction: row; align-items: baseline; gap: var(--rk-space-l); overflow-x: auto; padding-inline-end: 0; }
   .rk-pivot--side > :is(a, button) {

@@ -1,18 +1,18 @@
 /*!
  * Rekta Design, vendored unchanged. Regenerate with scripts/sync-rekta.ts; never edit by hand.
  * Source: https://github.com/DerDaehne/Rekta-Design
- * Commit: 40ccca119f58944f428042578fee19bfabfe60ae
- * Tag: v0.7.0
+ * Commit: 8de519b95aceb52e2bbbb0555fe53a77d82a09ca
+ * Tag: v0.8.0
  * Generator: scripts/build.mjs of Rekta Design
  * Output: dist/rekta.tokens.json
- * SHA-256 of everything below this header: c5fbae6fc16a873976c0b073a618817cc3c5c88e9fcce0407498a25bffafeeeb
+ * SHA-256 of everything below this header: 048f5ff726feec1ed1600ed91ea50ff4a7b09161d8d037a8adc344ac72cf418d
  * License: MIT, Copyright (c) 2026 DerDaehne; full text in NOTICE.
  * Notice: some token values derive from the Porsche Design System source code (Apache License 2.0).
  * No Porsche fonts, icons, assets or marks are included.
  */
 {
   "name": "Rekta Design",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "units": {
     "length": "logical px (CSS px, Android dp, Apple pt)",
     "duration": "ms",
@@ -694,6 +694,7 @@
     "duration-stale": 30000,
     "duration-restore": 5000,
     "duration-type-ahead": 1000,
+    "duration-second-press": 500,
     "duration-level": 1500
   },
   "layer": {
@@ -731,7 +732,7 @@
     "status-success-full": "Success (done). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. Jade (hue shifted from green toward blue) so it never reads as error under red–green colour blindness.",
     "status-success-soft": "Left the roles: an alias of bg for this release.",
     "status-success-tile": "Success (done). The only large fill (a tile's whole background); text-primary on it at AA in both themes. Lighter than status-error-tile in both themes.",
-    "status-warning-full": "Warning (waiting / paused). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. Light value darkened from the source #f3be00 (1.7:1) to pass 3:1.",
+    "status-warning-full": "Warning (waiting / paused). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. Its light value is dark enough to hold 3:1.",
     "status-warning-soft": "Left the roles: an alias of bg for this release.",
     "status-warning-tile": "Warning (waiting / paused). The only large fill (a tile's whole background); text-primary on it at AA in both themes.",
     "status-error-full": "Error (failed). Small marks only: tag square, pulse, sparkline, progress bar. At least 3:1 on bg and surface in both themes. In light it is the darkest status mark, so it parts from success by lightness too.",
@@ -814,8 +815,8 @@
     "duration-long": "Something whole arriving (a tile, a window, a side panel) and live drawing: line charts, growing bars, the toast's undo line.",
     "duration-pivot-glide": "Left the scale; it keeps its value for this release.",
     "duration-pivot-size": "Left the scale; it keeps its value for this release.",
-    "duration-stagger": "In a place change, the unit of when a part starts (heft-spread) and the step between parts that weigh the same; the step between a chart's bars as they grow (capped at 10).",
-    "duration-greet": "The step between parts that come one after another in reading order, four steps at most (the rest with the fourth): tiles building in on arrival and the parts of a place called up rising, and live tile news when several tiles get it within duration-moderate. About 2.5 × duration-stagger.",
+    "duration-stagger": "The step between a chart's bars as they grow (capped at 10).",
+    "duration-greet": "The step between parts that come one after another in reading order, four steps at most (the rest with the fourth): tiles building in on arrival, the parts of a side panel and the sections of a place, and live tile news when several tiles get it within duration-moderate. About 2.5 × duration-stagger.",
     "duration-pulse": "One cycle of the live pulse in the app bar. Only for genuinely live data.",
     "duration-busy": "One pass of the indeterminate 2px line that says a region is loading or an action is pending (motion.busy). Under reduced motion the line stands still at full width.",
     "duration-float": "Left the scale; it keeps its value for this release.",
@@ -823,45 +824,45 @@
     "duration-beads": "Deprecated, for one release: One run of the beads, the calm form of the dots for a long full-screen wait: three dots cross the middle of the track on ease-in-out, one after another (motion.beads). Under reduced motion they stand still.",
     "ease-base": "The same thing, changed or moved: every state change, a press, and every glide but a whole view's.",
     "ease-in": "The new in an exchange and what draws itself: the new content of a tile's news, live line drawing, the windows stepping back. What arrives takes ease-landing.",
-    "ease-out": "Things leaving and the facet change (pivot slide): leaving rows and tiles, the old content of a tile's news. The place change has its own curves (turn-out, turn-in).",
+    "ease-out": "Things leaving and the facet change (pivot slide): leaving rows, tiles and places, the old content of a tile's news.",
     "ease-in-out": "Even ease-in-out for a movement that swings between two rests: the live pulse. The curve CSS calls ease-in-out.",
     "ease-pivot-glide": "Pronounced ease-in-out of the pivot strip glide.",
-    "ease-turn-out": "Place change, leaving: a part swings away gathering speed and is still quick as it fades, so the turn reads as a push. With turnstile-out-angle.",
-    "ease-turn-in": "Place change, arriving: a part swings in quick at first and lands with a trace of speed left, so its motion ends when its animation does. With turnstile-in-angle.",
+    "ease-turn-out": "Deprecated, for one release: Place change, leaving: a part swings away gathering speed and is still quick as it fades, so the turn reads as a push. With turnstile-out-angle.",
+    "ease-turn-in": "Deprecated, for one release: Place change, arriving: a part swings in quick at first and lands with a trace of speed left, so its motion ends when its animation does. With turnstile-in-angle.",
     "ease-landing": "A very fast start and a long settle, ending at rest without overshoot: everything that arrives, comes from the edge or floats (90% of the way after a third of its time), and the nudge that hints at a gesture.",
-    "scroll-gap": "Fast scrolling: the gap between two neighbouring items stretches by up to this much, so an item lies farther out the farther it is from the middle of the view. At rest, and under reduced motion, nothing stretches.",
+    "scroll-gap": "Fast scrolling: each gap behind the hand stretches by up to this much, so an item lies farther out the farther it follows behind; what the hand pushes ahead of it keeps its gaps. At rest, and under reduced motion, nothing stretches.",
     "scroll-speed": "The scrolling speed at which the gaps are stretched in full; slower, in proportion. px/ms.",
     "scroll-give": "How far the content gives at the end of a scroll at most, and comes back from, without overshoot. As much as nudge-distance.",
     "scroll-settle": "Stretch and give follow the speed with this time constant: after this many ms two thirds of a change have happened. ms.",
-    "turnstile-out-angle": "Place change, leaving: each part swings this far toward the viewer around the leading edge of the box that clips it (back: the other way). Degrees.",
-    "turnstile-in-angle": "Place change, arriving: each part swings in from this far on the other side (back: the other way). Degrees.",
-    "turnstile-angle": "Deprecated: an alias of turnstile-out-angle, kept so nothing that reads it breaks. Read turnstile-out-angle and turnstile-in-angle instead. Degrees.",
-    "turnstile-perspective": "Perspective of a pressed tile, and the base perspective of the turnstile: a row of parts adds turnstile-reach × its reach.",
-    "turnstile-reach": "Place change: a row's perspective is turnstile-perspective + this × the row's reach (how far its farthest part reaches from the edge it turns about), so a wide row turns as flat as a narrow one.",
-    "turnstile-row": "Place change: parts whose top edges round to the same multiple of this form one row, which shares one perspective and is read left to right.",
-    "turnstile-flush": "Place change: a part whose top lies within this of the top of the box that clips it turns about its top instead of its middle, so the box's edge never cuts it.",
+    "turnstile-out-angle": "Deprecated, for one release: Place change, leaving: each part swings this far toward the viewer around the leading edge of the box that clips it (back: the other way). Degrees.",
+    "turnstile-in-angle": "Deprecated, for one release: Place change, arriving: each part swings in from this far on the other side (back: the other way). Degrees.",
+    "turnstile-angle": "Deprecated: an alias of turnstile-out-angle, kept so nothing that reads it breaks. Degrees.",
+    "turnstile-perspective": "Perspective of a pressed tile or row as it tilts.",
+    "turnstile-reach": "Deprecated, for one release: Place change: a row's perspective is turnstile-perspective + this × the row's reach (how far its farthest part reaches from the edge it turns about), so a wide row turns as flat as a narrow one.",
+    "turnstile-row": "Deprecated, for one release: Place change: parts whose top edges round to the same multiple of this form one row, which shares one perspective and is read left to right.",
+    "turnstile-flush": "Deprecated, for one release: Place change: a part whose top lies within this of the top of the box that clips it turns about its top instead of its middle, so the box's edge never cuts it.",
     "flick-speed": "A finger that lets go of a surface at this speed or faster decides by its direction, also before half the way; slower, half the way decides. px/ms.",
     "float-reveal": "A floating surface opens from the edge at its control: this share of it, on the side away from the control, is still hidden at first and is given free while it fades in (duration-short · ease-landing).",
     "slide-distance": "Facet change: how far the incoming facet travels from its side of the pivot.",
-    "arrive-distance": "Tiles building in on arrival and the parts of a place called up: how far each rises to its place (ease-landing, duration-long), far enough to be seen arriving rather than appearing. As much as space-l.",
-    "nudge-distance": "A part that answers a gesture nobody can see (a swipe) hints at it when it is only tapped: it moves this far the gesture's way and back, duration-short each way on ease-landing. As much as space-m.",
+    "arrive-distance": "Tiles building in on arrival and the parts of a place called up: how far each rises to its place (ease-landing, duration-long), far enough to be seen arriving rather than appearing. Between two places, how far each part goes sideways. As much as space-l.",
+    "nudge-distance": "A part that answers a gesture nobody can see (a swipe) hints at it when it is only tapped: it moves this far the gesture's way and back, duration-short each way on ease-landing. A place called up leaves this far down (ease-out, duration-quick). As much as space-m.",
     "tile-tilt": "How far a tile tilts at the edge where it is pressed; pressed in the middle it does not tilt. Degrees.",
     "tile-press-scale": "How far a pressed tile sinks back.",
     "row-tilt": "A selectable row or entry tilts this far towards where it is pressed (a tile tilts tile-tilt): long and low, it needs less to read as a nudge. Degrees.",
     "row-press-scale": "How far a button, a word in a bar, a menu item and a selectable row or entry sink while pressed.",
     "peek-travel": "Live tile news, peek: the old content leaves upwards by this share of its own height (ease-out) while the new one rises from this far below (ease-in).",
-    "flip-angle": "Live tile news, flip: the tile turns this far away around its horizontal axis (ease-out), changes, and turns back from this far on the other side (ease-in). Degrees.",
+    "flip-angle": "Deprecated, for one release: Live tile news, flip: the tile turns this far away around its horizontal axis (ease-out), changes, and turns back from this far on the other side (ease-in). Degrees.",
     "step-back-scale": "Windows stepping back for a full-screen place over them shrink about the screen's centre to this share of their size (docs/motion.md).",
     "step-back-brightness": "Windows stepping back for a full-screen place over them darken to this share of their brightness, in both themes: they are further away, not disabled.",
-    "turn-out-whole": "Place change, leaving: a part stays whole for this share of its time, so the swing reads, then fades out over the rest.",
-    "turn-in-whole": "Place change, arriving: a part fades in over this share of its time and is whole after it.",
-    "turn-overlap": "Place change: the next place starts when the last part of the leaving one is this far through its time, fading, so it swings in without a gap. A place called up: its other parts start when its title has risen this far.",
-    "heft-tile": "The heft of a part as big as a tile (heft-reference × heft-reference).",
-    "heft-reference": "The side of the square whose area has heft-tile: a tile.",
-    "heft-exponent": "How a part's heft grows with its area against a tile's: a line of text about 0.6, a tile 0.8, a wide tile 1.0.",
-    "heft-min": "The lightest heft. A part this light starts as the turn begins.",
-    "heft-max": "The heaviest heft: a table.",
-    "heft-spread": "A part starts (heft − heft-min) × this × duration-stagger after the turn begins: light parts first, heavy ones later.",
+    "turn-out-whole": "Deprecated, for one release: Place change, leaving: a part stays whole for this share of its time, so the swing reads, then fades out over the rest.",
+    "turn-in-whole": "Deprecated, for one release: Place change, arriving: a part fades in over this share of its time and is whole after it.",
+    "turn-overlap": "Signing in: the windows come forward when the lock screen is this far out, so nothing stands empty between the two.",
+    "heft-tile": "Deprecated, for one release: The heft of a part as big as a tile (heft-reference × heft-reference).",
+    "heft-reference": "Deprecated, for one release: The side of the square whose area has heft-tile: a tile.",
+    "heft-exponent": "Deprecated, for one release: How a part's heft grows with its area against a tile's: a line of text about 0.6, a tile 0.8, a wide tile 1.0.",
+    "heft-min": "Deprecated, for one release: The lightest heft. A part this light starts as the turn begins.",
+    "heft-max": "Deprecated, for one release: The heaviest heft: a table.",
+    "heft-spread": "Deprecated, for one release: A part starts (heft − heft-min) × this × duration-stagger after the turn begins: light parts first, heavy ones later.",
     "busy-segment": "How much of the track the passing segment covers.",
     "busy-from": "Where the segment's leading edge starts, outside the track's start.",
     "busy-to": "Where the segment's leading edge ends, past the track's end.",
@@ -880,7 +881,7 @@
     "beads-track": "Deprecated, for one release: The share of the width the beads cross, centred.",
     "beads-spacing": "Deprecated, for one release: Each bead starts this share of duration-beads after the one before.",
     "beads-fade": "Deprecated, for one release: A bead fades in over this first share of its run and out over the same last share.",
-    "duration-toast": "How long a toast stays, and the undo window it counts down in whole seconds (the source's 5). Wall time, not motion: it is never zeroed under reduced motion. Hover or focus on the toast holds it. Undo in a toast is a shortcut, never the only way back: the action stays reversible where its result went, so the window limits no function.",
+    "duration-toast": "How long a toast stays, and the undo window it counts down in whole seconds. Wall time, not motion: it is never zeroed under reduced motion. Hover or focus on the toast holds it. Undo in a toast is a shortcut, never the only way back: the action stays reversible where its result went, so the window limits no function.",
     "duration-wheel-latch": "Wheel events closer than this form one gesture; a gesture latches to one scroller (panorama rule 1b).",
     "duration-tap-delay": "On touch, a tile presses only after this long without movement, so the start of a scroll never sinks it.",
     "duration-busy-delay": "A loading or pending indicator appears only after this long, so fast answers never flicker. Wall time: reduced motion leaves it alone.",
@@ -890,6 +891,7 @@
     "duration-stale": "A live region with no update or heartbeat for this long is stale: it says so, and its values stop looking current.",
     "duration-restore": "How long scrollState().restore() waits for content that renders after a navigation (a fetch on mount, streamed data) to put a saved scroll offset back; it gives up sooner when the user scrolls.",
     "duration-type-ahead": "In a collection whose entries take focus, letters typed less than this apart form one prefix to jump to; after a pause a letter starts again. Wall time: reduced motion leaves it alone.",
+    "duration-second-press": "Where one control is two actions by turns (send becomes stop), a press that began sooner than this after it turned does nothing: it was meant for the action before. As long as the second half of a double click may take. Wall time: reduced motion leaves it alone.",
     "duration-level": "How long a level indicator (a value changed by a key: volume, brightness, zoom) stays after the last change, as a toast (toaster.level()) or in place of an app-bar control (indicate()). Shorter than a toast: it only confirms what the key just did, and each press starts it again. Wall time: reduced motion leaves it alone.",
     "layer-sticky": "Sticky strips inside a place (the section pivot on a phone).",
     "layer-appbar": "The bottom app bar.",
@@ -926,7 +928,23 @@
     "duration-pivot-size": "Read motion.duration.short instead: a title's size is a glide inside a control, on ease-base.",
     "duration-float": "Read motion.duration.short instead: a floating surface is a small arrival, on ease-landing.",
     "duration-beads": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Read motion.duration.busy for a busy line.",
-    "turnstile-angle": "Read motion.transform.turnstile-out-angle and turnstile-in-angle instead.",
+    "ease-turn-out": "No place turns any more: its parts go sideways (docs/motion.md#go). Read motion.easing.out.",
+    "ease-turn-in": "No place turns any more: its parts go sideways (docs/motion.md#go). Read motion.easing.landing.",
+    "turnstile-out-angle": "No place turns any more: its parts go sideways (docs/motion.md#go). Read motion.transform.arrive-distance for how far they go.",
+    "turnstile-in-angle": "No place turns any more: its parts go sideways (docs/motion.md#go). Read motion.transform.arrive-distance for how far they go.",
+    "turnstile-angle": "No place turns any more: its parts go sideways (docs/motion.md#go). Read motion.transform.arrive-distance for how far they go.",
+    "turnstile-reach": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it.",
+    "turnstile-row": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: the parts come section by section.",
+    "turnstile-flush": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it.",
+    "flip-angle": "No tile turns over any more: a new status peeks, as a new number does (docs/motion.md#news). Read motion.transform.peek-travel.",
+    "turn-out-whole": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: a part fades over its whole way out.",
+    "turn-in-whole": "No place turns any more: its parts go sideways (docs/motion.md#go). Read motion.duration.short: a part is whole after it.",
+    "heft-tile": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: every part takes the same time, and the waves follow the sections.",
+    "heft-reference": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: every part takes the same time, and the waves follow the sections.",
+    "heft-exponent": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: every part takes the same time, and the waves follow the sections.",
+    "heft-min": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: every part takes the same time, and the waves follow the sections.",
+    "heft-max": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: every part takes the same time, and the waves follow the sections.",
+    "heft-spread": "No place turns any more: its parts go sideways (docs/motion.md#go). Nothing replaces it: every part takes the same time, and the waves follow the sections.",
     "beads-track": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Read motion.busy.large-track for the large busy line.",
     "beads-spacing": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Nothing replaces it: the large busy line is one segment.",
     "beads-fade": "The beads left Rekta: a long wait that holds the whole screen is the large busy line (docs/data.md#progress). Nothing replaces it: the large busy line is one segment.",
@@ -1166,7 +1184,7 @@
     },
     "tick-width": {
       "px": 10,
-      "rule": "A checkmark's long side, before it is turned 45°: one size for a selection's and a combobox option's.",
+      "rule": "A checkmark's long side, before it is turned 45°: one size for a selection's, a combobox option's and a done step's.",
       "see": "docs/collections.md#selection"
     },
     "tick-height": {
@@ -1181,7 +1199,7 @@
     },
     "tick-lift": {
       "px": 3,
-      "rule": "In a check column the checkmark stands this far above the cell's foot.",
+      "rule": "In a check column the checkmark stands this far above the cell's foot, and before a done step as far above the middle.",
       "see": "docs/collections.md#selection"
     },
     "option-tick-raise": {
@@ -1618,7 +1636,7 @@
     },
     "sheet-drop": {
       "px": 16,
-      "rule": "A sheet arrives from this far above, and leaves back up the same way.",
+      "rule": "A sheet arrives from this far above, and leaves back up the same way; in a compact window it comes whole from the bottom edge instead.",
       "see": "docs/motion.md"
     },
     "press-slop-mouse": {

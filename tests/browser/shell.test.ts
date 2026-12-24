@@ -360,30 +360,34 @@ test.describe('halting from the app bar', () => {
 	});
 });
 
-/** Records the animations of every view transition the page starts, once its pseudo-elements exist. */
-function recordViewTransitions() {
-	const start = document.startViewTransition.bind(document);
-	const seen: string[][] = [];
-	Object.assign(window, { viewTransitions: seen });
-	document.startViewTransition = (update) => {
-		const transition = start(update);
-		const record = () =>
-			seen.push(
-				document
-					.getAnimations()
-					.map((animation) => animation as CSSAnimation)
-					.filter((animation) => animation.animationName)
-					.map(
-						(animation) => `${animation.animationName} ${animation.effect?.getTiming().duration}`
-					)
-			);
-		transition.ready.then(record, () => seen.push(['skipped']));
-		return transition;
-	};
+/** Records every part Rekta sends away or lets come, with the way it goes, in `window.turns`. */
+function recordTurns() {
+	const seen: { kind: string; way: number; text: string }[] = [];
+	(window as unknown as { turns: typeof seen }).turns = seen;
+	new MutationObserver((changes) => {
+		for (const { target } of changes) {
+			const part = target as HTMLElement;
+			const kind = part.getAttribute('data-rk-turn');
+			const way = parseFloat(part.style.getPropertyValue('--_rk-turn-way'));
+			if (kind) seen.push({ kind, way, text: part.textContent!.trim() });
+		}
+	}).observe(document, { subtree: true, attributeFilter: ['data-rk-turn'] });
 }
 
-const viewTransitions = (page: Page) =>
-	page.evaluate(() => (window as unknown as { viewTransitions: string[][] }).viewTransitions);
+/** The directions recorded per kind since the last call: -1 towards the leading edge, 1 from the trailing one. */
+const takeTurns = (page: Page) =>
+	page.evaluate(() => {
+		const seen = (window as unknown as { turns: { kind: string; way: number }[] }).turns;
+		const ways = seen.splice(0).map(({ kind, way }) => `${kind} ${Math.sign(way)}`);
+		return [...new Set(ways)].sort();
+	});
+
+/** Nothing of a change is left on the place: it shows, and no part is on its way. */
+async function atRest(page: Page) {
+	await expect(page.locator('[data-rk-turn]')).toHaveCount(0);
+	await expect(page.locator('#main')).toBeVisible();
+	await expect(page.locator('#main')).toHaveCSS('opacity', '1');
+}
 
 /** Follows a link client-side the way a click on one in the page would, without one having to be on screen. */
 function followLink(page: Page, path: string) {
@@ -395,54 +399,44 @@ function followLink(page: Page, path: string) {
 	}, path);
 }
 
-test('a change of place turns the page like a turnstile; a change within the same route and reduced motion do not', async ({
+test('a change of place slides sideways and back the other way; the same route and reduced motion do not', async ({
 	page,
 	seedTicket
 }) => {
 	const first = seedTicket('First of two neighbours');
 	const second = seedTicket('Second of two neighbours');
-	await page.addInitScript(recordViewTransitions);
+	await page.addInitScript(recordTurns);
 	await open(page, '/');
 
 	await titleOf(page, 'aktivität').click();
 	await expect(page).toHaveURL('/activity');
-	await expect.poll(() => viewTransitions(page)).toHaveLength(1);
-	expect((await viewTransitions(page))[0]).toEqual(
-		expect.arrayContaining(['turnstile-out 400', 'turnstile-in 400'])
-	);
+	await atRest(page);
+	expect(await takeTurns(page)).toEqual(['leave -1', 'rise 1']);
+
+	await page.goBack();
+	await expect(page).toHaveURL('/');
+	await atRest(page);
+	expect(await takeTurns(page)).toEqual(['leave 1', 'rise -1']);
 
 	await followLink(page, first.path);
 	await expect(page).toHaveURL(first.path);
-	await expect.poll(() => viewTransitions(page)).toHaveLength(2);
+	await atRest(page);
+	await takeTurns(page);
 	await followLink(page, second.path);
-	await expect(page).toHaveURL(second.path);
-	await page.waitForTimeout(500); // long enough for a transition the same route must not start
-	expect(await viewTransitions(page)).toHaveLength(2);
+	await expect(page.getByRole('heading', { name: 'Second of two neighbours' })).toBeVisible();
+	await atRest(page);
+	expect(await takeTurns(page), 'the same route').toEqual([]);
 
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await titleOf(page, 'board').click();
 	await expect(page).toHaveURL('/board');
-	await page.waitForTimeout(500);
-	expect(await viewTransitions(page)).toHaveLength(2);
+	await atRest(page);
+	expect(await takeTurns(page), 'reduced motion').toEqual([]);
 });
 
-/** Clicks the board title `delayMs` after the first view transition starts, so a navigation interrupts it. */
-function interruptFirstViewTransition(delayMs: number) {
-	const start = document.startViewTransition.bind(document);
-	let interrupted = false;
-	document.startViewTransition = (update) => {
-		const transition = start(update);
-		if (!interrupted) {
-			interrupted = true;
-			const board = 'nav[aria-label="Ansichten"] a[href="/board"]';
-			setTimeout(() => document.querySelector<HTMLAnchorElement>(board)!.click(), delayMs);
-		}
-		return transition;
-	};
-}
-
-for (const delayMs of [0, 100, 250]) {
-	test(`a navigation ${delayMs} ms into the turnstile of another leaves no error in the console`, async ({
+// while the old place leaves (150 ms) and while the new one comes (up to 825 ms)
+for (const delayMs of [0, 100, 250, 500]) {
+	test(`a second navigation ${delayMs} ms into a change of place ends on its own target, without an error`, async ({
 		page
 	}) => {
 		const errors: string[] = [];
@@ -450,13 +444,22 @@ for (const delayMs of [0, 100, 250]) {
 		page.on('console', (message) => {
 			if (message.type() === 'error') errors.push(message.text());
 		});
-		await page.addInitScript(interruptFirstViewTransition, delayMs);
 		await open(page, '/');
+
+		await titleOf(page, 'aktivität').click();
+		await page.waitForTimeout(delayMs);
+		await titleOf(page, 'projekte').click();
+		await expect(page).toHaveURL('/projects');
+		await atRest(page);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(/projekte/i);
 
 		await page.keyboard.press('g');
 		await page.keyboard.press('t');
-		await expect(page).toHaveURL('/board');
-		await page.waitForTimeout(600); // the interrupted transition settles
+		await expect(page).toHaveURL('/activity');
+		await page.goBack(); // while that place is still coming
+		await expect(page).toHaveURL('/projects');
+		await atRest(page);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(/projekte/i);
 		expect(errors).toEqual([]);
 	});
 }

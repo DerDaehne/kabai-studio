@@ -1,11 +1,11 @@
 /*!
  * Rekta Design, vendored unchanged. Regenerate with scripts/sync-rekta.ts; never edit by hand.
  * Source: https://github.com/DerDaehne/Rekta-Design
- * Commit: 40ccca119f58944f428042578fee19bfabfe60ae
- * Tag: v0.7.0
+ * Commit: 8de519b95aceb52e2bbbb0555fe53a77d82a09ca
+ * Tag: v0.8.0
  * Generator: scripts/build.mjs of Rekta Design
  * Output: dist/rekta.js
- * SHA-256 of everything below this header: f1cacb1e82d47b46d0057f282c5df0f4505beac175df672aa14607bf026ebb9a
+ * SHA-256 of everything below this header: 385ea4b49c74584baff41e83a082816daa4cb2b6d0376792810feae53859d8d3
  * License: MIT, Copyright (c) 2026 DerDaehne; full text in NOTICE.
  * Notice: some token values derive from the Porsche Design System source code (Apache License 2.0).
  * No Porsche fonts, icons, assets or marks are included.
@@ -21,13 +21,13 @@
                 remembered per user
      keys       one layered keyboard dispatcher: the innermost thing that owns a key gets it (Escape, Ctrl/Cmd+Z)
      press      tiles nudge back where they are pressed; dragging or selecting text never activates them
-     turn       the place change (turnstile) as two primitives, leave() and enter(), any router can call
+     turn       the place change as two primitives, leave() and enter(), any router can call
      places     a small router for places mounted in the page: URLs, history, back, titles, focus
      panorama   sideways sections: one wheel gesture latches to one scroller, keyboard jumps, the pivot follows
      pivot      facets of a place: fixed order, glide, keyboard
      toaster    one toast at a time, with an undo window that holds while hovered or focused
      banner     one lasting system state at a time, the most severe first
-     sheet      a short question from the top edge; a tap on the shading cancels
+     sheet      a short question from the top edge, compact from the bottom edge, where a finger draws it away
      busy       a data region loads: the line after busy-delay, never a flash
      pending    a button's action runs: it says what it is doing, at the same width
      menu       a menu button with a floating list, placed next to its control
@@ -48,13 +48,14 @@
      virtual    a list of any length: only the rows in view exist
      undoStack  actions that can be taken back and done again (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z)
      live       a live region says how fresh it is, goes stale, and holds still while you look
+     chat       a conversation as rows: an answer grows and holds still for whoever reads further up; send becomes stop
      chart      a line or bar chart in ink and grey: one axis, a tooltip at every point, a table of the numbers
      icon       an icon from the sprite, decoration or an image with a name
      titlebar   the title bar of an installed app: the drag area, back, the place's name
      pwa        installable and offline: the service worker, the update toast, install()
      reflow     FLIP: what a change moves or resizes glides there (a tile resized, a grid re-flowed)
      enter, leave, presence   things arrive in and leave a list or a grid; the rest close the gap
-     tileUpdate a live tile has news: the new number peeks up, a new status flips the tile
+     tileUpdate a live tile has news: the new number peeks up, a new status peeks with all the tile says
      nudge      a part whose gesture nobody can see (a swipe) hints at it when it is only tapped
      sparkTo    a live line moves to its new points
      crossfade  a change of the whole look fades instead of flipping
@@ -65,7 +66,7 @@
      start      the defaults for a page: prefs, press, sheets, steppers, sliders, switches, arrival build-in, words
      tokens     token values as they apply right now (theme, density, reduced motion) */
 
-export const version = '0.7.0';
+export const version = '0.8.0';
 
 // Tokens -------------------------------------------------------------------------------------------------------------
 // The document's root, looked up when used: importing the module touches no DOM, so it loads during server rendering.
@@ -145,9 +146,21 @@ export const strings = {
   keyMeta: (os) => (os === 'windows' ? 'Win' : 'Super'),
   cannotAct: (label, reason) => `${label} (${reason})`,
   back: 'back',
+  copy: 'copy',
   copied: 'copied',
   notCopied: 'not copied',
   copyHint: (keys) => `${keys} copies`,
+  you: 'you',
+  send: 'send',
+  stop: 'stop',
+  writing: 'writing …',
+  isWriting: (name) => `${name} is writing`,
+  stopped: 'stopped · the rest is missing',
+  newBelow: 'new · show',
+  stepOf: (at, of) => `step ${at} of ${of}`,
+  stepNext: (word) => `next: ${word}`,
+  stepLast: 'the last step',
+  stepDone: 'done',
 };
 // rk-strings-end
 const COUNT_ARG = { undoWindow: 0, selected: 0, guardText: 1, updatesWaiting: 0, needAttention: 0 };
@@ -205,8 +218,10 @@ function typeAhead() {
     return order.find((x) => String(textOf(x)).replace(/\s+/g, ' ').trim().toLowerCase().startsWith(want)) ?? null;
   };
 }
+// A box's glide ends where it is. _rkRaf says whether one runs, so it is cleared here and nowhere cancelled alone.
+const haltScroll = (el) => { cancelAnimationFrame(el._rkRaf); el._rkRaf = 0; };
 function animateScroll(el, to, duration, ease, side = 'left') {
-  cancelAnimationFrame(el._rkRaf);
+  haltScroll(el);
   const from = side === 'left' ? el.scrollLeft : el.scrollTop;
   if (!duration || Math.abs(from - to) < 1) { el.scrollTo({ [side]: to, behavior: 'instant' }); return; }
   const t0 = performance.now();
@@ -301,7 +316,7 @@ export const keys = {
   escapeIsFree(e) {
     const t = e.target;
     if (isEditable(t)) return false;
-    if (t.closest && t.closest('[role=combobox], [role=listbox], [role=menu], [aria-expanded=true]')) return false;
+    if (t.closest && t.closest('[role=combobox], [role=listbox], [role=menu], [aria-expanded=true]:not(.rk-fold)')) return false;
     if (openLayer(':modal') || openLayer(':popover-open')) return false;
     return true;
   },
@@ -315,6 +330,8 @@ export const keys = {
 // Tiles that open something, and anything marked data-rk-press (a selectable row or entry, which tilts less).
 const TILE = 'a.rk-tile, button.rk-tile, [data-rk-press]';
 const CONTROL = 'button, input, select, textarea, label, summary';
+// What a finger works itself, so it draws no surface from there: those, links, players, grips and controls by role.
+const ACTS = `${CONTROL}, a, audio, video, .rk-grip, [data-rk-press], [role^='menuitem'], ${['button', 'link', 'checkbox', 'switch', 'radio', 'tab', 'option', 'slider', 'separator', 'spinbutton', 'scrollbar', 'textbox', 'searchbox', 'combobox', 'treeitem'].map((r) => `[role='${r}']`).join(', ')}`;
 const pressState = { pressed: null, last: null, since: 0, letGo: 0, lettingGo: null };
 function setPressed(tile, x, y) {
   releasePress(true);
@@ -402,16 +419,14 @@ export function press(scope = document) {
   };
 }
 
-// Turn ---------------------------------------------------------------------------------------------------------------
-// The place change as two primitives. leave(place) turns the visible units of a place away, light ones first, the
-// pressed tile last from its pressed pose, then hides the place. enter(place) shows it and turns its units in, light
-// ones first. A router (this one, or any other) calls leave, swaps what it renders, then calls enter. finish() ends a
-// running turn in its end state: a navigation is never refused.
-// The units are the parts a place shows: a plain layout box lets its children turn one by one. Each turns in a time
-// that follows its size (heft): a small part turns quicker than a large one, as something light starts and stops
-// sooner than something heavy.
+// Go to a place -------------------------------------------------------------------------------------------------------
+// The place change as two primitives (motion.md, "Go"). leave(place) sends the parts in view away all at once, the
+// pressed one last, then hides the place. enter(place) shows it and brings its parts in, in waves from the front to the
+// back. A router (this one, or any other) calls leave, swaps what it renders, then calls enter. finish() ends a running
+// change in its end state: a navigation is never refused. The parts are what a place shows: a plain layout box lets its
+// children go one by one.
 let turning = null;
-const TURN_PROPS = ['--_rk-turn-origin', '--_rk-turn-oy', '--_rk-turn-delay', '--_rk-turn-duration', '--_rk-turn-fade', '--_rk-turn-perspective', '--_rk-turn-snap', '--_rk-tint'];
+const TURN_PROPS = ['--_rk-turn-delay', '--_rk-turn-duration', '--_rk-turn-fade', '--_rk-turn-way', '--_rk-turn-from', '--_rk-turn-opacity', '--_rk-tint'];
 const TURN_WHOLE = '.rk-pivot, a, button, input, select, textarea, label, li, tr, p, h1, h2, h3, h4, h5, h6, table, figure, img, svg, canvas, video, pre, blockquote, hr, [role]:not([role=list], [role=group], [role=region], [role=tabpanel], [role=presentation], [role=none])';
 const clear = (c) => c === 'transparent' || /^rgba\(.*,\s*0\)$/.test(c);
 // a fill, a border or a shadow of its own
@@ -419,9 +434,9 @@ const paints = (el) => {
   const s = getComputedStyle(el);
   return !clear(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' || ['Top', 'Right', 'Bottom', 'Left'].some((e) => parseFloat(s[`border${e}Width`]));
 };
-// A part turns as one when it is a tile, a strip, a control, a line of text or anything that shows something of its
-// own (a fill, a border, a shadow); a plain layout box does not, nor a scroller: its parts turn from its edge.
-function turnsWhole(el) {
+// A part goes as one when it is a tile, a strip, a control, a line of text or anything that shows something of its
+// own (a fill, a border, a shadow); a plain layout box does not, nor a scroller.
+function goesWhole(el) {
   if (el.classList.contains('rk-tile') || !el.children.length || el.matches(TURN_WHOLE)) return true;
   const s = getComputedStyle(el);
   if (!/^(block|flex|grid|flow-root)$/.test(s.display)) return true;
@@ -429,91 +444,34 @@ function turnsWhole(el) {
   for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true;
   return false;
 }
-// A part's time against the token's grows with its area, against a tile's (heft-reference², 150 × 150):
-// heft-tile × (area / tile)^heft-exponent, held between heft-min and heft-max: a line of text about 0.6, a tile 0.8,
-// a wide tile 1.0, a table 1.4.
-function heftOf() {
-  const tile = num('--rk-heft-tile'), side = num('--rk-heft-reference'), exp = num('--rk-heft-exponent'), lo = num('--rk-heft-min'), hi = num('--rk-heft-max');
-  return (r) => Math.min(hi, Math.max(lo, tile * Math.pow(Math.max(1, r.width * r.height) / (side * side), exp)));
-}
-// Heft sets when a part starts as well as how long it takes: light parts first, heavy ones later, (heft - heft-min) ×
-// heft-spread × duration-stagger after the turn begins. Parts of one size (heft within 0.05) follow one another in
-// reading order, half a duration-stagger apart, six steps at most: the size leads, the order only sorts what weighs
-// the same. `pace` is 1, or 0.5 for a place that is called up (calledUp()): half the stagger as well as half the time.
-function turnStarts(list, at, held, pace = 1) {
-  const step = ms('--rk-duration-stagger') * pace, seen = new Map(), heft = heftOf(), lo = num('--rk-heft-min'), spread = num('--rk-heft-spread');
-  return list.map((el) => {
-    const h = heft(at.get(el));
-    if (el === held) return { h, at: 0 };
-    const key = Math.round(h * 20), n = seen.get(key) || 0;
-    seen.set(key, n + 1);
-    return { h, at: (h - lo) * spread * step + Math.min(n, 6) * step / 2 };
-  });
-}
-function turnUnits(place, last) {
+function partsIn(place) {
   const list = [], vh = innerHeight, vw = innerWidth;
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw; };
   (function walk(el) {
     for (const c of el.children) {
       if (c.hidden || !shown(c)) continue;
-      if (turnsWhole(c)) list.push(c); else walk(c);
+      if (goesWhole(c)) list.push(c); else walk(c);
     }
   })(place);
-  const at = new Map(list.map((u) => [u, u.getBoundingClientRect()])), row = num('--rk-turnstile-row') || 8;
-  list.sort((a, b) => { const p = at.get(a), q = at.get(b); return (Math.round(p.top / row) - Math.round(q.top / row)) || (p.left - q.left); });
-  if (last && at.has(last)) { list.splice(list.indexOf(last), 1); list.push(last); }
-  return { list, at };
+  return list;
 }
-// Each unit turns around the leading edge of the box that clips it, so that edge never cuts it; a unit flush with that
-// box's top (within turnstile-flush) turns from its top. A row (top edges rounded to turnstile-row) shares a
-// perspective; the pressed tile has the last slot to itself.
-// A turning part is a layer, and the compositor rasterises a turned layer from its own top left, rounding within it;
-// the page at rest rounds where things lie on the screen. The two agree only when the layer starts on a whole pixel.
-// A part with a fill or a line of its own is moved onto the pixels its edges will rest on (--_rk-turn-snap). A part
-// that shows only text keeps its text exactly where it is and grows its box up and left to the pixel instead: a
-// negative margin and as much padding, so nothing it holds moves, and its glyphs come out the same either way.
-function alignLayer(el, r) {
-  const dpr = devicePixelRatio || 1, snap = (v) => (Math.round(v * dpr) / dpr - v).toFixed(3);
-  const s = getComputedStyle(el);
-  if (paints(el) || s.display === 'inline') { el.style.setProperty('--_rk-turn-snap', `${snap(r.left)}px, ${snap(r.top)}px`); return [0, 0]; }
-  const fx = r.left - Math.floor(r.left * dpr) / dpr, fy = r.top - Math.floor(r.top * dpr) / dpr;
-  el._rkGrow = [el.style.marginLeft, el.style.paddingLeft, el.style.marginTop, el.style.paddingTop];
-  el.style.marginLeft = `${parseFloat(s.marginLeft) - fx}px`; el.style.paddingLeft = `${parseFloat(s.paddingLeft) + fx}px`;
-  el.style.marginTop = `${parseFloat(s.marginTop) - fy}px`; el.style.paddingTop = `${parseFloat(s.paddingTop) + fy}px`;
-  return [fx, fy];                                                   // how far its box grew up and left
+// Parts on their way past the place's side make nothing to scroll to: the place clips them, and a box around them that
+// scrolls only downwards takes no sideways scrolling meanwhile. Returns what ends it.
+function clipSides(place, parts) {
+  const boxes = new Set([place]), held = [];
+  for (const part of parts) for (let el = part.parentElement; el && el !== place; el = el.parentElement) boxes.add(el);
+  const hold = (el, value) => { held.push([el, el.style.overflowX]); el.style.overflowX = value; };
+  if (getComputedStyle(place).overflowX === 'visible') hold(place, 'clip');
+  // All are read before the first is written.
+  const downOnly = [...boxes].filter((el) => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth <= el.clientWidth);
+  downOnly.forEach((el) => hold(el, 'hidden'));
+  return () => held.forEach(([el, was]) => { el.style.overflowX = was; });
 }
-function unalignLayer(el) {
-  if (!el._rkGrow) return;
-  [el.style.marginLeft, el.style.paddingLeft, el.style.marginTop, el.style.paddingTop] = el._rkGrow;
-  el._rkGrow = null;
-}
-function turnRows(u, place, held) {
-  let slot = -1, key;
-  const slots = [], far = [], row = num('--rk-turnstile-row') || 8, flush = num('--rk-turnstile-flush');
-  u.list.forEach((el, n) => {
-    const r = u.at.get(el);
-    let c = el.parentElement;
-    while (c && c !== place && getComputedStyle(c).overflowX === 'visible') c = c.parentElement;
-    const cr = (c || place).getBoundingClientRect(), k = el === held ? 'P' : Math.round(r.top / row);
-    if (k !== key) { slot += 1; key = k; far[slot] = 0; }
-    slots.push(slot);
-    far[slot] = Math.max(far[slot], r.right - cr.left);
-    const [gx, gy] = alignLayer(el, r), left = r.left - gx, top = r.top - gy;
-    el.style.setProperty('--_rk-turn-origin', `${cr.left - left}px`);
-    if (Math.abs(top - cr.top) < flush) el.style.setProperty('--_rk-turn-oy', '0px');
-  });
-  u.list.forEach((el, i) => el.style.setProperty('--_rk-turn-perspective', perspective(far[slots[i]])));
-  return { slots };
-}
-// A row's perspective grows with its reach from the edge it turns about, so a wide row turns as flat as a narrow one.
-function perspective(far) { return Math.round((num('--rk-turnstile-perspective') || 800) + num('--rk-turnstile-reach') * Math.max(0, far)) + 'px'; }
-// A place that is called up and left again many times an hour (a launcher, a start surface; data-rk-called) turns at
-// half the pace, in and out: every duration and the stagger halve, the curves, angles and hand-over stay (motion.md).
-// A change takes that pace when either side is such a place, so the way in and the way out match.
-const calledUp = (...list) => list.some((p) => p && p.hasAttribute && p.hasAttribute('data-rk-called'));
-// A place called up does not turn in: its parts rise (risePlan). Only forward, and only from a place that is not called
-// up itself: a change between two places called up (a start surface and its all-apps) still turns.
-const rises = (from, to, back) => !back && calledUp(to) && !calledUp(from);
+// A place that is called up and left again many times an hour (a launcher, a start surface; data-rk-called) comes from
+// below and goes downwards, and the place on the other side of the change stays where it stands.
+const calledUp = (p) => !!(p && p.hasAttribute && p.hasAttribute('data-rk-called'));
+// What a change from one place to another is: called, when either is called up; page, when both are (two pages of it).
+const changeOf = (from, to) => ({ called: calledUp(from) || calledUp(to), page: calledUp(from) && calledUp(to) });
 // arrive(el): a place (or the root) builds in: tiles rise and sparklines draw while data-rk-arriving is on, for the arrival
 // window: the last tile (three duration-greet steps, then its duration-long rise), a sparkline's duration-long after
 // it, and a frame to spare. A framework router calls it for a place it opened by client navigation.
@@ -523,12 +481,12 @@ export function arrive(el) {
   clearTimeout(el._rkArrive);
   el._rkArrive = setTimeout(() => el.removeAttribute('data-rk-arriving'), wait);
 }
-// The title a part carries into the place it opens (motion.md): it does not turn away with its part. Leaving, a copy
-// stands where it was (the title itself turns transparent, keeping its room, and can still take focus) while the rest
-// of the place turns away. Arriving, it travels over duration-moderate on ease-pivot-glide to where the new place
-// rests its title: a copy of that title
-// travels from the old one's place and size to its own, under the old copy, which fades over the first half, so the
-// same words never change and other words cross over. The new place's parts arrive from the middle of the travel on.
+// The title a part carries into the place it opens (motion.md): it does not go with its part. Leaving, a copy stands
+// where it was (the title itself turns transparent, keeping its room, and can still take focus) while the rest of the
+// place goes. Arriving, it travels over duration-moderate on ease-pivot-glide to where the new place rests its title: a
+// copy of that title travels from the old one's place and size to its own, under the old copy, which fades over the
+// first half, so the same words never change and other words cross over. The new place's waves start from the middle of
+// the travel on. Sent back on its way, it stands where it is seen and travels on from there.
 // The copies stand in the body, fixed (a place is a container, which would hold a fixed box), with the look
 // they had where they stood. Back runs it the other way.
 let lifted = null;
@@ -542,10 +500,12 @@ function copyOf(el, r) {
   c.style.cssText = `${COPIED.map((k) => `${k}:${s.getPropertyValue(k)}`).join(';')};position:fixed;left:${r.left}px;top:${r.top}px;width:${w}px;height:${r.height}px;margin:0;border:0;box-sizing:border-box;display:block;overflow:visible;visibility:visible;pointer-events:none;transform-origin:0 0;z-index:var(--rk-layer-sticky)`;
   return c;
 }
-function liftTitle(el) {
-  const r = el.getBoundingClientRect(), copy = copyOf(el, r);
+// seen: where a copy of it was on its way, or null when it rests.
+function liftTitle(el, seen) {
+  const r = el.getBoundingClientRect(), copy = copyOf(el, r), { left, top, scale } = seen || { left: r.left, top: r.top, scale: 1 };
+  copy.style.left = `${left}px`; copy.style.top = `${top}px`; copy.style.scale = scale;
   document.body.appendChild(copy);
-  lifted = { el, copy, r, size: parseFloat(getComputedStyle(el).fontSize) || 1, was: el.style.opacity };
+  lifted = { el, copy, left, top, scale, size: scale * (parseFloat(getComputedStyle(el).fontSize) || 1), was: el.style.opacity };
   el.style.opacity = '0';
 }
 function dropTitle() {
@@ -554,62 +514,130 @@ function dropTitle() {
   lifted = null;
 }
 function flyTitle(to, d) {
-  const from = lifted, r = to.getBoundingClientRect(), copy = copyOf(to, r), was = to.style.opacity;
+  const from = lifted, r = to.getBoundingClientRect(), copy = copyOf(to, r);
   lifted = null;
+  from.el.style.opacity = from.was;                       /* its place has gone, or it is the title it goes back to */
+  const was = to.style.opacity;
   from.copy.before(copy);
   to.style.opacity = '0';
-  const k = from.size / (parseFloat(getComputedStyle(to).fontSize) || from.size), dx = from.r.left - r.left, dy = from.r.top - r.top, ease = css('--rk-ease-pivot-glide');
+  const k = from.size / (parseFloat(getComputedStyle(to).fontSize) || from.size), dx = from.left - r.left, dy = from.top - r.top, ease = css('--rk-ease-pivot-glide');
   const anims = [
     copy.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: 'none' }], { duration: d, easing: ease, fill: 'forwards' }),
-    from.copy.animate([{ transform: 'none' }, { transform: `translate(${-dx}px, ${-dy}px) scale(${1 / k})` }], { duration: d, easing: ease, fill: 'forwards' }),
+    from.copy.animate([{ transform: 'none' }, { transform: `translate(${-dx / from.scale}px, ${-dy / from.scale}px) scale(${1 / k})` }], { duration: d, easing: ease, fill: 'forwards' }),
     from.copy.animate([{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: d, fill: 'forwards' }),
   ];
   let over = false;
   const f = {
     d, host: null, flown: false, held: false,
+    seen() { const at = copy.getBoundingClientRect(); return { el: to, left: at.left, top: at.top, scale: new DOMMatrix(getComputedStyle(copy).transform).a }; },
     // The title shows itself when it has arrived and the part that holds it has come to rest, in the same frame.
     end() {
       if (over) return;
       over = true;
       anims.forEach((a) => a.cancel()); copy.remove(); from.copy.remove();
-      from.el.style.opacity = from.was; to.style.opacity = was;
+      to.style.opacity = was;
     },
     landed() { f.held = false; if (f.flown) f.end(); },
   };
   f.finished = finished(anims).then(() => { f.flown = true; if (!f.held) f.end(); });
   return f;
 }
-// The turn in: each part by its weight, light ones first; after a carried title's flight, from the middle of its travel on.
-function turnInPlan(place, u, d0, pace, flight) {
-  turnRows(u, place, null);
-  const starts = turnStarts(u.list, u.at, null, pace);
-  return u.list.map((el, i) => {
-    const d = d0 * starts[i].h;
-    return { d, at: !flight ? starts[i].at : el === flight.host ? Math.max(0, flight.d - d) : starts[i].at + flight.d / 2 };
+function letGo(el) {
+  TURN_PROPS.forEach((p) => el.style.removeProperty(p));
+  el.removeAttribute('data-rk-turn');
+}
+// A leaving part takes no pointer, so its hover would end: it keeps its tint.
+function keepTint(el) { if (el.matches(':hover')) el.style.setProperty('--_rk-tint', 'var(--rk-hover)'); }
+// Where the parts of a place, and a title on its way, stood when a change was broken off, for the next one to go on
+// from (motion.md, "Turning round"): only what the change itself did, as `translate` is what elastic() gives a scrolled
+// row. It holds until the frame is drawn: the change that broke it off follows at once.
+let stood = null;
+function remember({ place, parts, flight }) {
+  const mine = stood = { place, title: flight && flight.seen(), at: new Map(parts.map((el) => {
+    const s = getComputedStyle(el), m = new DOMMatrix(s.transform);
+    return [el, { x: m.m41, y: m.m42, opacity: +s.opacity }];
+  })) };
+  setTimeout(() => { if (stood === mine) stood = null; }, 0);
+}
+function stoodIn(place) {
+  const was = stood && stood.place === place ? stood : null;
+  stood = null;
+  return was;
+}
+// The way a place goes, sideways: 1 to the right, -1 to the left. Forward, towards the leading edge.
+const sideWay = (place, back) => (back ? 1 : -1) * (getComputedStyle(place).direction === 'rtl' ? -1 : 1);
+// A place leaves (motion.md): every part at once, over duration-quick on ease-out, fading out and going arrive-distance
+// to its side; a place called up nudge-distance down, and the place it was called from gives way where it stands, by
+// the fade alone. The pressed part sinks first and goes a beat after the rest. A carried title is lifted as its part
+// goes, at once when it is a part of its own or on its way. Returns when all have gone.
+function leaveParts(place, list, { held, hold, back, sideways, from, title, timers }) {
+  const [dx, dy] = sideways ? [sideWay(place, back) * num('--rk-arrive-distance'), 0] : [0, calledUp(place) ? num('--rk-nudge-distance') : 0];
+  const d = timeFor(ms('--rk-duration-quick'), from ? Math.max(0, ...[...from.at.values()].map((s) => s.opacity)) : 1);
+  const seen = from && from.title && from.title.el === title ? from.title : null;
+  if (title && (seen || list.includes(title))) { liftTitle(title, seen); if (list.includes(title)) list.splice(list.indexOf(title), 1); }
+  let end = 0;
+  for (const el of list) {
+    const at = el === held ? Math.max(hold, ms('--rk-duration-greet')) : 0, s = (from && from.at.get(el)) || { x: 0, y: 0, opacity: 1 };
+    if (title && !lifted && el.contains(title)) timers.push(later(() => liftTitle(title), at));
+    if (el === held) keepTint(el);
+    el.style.setProperty('--_rk-turn-from', `${s.x}px, ${s.y}px`);
+    el.style.setProperty('--_rk-turn-opacity', s.opacity);
+    el.style.setProperty('--_rk-turn-way', `${s.x + dx}px, ${s.y + dy}px`);
+    el.style.setProperty('--_rk-turn-duration', `${Math.round(d)}ms`);
+    el.style.setProperty('--_rk-turn-delay', `${at}ms`);
+    el.setAttribute('data-rk-turn', 'leave');
+    end = Math.max(end, at + d);
+  }
+  return end;
+}
+// The wave each part of a place comes with: the title with the first section, then section by section, the
+// fourth with all that follow; a search field and a strip of the sections outside them with the third, but in a stacked
+// place, where the field stands above the content, the field with the title. A section is a <section>, or what follows
+// a heading (.rk-group, h2); content before the first one (tiles, rows, a table, a form, value pairs, folds, a block of
+// code) is a section of its own.
+function wavesOf(place, list) {
+  const mark = place.querySelector('.rk-title') || place.querySelector('.rk-pivot');
+  const starts = [...place.querySelectorAll('section, .rk-group, h2')].filter((el) => {
+    const outer = el.parentElement.closest('section');
+    return !el.matches('.rk-title') && !(outer && outer !== place && place.contains(outer)) && !list.some((u) => u !== el && u.contains(el));
   });
+  const head = list.map((el) => !!mark && (el === mark || el.contains(mark)));
+  const after = list.map((el, i) => (head[i] ? 0 : starts.filter((s) => s === el || s.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).length));
+  const holds = (el, sel) => el.matches(sel) || !!el.querySelector(sel);
+  const loose = (sel) => list.map((el, i) => !after[i] && !head[i] && (!!el.closest('.rk-search, [role="search"]') || holds(el, sel)));
+  const field = loose('.rk-search, [role="search"], [type="search"]'), tool = loose('.rk-search, [role="search"], [type="search"], .rk-pivot');
+  const stacked = place.clientWidth < num('--rk-bp-sideways-scroll-min') || innerHeight <= num('--rk-bp-short-height');
+  const early = list.some((el, i) => !after[i] && !tool[i] && el.closest('.rk-tiles, .rk-rows, table, form, .rk-pairs, .rk-folds, .rk-code'));
+  const order = [...new Set(after)].filter((n) => n).sort((a, b) => a - b);
+  return list.map((el, i) => (tool[i] ? (stacked && field[i] ? 0 : 2) : after[i] ? Math.min(order.indexOf(after[i]) + (early ? 1 : 0), 3) : 0));
 }
-// A place called up rises (motion.md): each part rises arrive-distance on ease-landing over duration-long, in reading
-// order duration-greet apart, four waves at most; the durations keep the place's pace, the beat is one everywhere. The place's title (its first .rk-title, or
-// the strip that is its title) goes ahead alone: the other parts begin when it is turn-overlap through. A carried title
-// flies instead (flight), and the rest rise from the middle of its travel on, as parts turn in.
-function riseOrder(place, u) {
-  const rtl = getComputedStyle(place).direction === 'rtl', row = num('--rk-turnstile-row') || 8;
-  u.list.sort((a, b) => { const p = u.at.get(a), q = u.at.get(b); return (Math.round(p.top / row) - Math.round(q.top / row)) || (rtl ? q.right - p.right : p.left - q.left); });
-}
-function risePlan(place, u, pace, flight) {
-  const step = ms('--rk-duration-greet'), d = ms('--rk-duration-long') * pace, fade = ms('--rk-duration-short') * pace;
-  const mark = flight ? null : place.querySelector('.rk-title, .rk-pivot');
-  const head = mark && u.list.find((el) => el === mark || el.contains(mark));
-  const lead = head ? num('--rk-turn-overlap') * d : flight ? flight.d / 2 : 0;
-  return u.list.map((el, i) => ({ d, fade, at: el === head || (flight && el === flight.host) ? 0 : Math.min(i, 3) * step + lead }));
+// A place comes (motion.md): each part travels arrive-distance over duration-long on ease-landing, from the other side,
+// a place called up from below, and is whole after duration-short, in waves duration-greet apart; with a title on its
+// way, from the middle of that travel on, but the part that holds the title at once. The place a called one was called
+// from comes back where it stood, by the fade alone. Broken off on its way out, all turn round at once, each from where
+// it stands.
+function enterPlan(place, list, { back, sideways, from, flight }) {
+  const d = ms('--rk-duration-long'), fade = ms('--rk-duration-short'), reach = num('--rk-arrive-distance');
+  if (from) {
+    const still = { x: 0, y: 0, opacity: 0 };
+    return list.map((el) => { const s = from.at.get(el) || still, left = 1 - s.opacity; return { at: 0, d: timeFor(d, left), fade: timeFor(fade, left), way: `${s.x}px, ${s.y}px`, opacity: s.opacity }; });
+  }
+  if (!sideways && !calledUp(place)) return list.map(() => ({ at: 0, d: fade, fade, way: '0px, 0px', opacity: 0 }));
+  const waves = wavesOf(place, list), step = ms('--rk-duration-greet'), way = sideways ? `${-sideWay(place, back) * reach}px, 0px` : `0px, ${reach}px`;
+  return list.map((el, i) => ({ at: flight && el === flight.host ? 0 : waves[i] * step + (flight ? flight.d / 2 : 0), d, fade, way, opacity: 0 }));
 }
 export const turn = {
   get running() { return !!turning; },
-  finish() { if (turning) turning.finish(); },
-  leave(place, { pressed = null, back = false, called = calledUp(place), carry = null } = {}) {
+  finish() {
+    if (!turning) return;
+    remember(turning);
+    turning.finish();
+  },
+  leave(place, { pressed = null, back = false, called = calledUp(place), page = false, carry = null } = {}) {
     turn.finish();
+    const from = stoodIn(place);
     dropTitle();
-    // A place still building in leaves from its end state: the turn wins over the arrival.
+    // A place still building in leaves from its end state: the change wins over the arrival.
     for (const el of [place, docEl()]) { clearTimeout(el._rkArrive); el.removeAttribute('data-rk-arriving'); }
     return new Promise((resolve) => {
       const timers = [];
@@ -624,90 +652,69 @@ export const turn = {
       }
       releasePress(true);
       if (held) held.setAttribute('data-rk-pressed', '');
-      const pace = called ? 0.5 : 1, out = ms('--rk-duration-short') * pace, overlap = num('--rk-turn-overlap');
-      const u = turnUnits(place, held), kind = back ? 'back-out' : 'out';
-      // A title carried into the next place stands: it is lifted when the part that holds it starts to turn, at once
-      // when it is a part of its own.
-      const title = carry && ms('--rk-duration-moderate') && carry.getClientRects().length ? carry : null;
-      if (title && u.list.includes(title)) { u.list.splice(u.list.indexOf(title), 1); liftTitle(title); }
-      const titleHost = title && !lifted ? u.list.find((el) => el.contains(title)) : null;
-      turnRows(u, place, held);
-      // the pressed tile goes when the last of the others does, or later
-      const starts = turnStarts(u.list, u.at, held, pace), lastStart = Math.max(0, ...starts.filter((x, i) => u.list[i] !== held).map((x) => x.at));
-      let end = 0;
-      u.list.forEach((el, i) => {
-        const h = starts[i].h, d = out * h;
-        let at = el === held ? lastStart : starts[i].at;
-        el.style.setProperty('--_rk-turn-duration', `${Math.round(d)}ms`);
-        if (el === titleHost) timers.push(later(() => liftTitle(title), el === held ? Math.max(at, hold) : at));
-        if (el === held) {
-          at = Math.max(at, hold);
-          timers.push(later(() => { if (el.matches(':hover')) el.style.setProperty('--_rk-tint', 'var(--rk-hover)'); el.setAttribute('data-rk-turn', 'pressed'); }, at));
-        } else {
-          el.style.setProperty('--_rk-turn-delay', `${at}ms`);
-          el.setAttribute('data-rk-turn', kind);
-        }
-        end = Math.max(end, at + overlap * d);
-      });
+      const list = partsIn(place), unclip = clipSides(place, list), title = !called && carry && ms('--rk-duration-moderate') && carry.getClientRects().length ? carry : null;
+      const end = leaveParts(place, list, { held, hold, back, sideways: page || !called, from, title, timers });
       const done = () => {
         timers.forEach(clearTimeout);
         place.hidden = true;
         if (held) held.removeAttribute('data-rk-pressed');
-        for (const el of u.list) { el.removeAttribute('data-rk-turn'); TURN_PROPS.forEach((p) => el.style.removeProperty(p)); unalignLayer(el); }
+        list.forEach(letGo);
+        unclip();
         turning = null;
         resolve();
       };
-      turning = { finish: done };
-      // The place goes when its last unit is turn-overlap (75%) through, fading, so the next one swings in without a gap.
-      timers.push(later(done, u.list.length ? end : 0));
+      turning = { finish: done, place, parts: list };
+      timers.push(later(done, end));
     });
   },
-  enter(place, { back = false, focus = null, arriving = !back, called = calledUp(place), rise = !back && calledUp(place), carry = null } = {}) {
+  enter(place, { back = false, focus = null, arriving = !back, called = calledUp(place), page = false, carry = null } = {}) {
     turn.finish();
+    const from = stoodIn(place);
     return new Promise((resolve) => {
       place.hidden = false;
-      // A place you return to comes back as you left it: no second build-in, no redraw.
+      // A place you return to comes back as you left it: no second build-in, no redraw, and no tile still easing out of
+      // the way it left, from which its title would be measured.
       if (arriving) arrive(place);
-      else place.getAnimations({ subtree: true }).forEach((a) => { if (['rk-build-in', 'rk-build-in-fade', 'rk-draw', 'rk-wipe'].includes(a.animationName)) a.finish(); });
-      // Its units turn in from the other side, light ones first, each in its own time; a place called up rises instead.
-      const pace = called ? 0.5 : 1, d0 = ms('--rk-duration-moderate') * pace;
-      const u = turnUnits(place, null), kind = rise ? 'rise' : back ? 'back-in' : 'in';
-      if (rise) riseOrder(place, u);
-      // The carried title travels in; the part that holds it lands with it, the others arrive from its middle on.
-      const flight = lifted && carry && d0 && carry.getClientRects().length ? flyTitle(carry, d0) : null;
+      else place.getAnimations({ subtree: true }).forEach((a) => { if (a.transitionProperty === 'transform' || ['rk-build-in', 'rk-build-in-fade', 'rk-draw', 'rk-wipe'].includes(a.animationName)) a.finish(); });
+      const d0 = ms('--rk-duration-moderate'), list = partsIn(place), unclip = clipSides(place, list);
+      // The carried title travels in; the part that holds it comes with it, the others from the middle of its way on.
+      const flight = !called && lifted && carry && d0 && carry.getClientRects().length ? flyTitle(carry, d0) : null;
       if (!flight) dropTitle();
-      else if (u.list.includes(carry)) u.list.splice(u.list.indexOf(carry), 1);
-      else if ((flight.host = u.list.find((el) => el.contains(carry)) || null)) flight.held = true;
+      else if (list.includes(carry)) list.splice(list.indexOf(carry), 1);
+      else if ((flight.host = list.find((el) => el.contains(carry)) || null)) flight.held = true;
       let end = flight ? d0 : 0;
-      const plan = rise ? risePlan(place, u, pace, flight) : turnInPlan(place, u, d0, pace, flight);
-      u.list.forEach((el, i) => {
-        const { at, d, fade } = plan[i];
+      const plan = enterPlan(place, list, { back, sideways: page || !called, from, flight });
+      list.forEach((el, i) => {
+        const { at, d, fade, way, opacity } = plan[i];
         el.style.setProperty('--_rk-turn-delay', `${at}ms`);
         el.style.setProperty('--_rk-turn-duration', `${Math.round(d)}ms`);
-        if (rise) el.style.setProperty('--_rk-turn-fade', `${Math.round(fade)}ms`);
-        el.setAttribute('data-rk-turn', kind);
+        el.style.setProperty('--_rk-turn-fade', `${Math.round(fade)}ms`);
+        el.style.setProperty('--_rk-turn-way', way);
+        el.style.setProperty('--_rk-turn-opacity', opacity);
+        el.setAttribute('data-rk-turn', 'rise');
         end = Math.max(end, at + d);
       });
-      // Its parts turned in: that is the build-in, so its tiles do not rise again when the turn lets go of them.
-      if (arriving && u.list.length) place.setAttribute('data-rk-arriving', 'turned');
+      // Its parts came in: that is the build-in, so its tiles do not rise again when the change lets go of them.
+      if (arriving && list.length) place.setAttribute('data-rk-arriving', 'turned');
       if (focus) focus.focus({ preventScroll: true });
       // Each part is let go when its own motion has really ended, not when a timer or the heaviest part thinks so:
       // one let go a frame early would jump, one held after it stopped would keep its layer and sharpen a moment
       // later. The parts fill backwards only, so motion, animation and layer all end in the same frame.
       let over = false;
-      const release = (el) => { el.removeAttribute('data-rk-turn'); TURN_PROPS.forEach((p) => el.style.removeProperty(p)); unalignLayer(el); if (flight && el === flight.host) flight.landed(); };
+      const release = (el) => { letGo(el); if (flight && el === flight.host) flight.landed(); };
       const done = () => {
         if (over) return;
         over = true;
         clearTimeout(timer);
-        u.list.forEach(release);
+        list.forEach(release);
+        unclip();
         if (flight) flight.end();
         turning = null;
         resolve();
       };
-      turning = { finish: done };
-      Promise.all([...u.list.map((el) => {
-        const own = el.getAnimations().filter((a) => /^rk-(turn-(back-)?in|build-in(-fade)?)$/.test(a.animationName));
+      turning = { finish: done, place, parts: list, flight };
+      Promise.all([...list.map((el) => {
+        const own = el.getAnimations().filter((a) => /^rk-rise(-fade)?$/.test(a.animationName));
         return Promise.all(own.map((a) => a.finished)).then(() => { if (!over) release(el); }, () => {});
       }), flight && flight.finished]).then(done);
       const timer = later(done, end + 250);                      // a part that never animates (hidden meanwhile)
@@ -719,11 +726,11 @@ export const turn = {
 // A small router for places mounted in the page as <main class="rk-place" data-rk-place="name" data-rk-parent="…">.
 // Every place has an address (#name in hash mode, base/name in path mode). Only a place change pushes a history
 // entry: facets and section jumps replace nothing and push nothing. Back (the app bar's back, Escape, the browser's
-// or the system's back) is history.back() and plays the back turnstile. A crumb links up to the parent place: it is
+// or the system's back) is history.back() and runs the change backwards. A crumb links up to the parent place: it is
 // back when the parent is the place below, otherwise a step forward to the parent. A cold entry (a deep link, a
-// reload) puts the parent place underneath, so back stays in the app. Plain primary clicks on links to places turn
-// the place; Ctrl/Cmd/Shift/Alt and middle clicks are the browser's. A navigation is never refused: one that comes
-// while a turn runs finishes that turn first.
+// reload) puts the parent place underneath, so back stays in the app. Plain primary clicks on links to places go
+// there; Ctrl/Cmd/Shift/Alt and middle clicks are the browser's. A navigation is never refused: one that comes
+// while a change runs finishes that change first.
 // A place can show one item at a time (the run a split shows): #name/item. onItem(place, fn, { push }) hears it.
 // Choosing an item replaces the address, unless push() says it should be a step of its own (a split in the compact
 // class, where the item replaces the list); then back returns to the list. Search and filters are parameters of the
@@ -769,7 +776,7 @@ export function places({ root = document, mode = 'hash', base = '', home, title 
       if (here) links.forEach((a) => { if (a === here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     }
   };
-  navTurn = turn;                                         /* a pivot that picks the place turns it */
+  navTurn = turn;                                         /* a pivot that picks the place goes there */
   const strips = [...document.querySelectorAll('.rk-pivot--nav:not([role=tablist])')].filter((n) => placeLinks(n).length).map((n) => strip(n));
   const rk = () => (history.state && history.state.rk) || {};
   function snapshot(opener) {
@@ -812,14 +819,17 @@ export function places({ root = document, mode = 'hash', base = '', home, title 
     showBack();
     const run = async () => {
       const [lifts, lands] = from && from !== to && !instant ? carryOf(from, to, state, back, pressed) : [null, null];
+      // Called back while it still leaves, a place turns round where it stands: the one that was to come never shows.
+      const change = changeOf(from, to), turnsRound = !!stood && stood.place === to;
       if (from && from !== to) {
-        if (instant) { turn.finish(); from.hidden = true; } else await turn.leave(from, { back, pressed, called: calledUp(from, to), carry: lifts });
+        if (instant || turnsRound) { turn.finish(); from.hidden = true; } else await turn.leave(from, { back, pressed, ...change, carry: lifts });
+        if (current === prev) instant = true;
       }
       to.hidden = false;
       setItem(state && state.item, { back, place: true });
       restore(to, state);
       const f = focusTarget(to, state, back);
-      if (instant) { turn.finish(); if (!back) arrive(to); f.focus({ preventScroll: true }); } else await turn.enter(to, { back, focus: f, called: calledUp(from, to), rise: rises(from, to, back), carry: lands });
+      if (instant) { turn.finish(); if (!back) arrive(to); f.focus({ preventScroll: true }); } else await turn.enter(to, { back, focus: f, ...change, carry: lands });
       if (onChange) onChange({ from: prev, to: name, back });
       document.dispatchEvent(new CustomEvent('rk:placechange', { detail: { from: prev, to: name, back } }));
     };
@@ -873,7 +883,7 @@ export function places({ root = document, mode = 'hash', base = '', home, title 
     }
     if (target && target !== below) { navigate(target); return true; }
     if (index > 0) {
-      turn.finish(); history.replaceState(snapshot(), '');
+      history.replaceState(snapshot(), '');              /* pop() ends a change that still runs */
       if (target && pushedItem && index > 1) history.go(-2); else history.back();
       return true;
     }
@@ -1283,7 +1293,7 @@ function pivotScale(strip) {
   void strip.offsetWidth;
   for (const el of titles) el.style.transition = '';
 }
-// Measured in layout, not on screen: a place that is turning in is rotated, and its titles' boxes on screen are narrower.
+// Measured in layout, not on screen: a place on its way in is moved, and its titles' boxes on screen with it.
 function pivotFit(strip) {
   if (!strip.querySelector(':scope > a, :scope > button')) return;
   strip.toggleAttribute('data-rk-fit', strip.scrollWidth <= strip.clientWidth + 1);
@@ -1310,11 +1320,11 @@ function pivotGlide(strip, item) {
   const to = Math.min(max, Math.max(0, left + width - room, Math.min(by, i ? prev : left)));
   animateScroll(strip, to, ms('--rk-duration-moderate'), bezier('--rk-ease-pivot-glide'));
 }
-// A pivot that picks the place (rk-pivot--nav) turns it: the panel in sight turns away, then the next turns in, the
-// way back when its title is earlier in the order. Any other pivot picks a facet: the panel slides in from its side.
-// Down the side (rk-pivot--side) Up and Down pick a title; along the top Left and Right.
-// The place turn a pivot that picks the place (rk-pivot--nav) uses: places() registers it, or pivot(el, { turn }) takes
-// it. A facet pivot never references the turn, so a bundle that only uses facets leaves it out.
+// A pivot that picks the place (rk-pivot--nav) goes there: the panel in sight leaves, then the next comes, the way back
+// when its title is earlier in the order. Any other pivot picks a facet: the panel slides in from its side. Down the
+// side (rk-pivot--side) Up and Down pick a title; along the top Left and Right. The place change a pivot that picks the
+// place (rk-pivot--nav) uses: places() registers it, or pivot(el, { turn }) takes it. A facet pivot never references
+// it, so a bundle that only uses facets leaves it out.
 let navTurn = null;
 export function pivot(el, { onSelect, turn: placeTurn = null, gone = 'select' } = {}) {
   const tabs = () => [...el.querySelectorAll('[role=tab]')];
@@ -1357,7 +1367,7 @@ export function pivot(el, { onSelect, turn: placeTurn = null, gone = 'select' } 
     if (now && ps[i]) host.scrollLeft = startOf(ps[i]);
   }
   function follow() {                                    /* wide: the facet at the leading edge is the one chosen */
-    if (!wide || Date.now() < following) return;
+    if (!wide || host._rkRaf || Date.now() < following) return;      /* a glide that a stalled page draws late is still one */
     const box = host.getBoundingClientRect(), edge = box.left + (parseFloat(getComputedStyle(host).paddingLeft) || 0) + 1;
     const ps = panels(), mine = ps[chosen()];
     if (mine) { const r = mine.getBoundingClientRect(); if (r.left >= box.left - 1 && r.right <= box.right + 1) return; }   /* still whole in sight: it stays */
@@ -1386,11 +1396,11 @@ export function pivot(el, { onSelect, turn: placeTurn = null, gone = 'select' } 
     const turn = placeTurn || navTurn;
     if (nav && turn) {
       turn.finish();
-      const from = list.map(panel).find((p) => p && !p.hidden), to = panel(list[i]), back = i < prev, mine = ++gen;
+      const from = list.map(panel).find((p) => p && !p.hidden), to = panel(list[i]), back = i < prev, change = changeOf(from || panel(list[prev]), to), mine = ++gen;
       list.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; const p = panel(t); if (p && p !== from) p.hidden = true; });
       pivotGlide(el, list[i]);
       if (focus) list[i].focus();
-      (from ? turn.leave(from, { back, called: calledUp(from, to) }) : Promise.resolve()).then(() => { if (mine === gen && to) turn.enter(to, { back, called: calledUp(from, to), rise: rises(from, to, back) }); });
+      (from ? turn.leave(from, { back, ...change }) : Promise.resolve()).then(() => { if (mine === gen && to) turn.enter(to, { back, ...change }); });
       told(i);
       return;
     }
@@ -1999,7 +2009,8 @@ export function banner(el, { states, order = Object.keys(states), appbar = null,
 
 // Sheet --------------------------------------------------------------------------------------------------------------
 // <dialog class="rk-sheet"> opened with showModal(). A tap on the shading cancels where closedby is not supported.
-// It leaves the way it came, back up to the top edge, over duration-quick: its answer counts once it has gone.
+// It leaves the way it came: back up to the top edge over duration-quick, compact down over the bottom edge over
+// duration-short, where a finger can draw it away too. Its answer counts once it has gone.
 // sheet(dialog, { dirty }): while dirty() is true, a close request (Escape, the shading, a cancel button) asks first,
 // in the sheet itself (one modal at a time): "keep editing" is the answer that is chosen and focused. Calling it again
 // for a dialog start() already attached updates its options.
@@ -2015,7 +2026,7 @@ function partsOf(panel) {
   const within = (el) => [...el.children].filter((c) => c.getClientRects().length);
   return within(panel).flatMap((c) => (c.localName === 'form' ? within(c) : [c])).flatMap((c) => (c.matches('.rk-levels') ? within(c).flatMap(within) : [c]));
 }
-// Parts rise as the parts of a place called up do, in four waves at most, the title first (with the kicker above it and
+// Parts rise as the parts of a place called up do, one by one in four waves at most, the title first (with the kicker above it and
 // the way out beside it).
 function rise(parts) {
   const d = ms('--rk-duration-long'), easing = css('--rk-ease-landing');
@@ -2033,26 +2044,32 @@ export function sheet(dialog, opts = {}) {
   if (had) { Object.assign(had.opts, opts); return had.api; }
   const o = { dirty: null, ...opts };
   const close = HTMLDialogElement.prototype.close;
-  let leaving = null, ask = null, before = null;
+  let leaving = null, ask = null, before = null, drag = null;
+  // How it comes and goes, and how much of its way it has left behind (gone, 0 to 1): a side panel whole from its side,
+  // a sheet in a compact window whole from the bottom edge (the stylesheet says so), any other a little from above.
+  function way(now) {
+    const side = dialog.classList.contains('rk-sheet--side'), foot = !side && now.getPropertyValue('--_rk-foot').trim() === '1', at = new DOMMatrix(now.transform);
+    if (side) return { foot, whole: true, arrive: '--rk-duration-long', leave: '--rk-duration-short', gone: Math.abs(at.m41) / (dialog.offsetWidth || 1), away: { transform: `translateX(${now.direction === 'rtl' ? '-100%' : '100%'})` } };
+    if (foot) return { foot, whole: true, arrive: '--rk-duration-moderate', leave: '--rk-duration-short', gone: Math.max(0, at.m42) / (dialog.offsetHeight || 1), away: { transform: 'translateY(100%)' } };
+    return { foot, whole: false, arrive: '--rk-duration-moderate', leave: '--rk-duration-quick', gone: 1 - now.opacity, away: { opacity: 0, transform: 'translateY(-16px)' } };
+  }
   // The answer is given as the sheet starts to leave. A further close request while it leaves (a tap on the shading,
   // Escape, another button) changes no answer and asks nothing: it only ends the leaving at once.
   function leaveThen(value) {
-    const side = dialog.classList.contains('rk-sheet--side');
-    const d = ms(side ? '--rk-duration-short' : '--rk-duration-quick');
     if (!dialog.open) return;
     if (leaving) { leaving.end(); return; }
     if (ask) unask(false);
+    // Closed while it still comes, or drawn away by a finger, it goes on from where it stands.
+    const now = getComputedStyle(dialog), w = way(now), d = ms(w.leave), shade = getComputedStyle(dialog, '::backdrop').opacity;
     if (!d) { close.call(dialog, value); return; }
-    // Closed while it still comes, it turns round where it stands.
-    const now = getComputedStyle(dialog), at = { opacity: now.opacity, transform: now.transform }, shade = getComputedStyle(dialog, '::backdrop').opacity;
-    const share = side ? 1 - Math.abs(new DOMMatrix(now.transform).m41) / (dialog.offsetWidth || 1) : +now.opacity, time = timeFor(d, share);
+    const time = timeFor(d, 1 - w.gone);
     dialog.setAttribute('data-rk-phase', 'leaving');
-    // The sheet and its shading leave together, as they came: duration-quick, easing out; a side panel whole towards
-    // its trailing edge, a long way, over duration-short.
-    const ease = css('--rk-ease-out'), away = getComputedStyle(dialog).direction === 'rtl' ? '-100%' : '100%';
-    const frames = side ? [{ transform: at.transform }, { transform: `translateX(${away})` }] : [at, { opacity: 0, transform: 'translateY(-16px)' }];
-    const anims = [dialog.animate(frames, { duration: time, easing: ease, fill: 'forwards' })];
+    // The sheet and its shading leave together, as they came, easing out: duration-quick, and duration-short for the long
+    // way of what leaves whole.
+    const ease = css('--rk-ease-out'), at = w.whole ? { transform: now.transform } : { opacity: now.opacity, transform: now.transform };
+    const anims = [dialog.animate([at, w.away], { duration: time, easing: ease, fill: 'forwards' })];
     try { anims.push(dialog.animate([{ opacity: shade }, { opacity: 0 }], { duration: time, easing: ease, fill: 'forwards', pseudoElement: '::backdrop' })); } catch { /* no pseudo-element animation */ }
+    dropDrag();
     const run = leaving = {
       value, anims,
       end() {
@@ -2064,14 +2081,75 @@ export function sheet(dialog, opts = {}) {
   }
   // Called back while it leaves, it turns round where it stands and stays; its answer is taken back.
   function comeBack() {
-    const side = dialog.classList.contains('rk-sheet--side'), now = getComputedStyle(dialog), at = { opacity: now.opacity, transform: now.transform }, shade = getComputedStyle(dialog, '::backdrop').opacity;
-    const gone = side ? Math.abs(new DOMMatrix(now.transform).m41) / (dialog.offsetWidth || 1) : 1 - now.opacity;
-    const { anims } = leaving, t = { duration: timeFor(ms(side ? '--rk-duration-long' : '--rk-duration-moderate'), gone), easing: css('--rk-ease-landing') };
-    leaving = null; dialog.removeAttribute('data-rk-phase'); anims.forEach((a) => a.cancel());
-    dialog.getAnimations({ subtree: true }).filter((a) => a.animationName && a.effect.target === dialog).forEach((a) => a.finish());     // an arrival it was sent away from
+    const { anims } = leaving;
+    leaving = null; dialog.removeAttribute('data-rk-phase'); turnBack(anims);
+  }
+  const endArrival = () => dialog.getAnimations({ subtree: true }).filter((a) => a.animationName && a.effect.target === dialog).forEach((a) => a.finish());
+  // Back to its place from where these animations hold it, in the share of its arrival's time that the way takes.
+  function turnBack(anims) {
+    const now = getComputedStyle(dialog), at = { opacity: now.opacity, transform: now.transform }, shade = getComputedStyle(dialog, '::backdrop').opacity, w = way(now);
+    const t = { duration: timeFor(ms(w.arrive), w.gone), easing: css('--rk-ease-landing') };
+    anims.forEach((a) => a.cancel());
+    endArrival();     // an arrival it was sent away from
+    if (!t.duration) return;
     dialog.animate([at, { opacity: 1, transform: 'none' }], t);
     try { dialog.animate([{ opacity: shade }, { opacity: 1 }], { ...t, pseudoElement: '::backdrop' }); } catch { /* no pseudo-element animation */ }
   }
+  // A finger draws a sheet that came from the bottom edge back down over it (docs/motion.md, "A finger on a surface"): one
+  // to one, its shading going with it. Touch events, not pointer events: a page can take a finger over from the
+  // browser's scrolling only on its first touchmove, and only once it goes down where nothing is left to scroll.
+  const dropDrag = () => { if (drag && drag.anims) drag.anims.forEach((a) => a.cancel()); drag = null; };
+  const letBack = () => { if (drag && drag.anims) turnBack(drag.anims); drag = null; };
+  const grab = (e) => {
+    if (drag || e.touches.length !== 1) { letBack(); return; }
+    const t = e.touches[0], onShading = t.clientY < dialog.getBoundingClientRect().top;
+    if (leaving || onShading || dialog.getAttribute('closedby') === 'none' || !way(getComputedStyle(dialog)).foot || e.target.isContentEditable || e.target.closest(ACTS)) return;
+    for (let n = e.target; n && n !== dialog.parentElement; n = n.parentElement) if (n.scrollTop > 0) return;
+    // A row a list takes away under the finger still hears it lift, but no longer passes that on to the sheet.
+    e.target.addEventListener('touchend', orphaned); e.target.addEventListener('touchcancel', orphaned);
+    drag = { id: t.identifier, x: t.clientX, y: t.clientY, from: 0, share: 0, trail: [], anims: null };
+  };
+  const draw = (e) => {
+    if (!drag) return;
+    const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    if (!drag.anims) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      if (!e.cancelable || dy < Math.abs(dx)) { drag = null; return; }      // a scroll, or sideways
+      drag.from = way(getComputedStyle(dialog)).gone;
+      endArrival();
+      // Held at the finger's share of the way: the duration is only their scale.
+      const held = { duration: 1000, fill: 'both' };
+      drag.anims = [dialog.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], held)];
+      try { drag.anims.push(dialog.animate([{ opacity: 1 }, { opacity: 0 }], { ...held, pseudoElement: '::backdrop' })); } catch { /* no pseudo-element animation */ }
+      drag.anims.forEach((a) => a.pause());
+    }
+    if (e.cancelable) e.preventDefault();
+    drag.share = Math.min(1, Math.max(0, drag.from + dy / (dialog.offsetHeight || 1)));
+    drag.trail = trailOf(drag.trail, e.timeStamp, t.clientY);
+    drag.anims.forEach((a) => { a.currentTime = drag.share * 1000; });
+  };
+  const letGo = (e) => {
+    if (!drag || ![...e.changedTouches].some((t) => t.identifier === drag.id)) return;
+    if (!drag.anims) { drag = null; return; }
+    const speed = speedOf(drag.trail, e.timeStamp, e.changedTouches[0].clientY);
+    const away = e.type === 'touchend' && (Math.abs(speed) >= num('--rk-flick-speed') ? speed > 0 : drag.share > 0.5);
+    if (away && !ask && !isDirty()) { leaveThen('cancel'); return; }
+    letBack();
+    if (away) request('cancel');
+  };
+  const orphaned = (e) => { if (!dialog.contains(e.target)) letGo(e); };
+  // The on-screen keyboard covers the bottom edge without the page growing smaller: the sheet stands above it, lower than
+  // before where it was tall, so what has focus is brought back into view.
+  const vv = window.visualViewport;
+  let covered = 0;
+  const overKeyboard = () => {
+    const kb = dialog.open && vv.scale < 1.01 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    if (kb === covered) return;
+    covered = kb;
+    if (kb) dialog.style.setProperty('--_rk-keyboard', `${kb}px`); else dialog.style.removeProperty('--_rk-keyboard');
+    const focus = kb && dialog.querySelector(':focus');
+    if (focus) focus.scrollIntoView({ block: 'nearest' });
+  };
   const isDirty = () => { try { return !!(o.dirty && o.dirty()); } catch { return false; } };
   function askFirst(value) {
     if (ask) return;
@@ -2126,24 +2204,30 @@ export function sheet(dialog, opts = {}) {
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !(ask || isDirty())) return;
     e.preventDefault(); request('cancel');
   };
-  const closed = () => unask(false);
+  const closed = () => { unask(false); dropDrag(); if (vv) overKeyboard(); };
   if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
   dialog.close = (value) => leaveThen(value);
   // The page behind stops scrolling while the sheet is open; the root keeps its scrollbar's room as padding
   // (--rk-scrollbar, measured here), so nothing shifts and the sheet still spans the viewport.
   const showModal = HTMLDialogElement.prototype.showModal;
-  dialog.showModal = () => { if (leaving) { comeBack(); return; } docEl().style.setProperty('--rk-scrollbar', `${Math.max(0, innerWidth - docEl().clientWidth)}px`); showModal.call(dialog); if (dialog.classList.contains('rk-sheet--side')) rise(partsOf(dialog)); };
+  dialog.showModal = () => { if (leaving) { comeBack(); return; } docEl().style.setProperty('--rk-scrollbar', `${Math.max(0, innerWidth - docEl().clientWidth)}px`); showModal.call(dialog); if (vv) overKeyboard(); if (dialog.classList.contains('rk-sheet--side')) rise(partsOf(dialog)); };
   dialog.addEventListener('keydown', key);
   dialog.addEventListener('click', click);
   dialog.addEventListener('submit', submit);
   dialog.addEventListener('cancel', cancel);
   dialog.addEventListener('close', closed);
+  dialog.addEventListener('touchstart', grab, { passive: true }); dialog.addEventListener('touchmove', draw, { passive: false });
+  dialog.addEventListener('touchend', letGo); dialog.addEventListener('touchcancel', letGo);
+  if (vv) { vv.addEventListener('resize', overKeyboard); vv.addEventListener('scroll', overKeyboard); }
   const api = {
     get asking() { return !!ask; },
     destroy() {
       unask(false); sheets.delete(dialog);
       dialog.removeEventListener('click', click); dialog.removeEventListener('submit', submit); dialog.removeEventListener('cancel', cancel); dialog.removeEventListener('close', closed);
       dialog.removeEventListener('keydown', key);
+      dropDrag();
+      dialog.removeEventListener('touchstart', grab); dialog.removeEventListener('touchmove', draw); dialog.removeEventListener('touchend', letGo); dialog.removeEventListener('touchcancel', letGo);
+      if (vv) { vv.removeEventListener('resize', overKeyboard); vv.removeEventListener('scroll', overKeyboard); dialog.style.removeProperty('--_rk-keyboard'); }
       delete dialog.close; delete dialog.showModal;
     },
   };
@@ -2168,17 +2252,23 @@ export function inPlace(scope) {
   let armed = false;                                   // a level was just opened by a press: its second press is held back
   // Resize and re-flow from one box to another (docs/motion.md, "Growing into a level"): el scales from the box `from`
   // to its own and its fill from `fill` to its own, above what it passes over; its content fades in over the last 45%.
-  let growing = null;
-  const grow = (el, from, fill) => {
-    const back = growing && growing.playState === 'running' ? growing.effect.getComputedTiming().progress : 1;
-    const d = timeFor(ms('--rk-duration-moderate'), back), b = el.getBoundingClientRect();
+  // Turned round, also for the third time, it takes the time of what is left of the whole way: a run counts by the part
+  // of the way it had before it. Another tile's level has its whole way before it. The run before goes, or el would be
+  // measured where that run has it.
+  const growths = new WeakMap();                       // control → its last growth: { runs, left }, left the share of the way before it
+  const wayLeft = ({ runs: [run], left }) => (run.playState === 'running' ? 1 - left * (1 - run.effect.getComputedTiming().progress) : 1);
+  const grow = (control, el, from, fill) => {
+    const last = growths.get(control), left = last ? wayLeft(last) : 1;
+    if (last) last.runs.forEach((a) => a.cancel());
+    const d = timeFor(ms('--rk-duration-moderate'), left), b = el.getBoundingClientRect();
     if (!d || !b.width || !b.height || !from.width) return;
     const own = getComputedStyle(el).backgroundColor, ease = css('--rk-ease-base');
-    growing = el.animate([
+    const run = el.animate([
       { transformOrigin: '0 0', transform: `translate(${from.left - b.left}px, ${from.top - b.top}px) scale(${from.width / b.width}, ${from.height / b.height})`, backgroundColor: fill, zIndex: 2 },
       { transformOrigin: '0 0', transform: 'none', backgroundColor: own, zIndex: 2 },
     ], { duration: d, easing: ease });
-    for (const c of el.children) c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: d, easing: 'linear' });
+    const contents = [...el.children].map((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: d, easing: 'linear' }));
+    growths.set(control, { runs: [run, ...contents], left });
   };
   const box = (el) => [el.getBoundingClientRect(), getComputedStyle(el).backgroundColor];
   const focusIn = (el) => { const f = el.querySelector('[aria-selected="true"], [aria-checked="true"], :checked, a[href], button:not(.rk-in-back), input, select, [tabindex]:not([tabindex="-1"])') || el.querySelector('.rk-in-back'); if (f) f.focus(); };
@@ -2232,7 +2322,7 @@ export function inPlace(scope) {
     armed = tile;
     if (tile) group.inert = true; else group.hidden = true;
     list.hidden = false;
-    if (tile) grow(list, ...from); else stepIn(list, 1);
+    if (tile) grow(control, list, ...from); else stepIn(list, 1);
     focusIn(list);
   }
   function out() {
@@ -2240,7 +2330,7 @@ export function inPlace(scope) {
     if (!top) return false;
     const from = top.tile && box(top.list);
     top.list.hidden = true;
-    if (top.tile) { top.group.inert = false; grow(top.control, ...from); } else { top.group.hidden = false; stepIn(top.group, -1); }
+    if (top.tile) { top.group.inert = false; grow(top.control, top.control, ...from); } else { top.group.hidden = false; stepIn(top.group, -1); }
     if (top.control.isConnected) top.control.focus();
     return true;
   }
@@ -2265,7 +2355,7 @@ export function inPlace(scope) {
     if (!open.length || e.defaultPrevented || e.isComposing || isEditable(e.target)) return;
     const top = open[open.length - 1];
     if (!top.list.contains(e.target)) return;
-    if (e.key === 'Escape' || (e.key === 'ArrowLeft' && !e.target.closest('[role=slider], input[type=range], [role=tree], [role=tablist]'))) { e.preventDefault(); e.stopPropagation(); out(); }
+    if (e.key === 'Escape' || (e.key === 'ArrowLeft' && !e.target.closest('[role=slider], input[type=range], [role=tree], [role=tablist], .rk-fold[aria-expanded=true], .rk-code > pre'))) { e.preventDefault(); e.stopPropagation(); out(); }
   };
   scope.addEventListener('click', click);
   scope.addEventListener('keydown', key);
@@ -2831,7 +2921,7 @@ export function table(el, { onSort, select: selectable = null, onShow = null, on
 // split(el, { key }): a .rk-split of .rk-split-list, .rk-split-handle and .rk-split-detail. Sideways both panes show;
 // the handle drags the list's width (--rk-split-w), ← → move it by space-m (Shift: four times), Home End to the
 // limits, a double click resets it; the width is remembered under key. Compact, one pane shows at a time:
-// show('detail') turns to the detail, show('list') back to the list, with the turnstile. sideways says which.
+// show('detail') goes to the detail, show('list') back to the list, as between places. sideways says which.
 export function split(el, { key = null } = {}) {
   const list = el.querySelector(':scope > .rk-split-list'), detail = el.querySelector(':scope > .rk-split-detail');
   const handle = el.querySelector(':scope > .rk-split-handle');
@@ -2853,14 +2943,18 @@ export function split(el, { key = null } = {}) {
     if (now) { list.hidden = false; detail.hidden = false; }
     else { list.hidden = showing !== 'list'; detail.hidden = showing !== 'detail'; }
   }
-  // show(which, { focus }): compact, turns to that pane (the list comes back as a back turn); sideways, nothing moves.
+  // show(which, { focus }): compact, goes to that pane as to a place, and back to the list; sideways, nothing moves.
+  let gen = 0;
   async function show(which, { focus = null, animate = true } = {}) {
     if (which === showing) return;
     showing = which;
     if (isSideways()) return;
     const from = which === 'detail' ? list : detail, to = which === 'detail' ? detail : list, back = which === 'list';
-    if (animate && !from.hidden) { await turn.leave(from, { back }); await turn.enter(to, { back, focus, arriving: false }); }
-    else { from.hidden = true; to.hidden = false; if (focus) focus.focus({ preventScroll: true }); }
+    const mine = ++gen;
+    turn.finish();                                          /* a pane still leaving is hidden now, and called back from where it stood */
+    if (!animate) { from.hidden = true; to.hidden = false; if (focus) focus.focus({ preventScroll: true }); return; }
+    if (!from.hidden) await turn.leave(from, { back });
+    if (mine === gen) await turn.enter(to, { back, focus, arriving: false });
   }
   // reveal(dir): sideways, the detail's new item slides in from its side, as a facet does.
   function reveal(dir = 1) {
@@ -3720,6 +3814,44 @@ export function grid(el) {
   return ctl;
 }
 
+// Opening in place ---------------------------------------------------------------------------------------------------
+// unfold(head, part, open): head says it is open (aria-expanded), and part gives its height free or takes it back
+// (docs/motion.md, "Opening in place"); turned round halfway, it goes on from where it stands.
+function unfold(head, part, open) {
+  head.setAttribute('aria-expanded', String(open));
+  const d = ms('--rk-duration-moderate'), from = part.hidden ? { h: 0, o: 0 } : { h: part.getBoundingClientRect().height, o: +getComputedStyle(part).opacity };
+  part.getAnimations().forEach((a) => a.cancel());
+  if (!d) { part.hidden = !open; return; }
+  part.hidden = false;
+  const to = open ? { h: part.offsetHeight, o: 1 } : { h: 0, o: 0 };
+  const run = part.animate([from, to].map(({ h, o }) => ({ height: `${h}px`, opacity: o, overflow: 'hidden' })),
+    { duration: timeFor(open ? d : ms('--rk-duration-quick'), Math.abs(to.o - from.o)), easing: css(open ? '--rk-ease-landing' : '--rk-ease-out') });
+  if (!open) run.finished.then(() => { if (head.getAttribute('aria-expanded') === 'false') part.hidden = true; }, () => {});
+}
+// folds(scope): every row or heading in scope that opens what it holds right below it (docs/collections.md, "Opening
+// in place"): a button.rk-fold whose aria-controls names that part. A press, Enter or Space opens and closes it, →
+// opens, ← closes. One listener for the scope, so a row rendered later needs nothing; start() attaches it to the page.
+export function folds(scope = document) {
+  const partOf = (head) => document.getElementById(head.getAttribute('aria-controls')), isOpen = (head) => head.getAttribute('aria-expanded') === 'true';
+  function set(head, open) {
+    const part = partOf(head);
+    if (!part || isOpen(head) === open) return;
+    if (!open && part.contains(document.activeElement)) head.focus({ preventScroll: true });
+    unfold(head, part, open);
+  }
+  // What answers a press or a key marks it as handled, so a scope inside another that listens too, as the page does after
+  // start(), does not undo it. A row disabled with its reason (aria-disabled) answers neither.
+  const headOf = (e) => (e.defaultPrevented || !e.target.closest ? null : e.target.closest('.rk-fold:not([aria-disabled="true"])'));
+  const click = (e) => { const head = headOf(e); if (head) { e.preventDefault(); set(head, !isOpen(head)); } };
+  const key = (e) => {
+    const head = headOf(e), open = { ArrowRight: true, ArrowLeft: false }[e.key];
+    if (!head || open === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isOpen(head) === open) return;
+    e.preventDefault(); set(head, open);
+  };
+  scope.addEventListener('click', click); scope.addEventListener('keydown', key);
+  return { set, destroy() { scope.removeEventListener('click', click); scope.removeEventListener('keydown', key); } };
+}
+
 // Tree -------------------------------------------------------------------------------------------------------------
 // tree(el, { onShow, onToggle }): a hierarchy (ul.rk-tree of li, each its row first, then a ul of children). A click
 // selects an item and shows it; the chevron or a double click opens and closes it. Keys: ↑ ↓, → opens or goes in,
@@ -3756,18 +3888,7 @@ export function tree(el, { onShow = null, onToggle = null } = {}) {
   function expand(li, open) {
     const sub = li.querySelector(':scope > ul');
     if (!sub || (li.getAttribute('aria-expanded') === 'true') === open) return;
-    li.setAttribute('aria-expanded', String(open));
-    const d = ms('--rk-duration-moderate'), from = sub.hidden ? { h: 0, o: 0 } : { h: sub.getBoundingClientRect().height, o: +getComputedStyle(sub).opacity };
-    sub.getAnimations().forEach((a) => a.cancel());
-    if (!d) sub.hidden = !open;
-    else if (open) {
-      sub.hidden = false;
-      const h = sub.offsetHeight;
-      sub.animate([{ height: `${from.h}px`, opacity: from.o, overflow: 'hidden' }, { height: `${h}px`, opacity: 1, overflow: 'hidden' }], { duration: timeFor(d, 1 - from.o), easing: css('--rk-ease-landing') });
-    } else {
-      sub.animate([{ height: `${from.h}px`, opacity: from.o, overflow: 'hidden' }, { height: '0px', opacity: 0, overflow: 'hidden' }], { duration: timeFor(ms('--rk-duration-quick'), from.o), easing: css('--rk-ease-out') })
-        .finished.then(() => { if (li.getAttribute('aria-expanded') === 'false') sub.hidden = true; }, () => {});
-    }
+    unfold(li, sub, open);
     if (onToggle) onToggle(li, open);
   }
   function choose(li, show = true) {
@@ -3908,67 +4029,179 @@ export function sortable(list, { items = ':scope > li', handle = '.rk-grip', onM
   };
 }
 
+// Steps ---------------------------------------------------------------------------------------------------------------
+// steps(el, { at }): the words of a flow's steps in one row (docs/navigation.md, "The steps of a flow"): el holds an
+// ol, one li per step. Those behind have a check and are read as done, the one at hand is aria-current="step". Where
+// the words do not fit on one line, two lines say it instead: "step 2 of 4", "next: Release". at counts from 0; the
+// number of steps says that all are done. The row shows where someone is; it takes no press.
+export function steps(el, { at = 0 } = {}) {
+  const row = el.querySelector(':scope > ol'), items = () => [...row.children], tickOf = (li) => li.querySelector(':scope > .rk-steps-tick');
+  const parts = () => items().flatMap((li) => [...li.children]);         // each word, and the checks: what glides
+  const short = document.createElement('div');
+  let run = 0, waiting = [];
+  short.className = 'rk-steps-short';
+  short.innerHTML = '<p class="rk-kicker"></p><p class="rk-meta"></p>';
+  el.append(short);
+  // The row keeps its place unseen while the two lines show, so its words are measured the same way either time. It is
+  // the row that is observed: the two lines change the height of el, and an observer that did so to its own would loop.
+  const fit = () => { const tops = new Set(items().map((li) => li.offsetTop)); el.toggleAttribute('data-rk-short', tops.size > 1); };
+  const ro = new ResizeObserver(fit);
+  ro.observe(row);
+  function newTick() {
+    const t = document.createElement('span');
+    t.className = 'rk-steps-tick'; t.setAttribute('role', 'img'); t.setAttribute('aria-label', tx('stepDone')); t.setAttribute('data-rk-motion', 'inline');
+    return t;
+  }
+  function wrapWord(li) {
+    if (li.querySelector(':scope > .rk-steps-word')) return;
+    const word = document.createElement('span');
+    word.className = 'rk-steps-word'; word.append(...li.childNodes); li.append(word);
+  }
+  // Draws the row as it is at this step; returns the checks that are new.
+  function draw() {
+    return items().flatMap((li, i) => {
+      wrapWord(li);
+      if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      const old = tickOf(li);
+      if (i >= at && old) old.remove();
+      if (i >= at || old) return [];
+      li.prepend(newTick());
+      return [tickOf(li)];
+    });
+  }
+  function drawShort() {
+    const list = items(), next = list[at + 1];
+    short.firstChild.textContent = tx('stepOf', Math.min(at + 1, list.length), list.length);
+    short.lastChild.textContent = next ? tx('stepNext', next.textContent.replace(/\s+/g, ' ').trim()) : tx(at < list.length ? 'stepLast' : 'stepDone');
+  }
+  const fadesOf = (part) => part.getAnimations().filter((a) => a.effect.getKeyframes().some((k) => k.opacity !== undefined));
+  // A check that was leaving and stays after all comes back from where it stands, or goes on waiting for its room. Its
+  // leaving goes first in either case: it holds its end, unseen, for good.
+  function comeBack(tick) {
+    const fades = fadesOf(tick), stands = +getComputedStyle(tick).opacity;
+    fades.filter((a) => !waiting.includes(a)).forEach((a) => a.cancel());
+    if (stands === 1 || waiting.some((a) => a.effect.target === tick)) return;
+    tick.animate([{ opacity: stands }, { opacity: 1 }], { duration: timeFor(ms('--rk-duration-short'), 1 - stands), easing: css('--rk-ease-landing') });
+  }
+  // As in any one-line bar (motion.md, "Arriving, leaving"): a check that goes fades first, then the words close the gap;
+  // for one that comes they make room first, then it fades in.
+  async function move() {
+    const mine = ++run, going = items().slice(at).map(tickOf).filter(Boolean);
+    drawShort();
+    items().slice(0, at).map(tickOf).filter(Boolean).forEach(comeBack);
+    if (going.length && ms('--rk-duration-quick')) await Promise.all(going.map(leave));
+    if (mine !== run) return;
+    const settled = reflow(row, () => {
+      for (const tick of draw()) { const a = arrival(tick); if (a) { a.pause(); waiting.push(a); } }
+    }, { items: parts, size: false });
+    fit();
+    await settled;
+    if (mine !== run) return;
+    waiting.forEach((a) => a.play());
+    waiting = [];
+  }
+  draw(); drawShort(); fit();
+  return {
+    get at() { return at; },
+    go(to) {
+      const n = Math.max(0, Math.min(items().length, to));
+      if (n === at) return;
+      at = n;
+      move();
+    },
+    destroy() {
+      run += 1; ro.disconnect(); short.remove(); el.removeAttribute('data-rk-short');
+      items().forEach((li) => { const word = li.querySelector(':scope > .rk-steps-word'); if (word) li.replaceChildren(...word.childNodes); });
+    },
+  };
+}
+
 // Copyable -----------------------------------------------------------------------------------------------------------
 // copyable(el, { toaster, text }): a statement block of values meant to be copied, such as versions, ids or
-// diagnostics (docs/typography.md). It takes focus as one stop and is named by its own text, so it is read as it
-// stands; a hint at its end says the key. Ctrl/Cmd+C copies it whole as plain lines (text, else one per line it shows),
-// and the toaster says "copied". A refusal is said at the block, which is still on screen (states.md): the hint turns
-// into "not copied" in a field error's tone (forms.md) for as long as a toast would stand (timing.toast), said once in
-// a live region after the block. A selection in it is the platform's to copy. Each line stays one line, cut with an
-// ellipsis, and shows the overflow tip while it is cut.
+// diagnostics, or a block of code (.rk-code) (docs/typography.md). It takes focus as one stop and is named by its own
+// text, so it is read as it stands; a hint at its end says the key. Ctrl/Cmd+C copies it whole as plain lines (text,
+// else one per line it shows), and the toaster says "copied". A refusal is said at the block, which is still on screen
+// (states.md): the hint turns into "not copied" in a field error's tone (forms.md) for as long as a toast would stand
+// (timing.toast), said once in a live region after the block. A selection in it is the platform's to copy. Each line
+// stays one line, cut with an ellipsis, and shows the overflow tip while it is cut.
+// Code keeps its lines and scrolls sideways instead: the pre is the focus stop, named by the kicker, and a quiet button
+// "copy" stands beside the kicker. Pressed, its word says "copied" for timing.level; no hint tells the key.
 export function copyable(el, { toaster = null, text = null } = {}) {
+  const pre = el.matches('.rk-code') ? el.querySelector(':scope > pre') : null, stop = pre || el;
   const hint = document.createElement('p');
   hint.className = 'rk-hint';
   const live = document.createElement('span');
   live.className = 'rk-sr'; live.setAttribute('role', 'status');
-  const tipped = [...el.children].filter((c) => !c.hasAttribute('data-rk-tip'));
+  const tipped = pre ? [] : [...el.children].filter((c) => !c.hasAttribute('data-rk-tip'));
   tipped.forEach((c) => c.setAttribute('data-rk-tip', 'overflow'));
   el.append(hint);
   el.after(live);
   el.setAttribute('data-rk-copyable', '');
-  if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
-  if (!el.hasAttribute('role')) el.setAttribute('role', 'group');
-  if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
-    if (!el.id) el.id = uid('rk-copy');
-    el.setAttribute('aria-labelledby', el.id);
+  if (!stop.hasAttribute('tabindex')) stop.tabIndex = 0;
+  if (!stop.hasAttribute('role')) stop.setAttribute('role', 'group');
+  const kicker = pre && el.querySelector(':scope > .rk-kicker'), name = kicker || stop;
+  if (!stop.hasAttribute('aria-label') && !stop.hasAttribute('aria-labelledby')) {
+    if (!name.id) name.id = uid('rk-copy');
+    stop.setAttribute('aria-labelledby', name.id);
   }
+  const button = pre ? copyButton(kicker) : null;
+  if (button) { pre.before(button); button.addEventListener('click', () => copy(true)); }
   let back = 0;
   function rest() {
     clearTimeout(back);
-    hint.textContent = tx('copyHint', keysText('Control+C Meta+C'));
+    hint.textContent = pre ? '' : tx('copyHint', keysText('Control+C Meta+C'));
     delete hint.dataset.status;
     live.textContent = '';
+    if (button) button.removeAttribute('data-rk-copied');
   }
   function refused() {
     clearTimeout(back);
+    if (button) button.removeAttribute('data-rk-copied');
     hint.textContent = tx('notCopied');
     hint.dataset.status = 'error';
     speak(live, tx('notCopied'));
     back = setTimeout(rest, ms('--rk-duration-toast'));
   }
+  function said() {
+    button.setAttribute('data-rk-copied', '');
+    speak(live, tx('copied'));
+    back = setTimeout(rest, ms('--rk-duration-level'));
+  }
   rest();
-  const lines = () => [...el.children].filter((c) => c !== hint && !c.hidden).map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
-  async function copy() {
+  // A line end after the last line would run a command as it is pasted into a terminal.
+  const lines = () => (pre ? pre.textContent.replace(/\r?\n$/, '') : [...el.children].filter((c) => c !== hint && !c.hidden).map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'));
+  async function copy(pressed) {
     try { await navigator.clipboard.writeText(typeof text === 'function' ? text() : text || lines()); }
     catch { refused(); return; }                                    // no clipboard here: not a secure page, or refused
     rest();
-    if (toaster) toaster.show(tx('copied'), { key: 'rk-copy', from: el });
+    if (button && (pressed || !toaster)) said();
+    else if (toaster) toaster.show(tx('copied'), { key: 'rk-copy', from: el });
   }
   const key = (e) => {
     if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c') return;
     const sel = getSelection();
     if (sel && !sel.isCollapsed && sel.containsNode(el, true)) return;
     e.preventDefault();
-    copy();
+    copy(false);
   };
   el.addEventListener('keydown', key);
   return {
     destroy() {
       clearTimeout(back);
       el.removeEventListener('keydown', key); hint.remove(); live.remove(); el.removeAttribute('data-rk-copyable');
+      if (button) button.remove();
       tipped.forEach((c) => c.removeAttribute('data-rk-tip'));
     },
   };
+}
+// The button of a block of code. Both its words lie in one place, one of them hidden, so it never changes its width; it is
+// named with the block ("copy, set up"), since a page may hold several.
+function copyButton(kicker) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'rk-btn rk-btn--quiet rk-code-copy'; b.id = uid('rk-copy');
+  for (const word of ['copy', 'copied']) { const w = document.createElement('span'); w.textContent = tx(word); b.append(w); }
+  if (kicker) b.setAttribute('aria-labelledby', `${b.id} ${kicker.id}`);
+  return b;
 }
 
 // Removable ----------------------------------------------------------------------------------------------------------
@@ -4006,7 +4239,6 @@ export function removable(list, { items = ':scope > li, :scope > tr', onRemove =
     if (!item) return;
     e.preventDefault(); remove(item, false);
   };
-  const MOMENTUM = 100;                                // ms of the finger's last way that its speed is read from
   let drag = null, swallow = false;
   const down = (e) => {
     if (e.button !== 0 || drag) return;
@@ -4027,14 +4259,11 @@ export function removable(list, { items = ':scope > li, :scope > tr', onRemove =
       for (const a of drag.item.getAnimations()) a.cancel();
     }
     drag.dx = Math.max(0, dx * away()) * away();
-    drag.trail = [...drag.trail, { t: e.timeStamp, x: e.clientX }].filter((p) => e.timeStamp - p.t < MOMENTUM);
+    drag.trail = trailOf(drag.trail, e.timeStamp, e.clientX);
     drag.item.style.transform = `translateX(${drag.dx}px)`;
   };
   // A finger's speed as it lets go, in px/ms towards the way out; a mouse has none, half the way decides for it.
-  const momentum = (e) => {
-    const first = drag.trail.find((p) => e.timeStamp - p.t < MOMENTUM);
-    return e.pointerType === 'mouse' || !first || e.timeStamp === first.t ? 0 : ((e.clientX - first.x) / (e.timeStamp - first.t)) * away();
-  };
+  const momentum = (e) => (e.pointerType === 'mouse' ? 0 : speedOf(drag.trail, e.timeStamp, e.clientX) * away());
   const end = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const { item, dx, on } = drag, speed = momentum(e), flick = num('--rk-flick-speed');
@@ -4302,6 +4531,173 @@ export function live(region, { stale = 0, age = region.querySelector('.rk-age'),
   };
 }
 
+// Chat -------------------------------------------------------------------------------------------------------------
+// chat(el, { onSend, onStop, me }): a conversation as rows, oldest first (docs/live.md, "A conversation"). el holds the
+// log (.rk-chat-log) and a form with a textarea and one button, which says "send", and "stop" while an answer grows.
+export function chat(el, opts = {}) {
+  const o = { onSend: null, onStop: null, me: '', ...opts };
+  const log = el.querySelector('.rk-chat-log'), form = el.querySelector('form'), field = form.querySelector('textarea'), button = form.querySelector('button');
+  const posts = () => [...log.querySelectorAll(':scope > .rk-post')];
+  // Both words stand in the button, one unseen, so it is as wide for the one as for the other.
+  const [sendWord, stopWord] = ['send', 'stop'].map((key) => Object.assign(document.createElement('span'), { textContent: tx(key) }));
+  button.replaceChildren(sendWord, stopWord);
+  const more = Object.assign(document.createElement('button'), { type: 'button', className: 'rk-btn rk-btn--quiet rk-live-more', textContent: tx('newBelow'), hidden: true });
+  log.after(more);
+  const say = Object.assign(document.createElement('span'), { className: 'rk-sr' });
+  say.setAttribute('role', 'status'); el.append(say);
+  // The log speaks through the status alone: a live log would read an answer word by word.
+  log.setAttribute('role', 'log'); log.setAttribute('aria-live', 'off');
+  if (!log.hasAttribute('tabindex')) log.tabIndex = 0;
+  posts().forEach((post) => { post.tabIndex = -1; });
+  let run = null, following = true, lastTop = 0, lastEnd = 0, unsaid = [], turned = -Infinity;
+
+  const showRunning = (since = performance.now()) => { turned = since; sendWord.style.visibility = run ? 'hidden' : ''; stopWord.style.visibility = run ? '' : 'hidden'; };
+  const end = () => log.scrollHeight - log.clientHeight, gap = () => end() - log.scrollTop;
+  const row = () => parseFloat(getComputedStyle(log).lineHeight) || 24;
+  // A platform that bounces tells of places past the end; coming back from there is no scroll up.
+  const top = () => Math.min(log.scrollTop, end());
+  function noted() { lastTop = top(); lastEnd = end(); }
+  function toEnd() { following = true; more.hidden = true; log.scrollTop = log.scrollHeight; noted(); }
+  // A scroll up whose event is still to come counts already, and a list that stands at its end is not set there again:
+  // WebKit drops the scroll that has just begun when the script sets a place, so a fast answer would swallow the wheel.
+  function grew() {
+    scrolled();
+    if (!following) { if (gap() > 1) more.hidden = false; return; }
+    if (gap() > 0) toEnd(); else noted();
+  }
+  // Any scroll up stops following at once, so a growing answer never pulls against the hand. A list that got shorter or
+  // taller moves up by itself, to its end: that is no scroll. Nor is the late word of a place the script itself set.
+  const scrolled = () => {
+    if (top() === lastTop) return;
+    const left = gap(), clamped = left <= 1 && end() < lastEnd, up = top() < lastTop && !clamped;
+    noted();
+    if (up) following = false; else if (left <= row()) toEnd();
+  };
+  // Focus on an earlier post holds the list; once it leaves with the end in view, the end is followed again.
+  const focused = (e) => { if (posts().slice(0, -1).includes(e.target)) following = false; };
+  const unfocused = (e) => { if (document.hasFocus() && !log.contains(e.relatedTarget) && gap() <= 1) toEnd(); };
+  // Posts that come together are said in one go: the status holds one text, and the later would take the earlier's place
+  // unheard. Emptied first, it says the same words again too.
+  function tell(line) {
+    if (unsaid.push(line) > 1) return;
+    say.textContent = '';
+    setTimeout(() => { say.textContent = unsaid.splice(0).join('\n'); }, 30);
+  }
+  const showNew = () => { toEnd(); log.focus({ preventScroll: true }); };
+
+  const paragraph = (post) => post.querySelector('.rk-post-text').appendChild(document.createElement('p'));
+  function addPost(by, when) {
+    const post = document.createElement('div'), head = document.createElement('p'), name = document.createElement('b'), meta = document.createElement('span'), text = document.createElement('div');
+    post.className = 'rk-post'; post.tabIndex = -1; meta.className = 'rk-meta'; text.className = 'rk-post-text';
+    name.textContent = by; meta.textContent = when;
+    head.append(name, ' ', meta); post.append(head, text); log.append(post);
+    if (following) enter(post);
+    return post;
+  }
+  function add({ by, text, time = clock(new Date()) }) {
+    const post = addPost(by, time);
+    String(text).split(/\n+/).forEach((line) => { paragraph(post).textContent = line; });
+    grew();
+    if (by !== mine()) tell(`${by}: ${text}`);
+    return post;
+  }
+  const mine = () => o.me || tx('you');
+
+  // New words fade in where they stand; the busy line above them says the rest is still coming.
+  function put(line, text) {
+    const d = ms('--rk-duration-short');
+    if (!d) { line.append(text); return; }
+    const words = line.appendChild(document.createElement('span'));
+    words.textContent = text;
+    words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: d, easing: css('--rk-ease-base') }).finished.then(() => { words.replaceWith(...words.childNodes); line.normalize(); }, () => {});
+  }
+  function begin({ by }) {
+    const since = run ? turned : performance.now();                         // one answer after another: still "stop"
+    if (run) run.end();
+    const post = addPost(by, tx('writing'));
+    let line = null, finish;
+    post.classList.add('rk-region');
+    busy(post, new Promise((done) => { finish = done; }));
+    const mineNow = run = {
+      post,
+      write(text) {
+        if (run !== mineNow) return;
+        String(text).split(/(\n+)/).forEach((part) => {
+          if (part.startsWith('\n')) line = null; else if (part) put(line = line || paragraph(post), part);
+        });
+        grew();
+      },
+      end(note = '') {
+        if (run !== mineNow) return;
+        run = null; finish(); showRunning();
+        post.querySelector('.rk-meta').textContent = clock(new Date());
+        const text = [...post.querySelectorAll('.rk-post-text > p')].map((p) => p.textContent).join('\n');
+        if (note) { const p = paragraph(post); p.className = 'rk-meta'; p.textContent = note; }
+        grew();
+        tell([`${by}: ${text}`, note].filter(Boolean).join('\n'));
+      },
+    };
+    showRunning(since); grew();
+    tell(tx('isWriting', by));
+    return mineNow;
+  }
+  function stop() { run.end(tx('stopped')); if (o.onStop) o.onStop(); }
+
+  function size() { if (CSS.supports('field-sizing', 'content')) return; field.style.height = 'auto'; field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`; if (following) toEnd(); }
+  function send() {
+    const text = field.value.trim();
+    if (run) return;
+    if (!text) { field.focus(); return; }
+    following = true; field.value = ''; size();
+    add({ by: mine(), text });
+    if (o.onSend) o.onSend(text);
+  }
+  // The button is "send" and "stop" by turns, so a press counts from the moment it began: one that began before the word
+  // turned, or within timing.second-press after it or after a press that did nothing, was meant for the word before and does nothing. The time is the
+  // event's own, however late a busy page hears of it. Pointer and key are kept apart (only a pointer's click counts its
+  // clicks in detail), so a press let go elsewhere leaves nothing behind; a click that neither began, as assistive
+  // technology gives one, begins now. A key held down presses once.
+  let byPointer = null, byKey = null;
+  const pointed = (e) => { byPointer = e.timeStamp; };
+  const keyed = (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; if (e.repeat) e.preventDefault(); else byKey = e.timeStamp; };
+  const press = (e) => {
+    const began = (e.detail ? byPointer : byKey) ?? e.timeStamp, meant = began >= turned + ms('--rk-duration-second-press');
+    byPointer = byKey = null;
+    if (!meant) turned = Math.max(turned, began);      // struck on and on, the time runs from the last press
+    if (run || !meant) e.preventDefault();
+    if (run && meant) stop();
+  };
+  const submit = (e) => { e.preventDefault(); send(); };
+  const typed = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!e.repeat) send(); } };
+  const key = (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    // Held down, Escape does not go on from the answer to the sheet around it.
+    if (e.key === 'Escape' && (run || e.repeat)) { e.preventDefault(); if (run && !e.repeat) stop(); return; }
+    if (!log.contains(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const all = posts(), at = all.indexOf(document.activeElement), last = all.length - 1;
+    const to = { ArrowUp: at < 0 ? last : Math.max(0, at - 1), ArrowDown: at < 0 ? last : Math.min(last, at + 1), Home: 0, End: last }[e.key];
+    if (to === undefined || last < 0) return;
+    e.preventDefault(); all[to].focus({ preventScroll: true }); all[to].scrollIntoView({ block: 'nearest' });
+  };
+  // The log gets lower as the field grows or the on-screen keyboard comes: whoever follows still sees the end.
+  // Hiding the way back makes the list taller again: done in the observer's own frame, the browser reports a loop.
+  const inView = () => { if (!following && gap() <= 1) more.hidden = true; };
+  const resized = new ResizeObserver(() => { if (following) toEnd(); else requestAnimationFrame(inView); });
+  resized.observe(log);
+  const events = [[log, 'scroll', scrolled], [log, 'focusin', focused], [log, 'focusout', unfocused], [more, 'click', showNew], [button, 'pointerdown', pointed], [button, 'keydown', keyed], [button, 'click', press], [form, 'submit', submit], [field, 'keydown', typed], [field, 'input', size], [el, 'keydown', key]];
+  events.forEach(([target, type, fn]) => target.addEventListener(type, fn));
+  showRunning(-Infinity); toEnd();
+  return {
+    add, begin,
+    get following() { return following; },
+    destroy() {
+      if (run) run.end();
+      resized.disconnect(); more.remove(); say.remove();
+      events.forEach(([target, type, fn]) => target.removeEventListener(type, fn));
+    },
+  };
+}
+
 // Charts -----------------------------------------------------------------------------------------------------------
 // chart(el, { type, labels, series, unit, min, max, height, summary, table }): a line or bar chart in ink and grey,
 // drawn as SVG at the element's width and redrawn when it changes. series is [{ label, values }]: the first is ink
@@ -4561,6 +4957,10 @@ const finished = (anims) => Promise.all(anims.map((a) => a.finished.catch(() => 
 // A movement turned round before its end starts from where the part stands and takes only the share of its time that
 // is left of its way, duration-press at least (docs/motion.md#turning-round). share: 0 to 1 of the whole way.
 const timeFor = (d, share) => d && Math.max(ms('--rk-duration-press'), d * Math.min(1, Math.max(0, share)));
+// A finger's speed as it lets go, in px/ms, read from its last way: trailOf keeps where it was over the last MOMENTUM ms.
+const MOMENTUM = 100;
+const trailOf = (trail, t, at) => [...trail, { t, at }].filter((p) => t - p.t < MOMENTUM);
+const speedOf = (trail, t, at) => { const first = trail.find((p) => t - p.t < MOMENTUM); return !first || t === first.t ? 0 : (at - first.at) / (t - first.t); };
 // Writes where a part stands into the custom properties its leaving or returning keyframes start from.
 function standsAt(el, d, share = +getComputedStyle(el).opacity) {
   const now = getComputedStyle(el);
@@ -4575,25 +4975,51 @@ const INLINE = '.rk-appbar > *, .rk-actions > *, [data-rk-motion="inline"]';
 // reflow(scope, change, { items, size }): FLIP. Whatever change() moves or resizes among the items (scope's children
 // by default) glides from where it was to where it is, over duration-moderate. A box that changes size scales from
 // its old size and fades its content back in near the end, so text is never seen stretched: a tile resized, a grid
-// re-flowed around it. A bar control only glides: it takes its new size at once and its content stands. Resolves
-// with change()'s result once everything has settled.
+// re-flowed around it. A bar control only glides: it takes its new size at once and its content stands. What still
+// glides from an earlier call goes on from where it is seen, and undisturbed where its place stays the same
+// (docs/motion.md#turning-round), in the share of the time that is left of its way. Under reduced motion it stands at
+// once. Resolves with change()'s result once everything has settled.
+const box = (el) => el.getBoundingClientRect();
+const way = (a, b) => Math.max(...['left', 'top', 'width', 'height'].map((k) => Math.abs(a[k] - b[k])));
+const sameBox = (a, b) => way(a, b) < 0.5;
+const animationsOf = (el, id) => el.getAnimations().filter((a) => a.id === id);
+const glidesOf = (el) => animationsOf(el, 'rk-reflow');
+const contentFadesOf = (el) => [...el.children].flatMap((c) => animationsOf(c, 'rk-reflow-fade'));
+const stopGlide = (el) => [...glidesOf(el), ...contentFadesOf(el)].forEach((a) => a.cancel());
+// A run that a shorter one replaces would show again once that one is over, so it loses its frames. It runs on to its
+// own end all the same: whoever waits for it is answered then.
+function empty(a) { a.id = ''; a.effect.setKeyframes([]); }
+// The boxes of els as they are once the glides (a Map of element to its running ones) are over: a new glide replaces
+// the running one, so a place measured with that one's shift in it would be off by the shift.
+function restingBoxes(els, glides) {
+  const aim = (at) => glides.forEach((list, el) => list.forEach((a) => { a.effect.target = at(el); }));
+  aim(() => null);
+  const boxes = new Map(els.map((el) => [el, box(el)]));
+  aim((el) => el);
+  return boxes;
+}
 export function reflow(scope, change, { items = null, size = true } = {}) {
   const list = () => (items ? [...(typeof items === 'function' ? items() : items)] : [...scope.children]);
-  const before = new Map(list().filter(shown).map((el) => [el, el.getBoundingClientRect()]));
+  const els = list().filter(shown), before = new Map(els.map((el) => [el, box(el)]));
+  const glides = new Map(els.map((el) => [el, glidesOf(el)]).filter(([, running]) => running.length));
+  const bound = restingBoxes([...glides.keys()], glides);
   const out = change();
   const d = ms('--rk-duration-moderate');
-  if (!d) return Promise.resolve(out);
+  if (!d) { els.forEach(stopGlide); return Promise.resolve(out); }
   const anims = [], ease = css('--rk-ease-base');
-  for (const el of list()) {
-    const a = before.get(el);
-    if (!a || !shown(el)) continue;
-    const b = el.getBoundingClientRect();
+  for (const [el, b] of restingBoxes(list().filter((el) => before.has(el) && shown(el)), glides)) {
+    const a = before.get(el), gliding = glides.has(el);
+    if (gliding && sameBox(bound.get(el), b)) { anims.push(...glides.get(el)); continue; }
     const scale = size && !el.matches(INLINE);
     const dx = a.left - b.left, dy = a.top - b.top, sx = scale && b.width ? a.width / b.width : 1, sy = scale && b.height ? a.height / b.height : 1;
     const resized = Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !resized) continue;
-    anims.push(el.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: d, easing: ease }));
-    if (resized) for (const c of el.children) anims.push(c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: d, easing: 'linear' }));
+    if (!gliding && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !resized) continue;
+    // Of the whole way, from the old resting place to the new one, not of the run broken off: a third turn is no
+    // more hurried than the first.
+    const time = gliding ? timeFor(d, way(a, b) / way(bound.get(el), b)) : d;
+    if (gliding) [...glides.get(el), ...contentFadesOf(el)].forEach(empty);
+    anims.push(el.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: time, easing: ease, id: 'rk-reflow' }));
+    if (resized) for (const c of el.children) anims.push(c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: time, easing: 'linear', id: 'rk-reflow-fade' }));
   }
   return finished(anims).then(() => out);
 }
@@ -4637,7 +5063,7 @@ export async function presence(scope, { items = () => [...scope.children], show 
   const run = { finish() { waiting.forEach((a) => a.finish()); waiting = []; if (done) return; done = true; leaving.forEach((a) => a && a.cancel()); apply(); } };
   presenceRuns.set(scope, run);
   if (!going.length && !coming.length) { done = true; return; }
-  if (!ms('--rk-duration-short') || going.length + coming.length > 60) { run.finish(); return; }
+  if (!ms('--rk-duration-short') || going.length + coming.length > 60) { all.forEach(stopGlide); run.finish(); return; }
   leaving = await Promise.all(going.map(leave));
   if (done) return;
   done = true;
@@ -4672,11 +5098,11 @@ function greet(tile, anims) {
     }
   });
 }
-// indicate(control, content): a short indicator (a volume or a brightness being set) stands in place of a control:
-// the control turns away as a live tile does for a new status, and the indicator turns in; timing.level after the
-// last call it turns back. A call while it stands changes it in place: a reading that keeps changing is no news. The
-// control's own children are hidden meanwhile, and data-rk-indicating is on it. The words to hear go through a live
-// region, not through this.
+// indicate(control, content): a short indicator (a volume or a brightness being set) stands in place of a control: what
+// the control says peeks away as a live tile's words do for a new status, and the indicator rises; timing.level after
+// the last call it comes back the same way. A call while it stands changes it in place: a reading that keeps changing
+// is no news. The control's own children are hidden meanwhile, and data-rk-indicating is on it. The words to hear go
+// through a live region, not through this.
 const indicating = new WeakMap();
 export function indicate(control, content) {
   let s = indicating.get(control);
@@ -4702,39 +5128,33 @@ export function indicate(control, content) {
   s.timer = setTimeout(back, ms('--rk-duration-level'));
 }
 // tileUpdate(tile, change, { kind }): a live tile has news. 'peek' (a new number or line): the new content rises
-// from peek-travel of its height below while the old one leaves upwards by as much, over duration-moderate. 'flip' (a
-// new status): the tile turns flip-angle away around its horizontal axis, changes, and turns back. What peeks is the
-// tile's .rk-stat, or the part a page marks data-rk-peek (a count in an app-bar control). A continuous reading
-// (frames a second) is no news: it updates in place. Inside a live region (live()) the change already waits while the
-// region is held. News on several tiles at once comes one after another (greet).
+// from peek-travel of its height below while the old one leaves upwards by as much, over duration-moderate. What peeks
+// is the tile's .rk-stat, or the part a page marks data-rk-peek (a count in an app-bar control). 'flip' (a new status):
+// everything the tile says peeks together, while its fill changes as a state does. A continuous reading (frames a
+// second) is no news: it updates in place. Inside a live region (live()) the change already waits while the region is
+// held. News on several tiles at once comes one after another (greet).
 export function tileUpdate(tile, change, { kind = 'peek' } = {}) {
   const d = ms('--rk-duration-moderate');
   if (!d || !shown(tile)) { change(); return Promise.resolve(); }
-  if (kind === 'flip') {
-    const p = num('--rk-turnstile-perspective') || 800, turn = num('--rk-flip-angle');
-    const a = tile.animate([{ transform: `perspective(${p}px) rotateX(0deg)` }, { transform: `perspective(${p}px) rotateX(${-turn}deg)` }], { duration: d / 2, easing: css('--rk-ease-out'), fill: 'forwards' });
-    greet(tile, [a]);
-    return a.finished.catch(() => {}).then(() => {
-      change();
-      a.cancel();
-      return tile.animate([{ transform: `perspective(${p}px) rotateX(${turn}deg)` }, { transform: `perspective(${p}px) rotateX(0deg)` }], { duration: d / 2, easing: css('--rk-ease-in') }).finished.catch(() => {});
-    });
-  }
-  const target = tile.querySelector('.rk-stat, [data-rk-peek]') || tile;
-  const was = target.textContent;
+  const whole = kind === 'flip', target = (!whole && tile.querySelector('.rk-stat, [data-rk-peek]')) || tile, was = target.textContent;
+  const old = (el) => el.matches('[aria-hidden][inert]');
   const ghost = target.cloneNode(true);
   const tr = tile.getBoundingClientRect(), r = target.getBoundingClientRect();
   change();
-  if (target.textContent === was || target === tile) return Promise.resolve();
-  ghost.setAttribute('aria-hidden', 'true'); ghost.removeAttribute('id'); ghost.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
-  ghost.style.cssText = `position:absolute;left:${r.left - tr.left}px;top:${r.top - tr.top}px;width:${r.width}px;margin:0;pointer-events:none`;
+  const rising = whole ? [...tile.children].filter((el) => !el.hidden && !old(el)) : [target];
+  if (whole ? !rising.length : target.textContent === was || target === tile) return Promise.resolve();
+  ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+  [...ghost.children].filter(old).forEach((x) => x.remove());
+  // Ids and names stay with the originals: a second checked radio button of a group would clear the first.
+  for (const x of [ghost, ...ghost.querySelectorAll('[id], [name]')]) { x.removeAttribute('id'); x.removeAttribute('name'); }
+  ghost.style.cssText = `position:absolute;left:${r.left - tr.left}px;top:${r.top - tr.top}px;width:${r.width}px;margin:0;pointer-events:none${whole ? `;height:${r.height}px;box-sizing:border-box;background:none;animation:none` : ''}`;
   tile.appendChild(ghost);
   tile.style.overflow = 'hidden';                                                    // the old number leaves through the edge
-  const travel = num('--rk-peek-travel') * 100;
+  const travel = num('--rk-peek-travel') * 100, below = whole ? `${travel / 100 * r.height}px` : `${travel}%`;
   const out = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${-travel}%)` }], { duration: d * 0.6, easing: css('--rk-ease-out'), fill: 'forwards' });
-  const inn = target.animate([{ opacity: 0, transform: `translateY(${travel}%)` }, { opacity: 1, transform: 'none' }], { duration: d * 0.8, delay: d * 0.2, easing: css('--rk-ease-in'), fill: 'backwards' });
-  greet(tile, [out, inn]);
-  return finished([out, inn]).then(() => { ghost.remove(); if (!tile.querySelector('.rk-stat[aria-hidden]')) tile.style.overflow = ''; });
+  const inn = rising.map((el) => el.animate([{ opacity: 0, transform: `translateY(${below})` }, { opacity: 1, transform: 'none' }], { duration: d * 0.8, delay: d * 0.2, easing: css('--rk-ease-in'), fill: 'backwards' }));
+  greet(tile, [out, ...inn]);
+  return finished([out, ...inn]).then(() => { ghost.remove(); if (![...tile.children].some(old)) tile.style.overflow = ''; });
 }
 // roll(el, text): a clock's or a countdown's figures change: only the characters that changed roll, as news peeks. The
 // element's text is the new one from the first frame, whole, for whoever reads it.
@@ -5029,10 +5449,11 @@ function noPicture(img) { if (img.matches && img.matches('img.rk-row-pic') && im
 const onPictureError = (e) => noPicture(e.target);
 
 // Scrolling (docs/motion.md#scrolling) --------------------------------------------------------------------------------
-// elastic(root): while someone scrolls a box fast, the gaps between its items stretch, more the farther they are from
-// the middle of the view; wheeled on at its end, its content gives and comes back. Only a scroll by wheel or touch
-// answers, not one by script. The scroll itself stays the browser's: the answer is a `translate` over it, taken away
-// at rest, when nothing runs. Where the platform answers a finger at the end itself (a bounce, a stretch), that stands.
+// elastic(root): while someone scrolls a box fast, what the hand pushes ahead of it stays as close as at rest, and the
+// gaps behind the hand stretch; the item under it stays under it. Wheeled on at its end, the content gives and comes
+// back. Only a scroll by wheel or touch answers, not one by script. The scroll itself stays the browser's: the answer is
+// a `translate` over it, taken away at rest, when nothing runs. Where the platform answers a finger at the end itself (a
+// bounce, a stretch), that stands.
 const ITEMS = '.rk-rows > *, .rk-tiles > *, tbody > tr, .rk-virtual-row';
 // What moves apart: sideways the box's own parts (a panorama's sections), down it every item and whatever stands between
 // the items (a heading), or an item would slide over it. What sticks stays.
@@ -5043,81 +5464,149 @@ function itemsOf(box, axis) {
 }
 function elasticBox(box) {
   const way = (axis) => (axis === 'x' ? box.scrollLeft : box.scrollTop), room = (axis) => (axis === 'x' ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight);
-  let axis = 'y', items = null, pitch = 1, raf = 0, last = 0, at = 0, asked = 0, gap = 0, over = 0, give = 0;
+  const length = () => (axis === 'x' ? box.clientWidth : box.clientHeight), within = (v, low, high) => Math.max(low, Math.min(high, v));
+  let axis = 'y', items = null, pitch = 1, raf = 0, last = 0, at = 0, asked = 0, over = 0, give = 0;
+  // The gap has a sign: scrolled on, what follows comes from the end and stretches there; scrolled back, from the start.
+  // A turn passes through nought, so the side changes without a jump.
+  let gap = 0;
+  // Where the hand is: a finger holds a point of the content; a pointer, and a finger once lifted, a point of the view.
+  let hand = 0, held = false;
+  // What was stretched when the hand came down elsewhere goes back on its own, by this share of each item's `was`.
+  let left = 0;
+  // Where the box can be at rest. The items moved out at its end lengthen what the browser lets it scroll.
+  let first = 0, end = 0;
+  const place = () => within(way(axis), first, end), anchor = () => within(hand + (held ? 0 : way(axis)), way(axis), way(axis) + length());
   const settle = () => { if (items) items.forEach(({ el }) => { el.style.translate = ''; }); };
   // Where each item's middle lies in the content, measured as a scroll begins and when the items are new. The pitch is
-  // the farthest two neighbours' middles can lie apart: all items share it, so no gap grows by more than the token and
+  // the farthest two neighbours' edges can lie apart: all items share it, so no gap grows by more than the token and
   // none closes, however unequal they are.
   const measure = () => {
     settle();
-    const b = box.getBoundingClientRect();
+    const b = box.getBoundingClientRect(), before = left > 0.001 ? items : null, back = axis === 'x' && getComputedStyle(box).direction === 'rtl';
+    first = back ? -room(axis) : 0; end = back ? 0 : room(axis);
     items = itemsOf(box, axis).map((el) => {
       const r = el.getBoundingClientRect(), half = (axis === 'x' ? r.width : r.height) / 2;
-      return { el, half, mid: half + (axis === 'x' ? r.left - b.left + box.scrollLeft : r.top - b.top + box.scrollTop) };
+      return { el, half, mid: half + (axis === 'x' ? r.left - b.left + box.scrollLeft : r.top - b.top + box.scrollTop), was: 0 };
     });
+    // An item made anew goes on from where the nearest one before it stood: both are walked once, in the order they lie.
+    if (before && before.length) {
+      const along = (list) => [...list].sort((a, b) => a.mid - b.mid), old = along(before);
+      let i = 0;
+      for (const it of along(items)) {
+        while (i + 1 < old.length && Math.abs(old[i + 1].mid - it.mid) <= Math.abs(old[i].mid - it.mid)) i += 1;
+        it.was = old[i].was;
+      }
+    }
     const apart = items.slice(1).map((it, i) => Math.abs(it.mid - items[i].mid) - it.half - items[i].half);
     pitch = apart.length ? Math.max(1, 2 * Math.max(...items.map((it) => it.half)) + Math.max(0, ...apart)) : Infinity;
   };
+  // What shows now goes back on its own from here, and the gaps open anew.
+  const keep = () => { const from = anchor(), now = way(axis); for (const it of items) it.was = moved(it, from, now); left = 1; gap = 0; };
+  // Content that grew during the scroll (a picture that loaded, an item that opened) has moved the end on: seen there. The
+  // items stood close at the old end, and it is from there that they stretch towards the new one.
+  const grown = () => { if (Math.abs(way(axis)) >= end - first - 1 && room(axis) > end - first + 1) { keep(); measure(); } };
   // A list that makes its rows anew as it scrolls (virtual()) puts them in after this frame's answer: they get theirs
   // before they are painted.
   const news = new MutationObserver((list) => {
     if (!list.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && n.matches(ITEMS)))) return;
     measure(); lay();
   });
-  const rest = () => { cancelAnimationFrame(raf); raf = 0; news.disconnect(); settle(); items = null; gap = 0; over = 0; give = 0; };
+  const rest = () => { cancelAnimationFrame(raf); raf = 0; news.disconnect(); settle(); items = null; gap = 0; left = 0; over = 0; give = 0; };
+  // How far an item stands from its place: nought up to the hand, then farther with every item that follows. Never by
+  // more than there is still to scroll, so the last item arrives where it rests. The place of the box is read once for all
+  // items: read between two of them, it would lay the page out anew for each.
+  const moved = ({ mid, half, was }, from, now) => {
+    const behind = gap > 0 ? Math.max(0, mid - half - from) : Math.max(0, from - mid - half);
+    return within((behind / pitch) * gap + was * left, Math.min(0, first - now), Math.max(0, end - now));
+  };
   const lay = () => {
-    const view = axis === 'x' ? box.clientWidth : box.clientHeight, middle = way(axis) + view / 2;
-    for (const { el, mid, half } of items) {
-      const off = mid - middle;
-      if (Math.abs(off) - half > view) { if (el.style.translate) el.style.translate = ''; continue; }
-      const by = (off / pitch) * gap - give;
+    const view = length(), now = way(axis), middle = now + view / 2, from = anchor();
+    for (const it of items) {
+      const { el, mid, half } = it;
+      if (Math.abs(mid - middle) - half > view) { if (el.style.translate) el.style.translate = ''; continue; }
+      const by = moved(it, from, now) - give;
       el.style.translate = axis === 'x' ? `${by.toFixed(2)}px` : `0 ${by.toFixed(2)}px`;
     }
   };
   const frame = (now) => {
-    const dt = Math.max(1, now - last), speed = Math.abs(way(axis) - at) / dt, near = 1 - Math.exp(-dt / num('--rk-scroll-settle'));
-    last = now; at = way(axis);
-    gap += (Math.min(1, speed / num('--rk-scroll-speed')) * px('--rk-scroll-gap') - gap) * near;
+    grown();
+    const dt = Math.max(1, now - last), speed = (place() - at) / dt, near = 1 - Math.exp(-dt / num('--rk-scroll-settle'));
+    last = now; at = place();
+    left *= 1 - near;
+    gap += (within(speed / num('--rk-scroll-speed'), -1, 1) * px('--rk-scroll-gap') - gap) * near;
     give += (Math.sign(over) * px('--rk-scroll-give') * (1 - Math.exp(-Math.abs(over) / num('--rk-scroll-settle'))) - give) * near;
     over *= 1 - near;
     // The browser scrolls a frame or more after it was asked to: only then does standing still mean rest.
-    if (now - asked > num('--rk-scroll-settle') && speed < 0.01 && gap < 0.05 && Math.abs(give) < 0.05) { rest(); return; }
+    if (now - asked > num('--rk-scroll-settle') && Math.abs(speed) < 0.01 && Math.abs(gap) < 0.05 && left < 0.001 && Math.abs(give) < 0.05) { rest(); return; }
     lay();
     raf = requestAnimationFrame(frame);
   };
+  // The hand is at another point of the view: what is stretched goes back, and the gaps open anew from there. A finger
+  // takes hold of the item it finds where it shows, so that item's place becomes the one it rests in.
+  const grip = (point, finger) => {
+    const b = box.getBoundingClientRect(), to = axis === 'x' ? point.clientX - b.left : point.clientY - b.top;
+    if (!finger && !held && Math.abs(to - hand) < 1) return;
+    if (items && items.length) {
+      keep();
+      if (finger) {
+        const old = way(axis), off = items.map((it) => Math.abs(it.mid + it.was - give - old - to) - it.half);
+        box.scrollTo({ [axis === 'x' ? 'left' : 'top']: old - items[off.indexOf(Math.min(...off))].was, behavior: 'instant' });
+        const by = old - way(axis); at = place();
+        for (const it of items) it.was -= by;
+      }
+    }
+    held = finger; hand = finger ? to + way(axis) : to;
+    if (items && finger) lay();
+  };
   return {
     rest,
-    // By how much someone scrolls on; past the end of the box it gives.
-    scrolled(along, delta) {
+    // A finger comes down on what is still moving, and is lifted.
+    caught(point) { held = false; if (raf) grip(point, true); },
+    lifted() { if (held) { hand = anchor() - way(axis); held = false; } },
+    // By how much someone scrolls on, and where the hand is; past the end of the box it gives.
+    scrolled(along, delta, point, finger) {
       if (!ms('--rk-duration-short')) return;
-      if (along !== axis) { rest(); axis = along; }
-      if (!raf) { measure(); news.observe(box, { childList: true, subtree: true }); at = way(axis); last = performance.now(); raf = requestAnimationFrame(frame); }
+      if (along !== axis) { rest(); axis = along; held = false; }
+      if (!finger || !held) grip(point, finger);
+      if (!raf) { measure(); news.observe(box, { childList: true, subtree: true }); at = place(); last = performance.now(); raf = requestAnimationFrame(frame); }
       asked = performance.now();
-      const pos = Math.abs(way(axis));
-      if (delta > 0 ? pos >= room(axis) - 1 : pos <= 1) over += delta;
+      if (delta > 0 ? way(axis) >= end - 1 : way(axis) <= first + 1) over += delta;
     },
   };
 }
 export function elastic(root = document) {
   const boxes = new Map();
   const scrolls = (el, axis) => { const s = getComputedStyle(el); return axis === 'x' ? el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(s.overflowX) : el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(s.overflowY); };
-  const boxAt = (target, axis) => { for (let n = target; n && n !== document.body && n.nodeType === 1; n = n.parentElement) if (scrolls(n, axis)) return n; return null; };
-  const answer = (target, dx, dy) => {
-    let axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y', el = boxAt(target, axis);
-    if (!el && axis === 'y') { axis = 'x'; el = boxAt(target, axis); }                      // the wheel over a panorama
+  const above = (target) => { const path = []; for (let n = target; n && n !== document.body && n.nodeType === 1; n = n.parentElement) path.push(n); return path; };
+  const answer = (path, dx, dy, point, finger) => {
+    const boxAt = (axis) => path.find((n) => scrolls(n, axis));
+    let axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y', el = boxAt(axis);
+    if (!el && axis === 'y') { axis = 'x'; el = boxAt(axis); }                              // the wheel over a panorama
     if (!el) return;
     if (!boxes.has(el)) boxes.set(el, elasticBox(el));
-    boxes.get(el).scrolled(axis, dx || dy);
+    boxes.get(el).scrolled(axis, dx || dy, point, finger);
   };
   const unit = (e) => (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-  const wheel = (e) => { if (!e.ctrlKey) answer(e.target, (e.shiftKey ? e.deltaY : e.deltaX) * unit(e), e.shiftKey ? 0 : e.deltaY * unit(e)); };
+  const wheel = (e) => { if (!e.ctrlKey) answer(above(e.target), (e.shiftKey ? e.deltaY : e.deltaX) * unit(e), e.shiftKey ? 0 : e.deltaY * unit(e), e, false); };
+  // A finger's events go to what it came down on, also once a list that makes its rows anew has taken that row away: so
+  // they are heard there, and the boxes around it are those of the moment it came down.
   let touch = null;
-  const down = (e) => { touch = e.touches.length === 1 ? e.touches[0] : null; };
-  const move = (e) => { const t = e.touches[0]; if (touch) answer(e.target, touch.clientX - t.clientX, touch.clientY - t.clientY); touch = t; };
-  root.addEventListener('wheel', wheel, { passive: true }); root.addEventListener('touchstart', down, { passive: true }); root.addEventListener('touchmove', move, { passive: true });
+  const pressed = new Map(), finger = { touchmove: (e) => { if (!root.contains(e.target)) move(e); }, touchend: (e) => up(e), touchcancel: (e) => up(e) };
+  const down = (e) => {
+    pressed.set(e.target, above(e.target)); for (const [type, hear] of Object.entries(finger)) e.target.addEventListener(type, hear, { passive: true });
+    touch = e.touches.length === 1 ? e.touches[0] : null;
+    if (touch) boxes.forEach((b, el) => { if (pressed.get(e.target).includes(el)) b.caught(touch); });
+  };
+  const move = (e) => { const t = e.touches[0]; if (touch && touch.identifier === t.identifier) answer(pressed.get(t.target) || [], touch.clientX - t.clientX, touch.clientY - t.clientY, touch, true); touch = t; };
+  // What draws a surface along with the finger (sheet()) says so further up, by preventing the scroll: a finger is told of
+  // once all have heard it. One whose row is gone reaches nobody further up.
+  const passed = (e) => { if (e.defaultPrevented) touch = e.touches[0]; else move(e); };
+  const off = () => { pressed.forEach((_, el) => { for (const [type, hear] of Object.entries(finger)) el.removeEventListener(type, hear); }); pressed.clear(); };
+  const up = (e) => { if (!e.touches.length) { off(); boxes.forEach((b) => b.lifted()); } };
+  root.addEventListener('wheel', wheel, { passive: true }); root.addEventListener('touchstart', down, { passive: true }); root.addEventListener('touchmove', passed, { passive: true });
   return {
     destroy() {
-      root.removeEventListener('wheel', wheel); root.removeEventListener('touchstart', down); root.removeEventListener('touchmove', move);
+      root.removeEventListener('wheel', wheel); root.removeEventListener('touchstart', down); root.removeEventListener('touchmove', passed); off();
       boxes.forEach((b) => b.rest()); boxes.clear();
     },
   };
@@ -5128,7 +5617,7 @@ export function elastic(root = document) {
 // eye follows it; between groups, while a key is held, and where no key led there, it is simply there. The control has
 // focus from the first frame, so Enter acts on it at once: only the ring's picture is on its way. Where Tab brings a
 // control in from outside the view, the scroller glides there over duration-short instead, and the ring comes with it.
-const RING_GROUPS = '[role=menu], [role=tablist], [role=radiogroup], [role=toolbar], [role=listbox], [role=tree], [role=grid], .rk-tiles, .rk-rows, .rk-pivot, .rk-appbar, .rk-actions, tbody';
+const RING_GROUPS = '[role=menu], [role=tablist], [role=radiogroup], [role=toolbar], [role=listbox], [role=tree], [role=grid], .rk-tiles, .rk-rows, .rk-folds, .rk-pivot, .rk-appbar, .rk-actions, tbody';
 export function ringTravels(root = document) {
   let pressed = false, tab = false, last = null, ring = null, byKey = false, gone = false, left = null;
   // The ring is the keyboard's: a press of the pointer takes it away (data-rk-pointer, read by the stylesheet) until a key
@@ -5136,10 +5625,11 @@ export function ringTravels(root = document) {
   // The attribute is the page's, so the hands are heard on the document, whatever the root. A key pressed in a frame or in
   // the browser's own bar is not heard at all: once the window has lost the focus, focus that comes without a press counts
   // as a key's, unless the window only gives it back to what had it, as it does just before a click that returns to the page.
+  // The key that left the window is no key of the page's: it is forgotten there, or its own shortcut would bring the ring back.
   const page = document.documentElement, shows = () => page.removeAttribute('data-rk-pointer');
   const hides = () => { byKey = gone = false; land(); page.setAttribute('data-rk-pointer', ''); };
   const keyed = (e) => { byKey = true; if (/^(Tab|Arrow|Home|End|Page)/.test(e.key)) shows(); }, led = (e) => { if (byKey || (gone && e.target !== left)) shows(); gone = false; };
-  const away = () => { gone = true; left = document.activeElement; };
+  const away = () => { gone = true; byKey = false; left = document.activeElement; };
   // The box that shows a control's ring: its own, or that of the label or the track it stands in for.
   const ringed = (el) => [el, el.closest('label'), el.nextElementSibling, el.firstElementChild].find((b) => { if (!b) return false; const s = getComputedStyle(b); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0; });
   const land = () => { if (!ring) return; ring.to.removeAttribute('data-rk-ringless'); ring.el.remove(); ring = null; };
@@ -5163,12 +5653,12 @@ export function ringTravels(root = document) {
   // event has told of yet is not taken for the focus's own: put the box back there and glide.
   const stood = new Map(), prune = () => { for (const n of stood.keys()) if (!n.isConnected) stood.delete(n); };
   const scrolled = (e) => { const n = e.target === document ? document.scrollingElement : e.target; if (!n) return; if (!stood.has(n)) prune(); stood.set(n, n.scrollTop); };
-  const gliding = new Set(), stop = () => { gliding.forEach((n) => cancelAnimationFrame(n._rkRaf)); gliding.clear(); };
+  const gliding = new Set(), stop = () => { gliding.forEach(haltScroll); gliding.clear(); };
   // True once the browser has moved the box from where it stood; a glide under way gives way to it.
   const moved = (n, before, smooth) => {
     const to = n.scrollTop;
     if (Math.abs(to - before) < 1 || getComputedStyle(n).scrollBehavior === 'smooth') return false;
-    cancelAnimationFrame(n._rkRaf); gliding.delete(n); land();
+    haltScroll(n); gliding.delete(n); land();
     if (!smooth) return true;
     n.scrollTo({ top: before, behavior: 'instant' }); gliding.add(n);
     animateScroll(n, to, ms('--rk-duration-short'), bezier('--rk-ease-base'), 'top');
@@ -5178,7 +5668,7 @@ export function ringTravels(root = document) {
     const boxes = [];
     for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1) boxes.push([n, stood.get(n) ?? 0]);
     const late = boxes.filter(([n, before]) => !moved(n, before, smooth));
-    late.forEach(([n]) => { if (gliding.delete(n)) cancelAnimationFrame(n._rkRaf); });     // where the browser has not scrolled, the control is in view, or it scrolls later: the glide to the last one would take it out again
+    late.forEach(([n]) => { if (gliding.delete(n)) haltScroll(n); });     // where the browser has not scrolled, the control is in view, or it scrolls later: the glide to the last one would take it out again
     if (smooth) requestAnimationFrame(() => late.forEach(([n, before]) => moved(n, before, smooth)));     // a browser that scrolls after it tells of the focus
   };
   const standNow = () => { prune(); for (let n = document.activeElement; n; n = n.parentElement) stood.set(n, 0); for (const n of stood.keys()) stood.set(n, n.scrollTop); };
@@ -5204,7 +5694,7 @@ export function start({ root = document, restore = true, locale: tag = '', strin
   if (focusFallback) fallbackFocus = focusFallback;
   if (words) setStrings(words);
   if (restore) prefs.restore();
-  const parts = [press(root)];
+  const parts = [press(root), folds(root)];
   root.querySelectorAll('dialog.rk-sheet').forEach((d) => parts.push(sheet(d)));
   root.querySelectorAll('.rk-stepper').forEach((s) => parts.push(stepper(s)));
   root.querySelectorAll('.rk-tiles').forEach((g) => { if (!g.hasAttribute('data-rk-select') && g.querySelector(OPENS)) parts.push(grid(g)); });
