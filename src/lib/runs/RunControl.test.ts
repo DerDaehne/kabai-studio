@@ -175,3 +175,9 @@ it('shows message and hint of a refused start at the start form', () => {
 	expect(text(html({ form }))).toContain('Die Nachricht. Der Ausweg.');
 	expect(text(html({ form: { ...form, action: 'move' } }))).not.toContain('Die Nachricht.');
 });
+
+it('offers to view the run in the way instead of starting a second one', () => {
+	const body = html({ start: { ...profiles, openRun: 7 } });
+	expect(body).not.toContain('?/start');
+	expect(body).toMatch(/<a[^>]*href="\?run=7&amp;facet=spur"[^>]*>ansehen/);
+});

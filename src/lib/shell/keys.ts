@@ -49,6 +49,7 @@ const keymapTable = {
 	answerOwn: { group: 'keys.group.decide', keys: [['i']], label: 'keys.answerOwn' },
 	later: { group: 'keys.group.decide', keys: [['s']], label: 'keys.later' },
 	start: { group: 'keys.group.decide', keys: [['s']], label: 'keys.start' },
+	view: { group: 'keys.group.decide', keys: [['s']], label: 'keys.view' },
 	accept: { group: 'keys.group.decide', keys: [['a']], label: 'keys.accept' },
 	giveBack: { group: 'keys.group.decide', keys: [['r']], label: 'keys.giveBack' },
 	undo: { group: 'keys.group.decide', keys: [['u']], label: 'keys.undo', counted: true },

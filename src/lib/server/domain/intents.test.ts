@@ -53,6 +53,84 @@ function caught(fn: () => unknown): DomainError {
 	throw new Error('expected a DomainError');
 }
 
+describe('the run in the way of a start', () => {
+	const inTheWay = (s: ReturnType<typeof setup>, ticketId: number) =>
+		(
+			s.db
+				.prepare(
+					`SELECT ${runs.RUN_IN_THE_WAY} AS id FROM tickets t JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
+				)
+				.get(ticketId) as { id: number | null }
+		).id;
+
+	const situations = {
+		'no run': () => null,
+		'a queued run': (s, ticketId, runId) => runId,
+		'a running run': (s, ticketId, runId) => {
+			runs.startRun(s.db, user, runId);
+			return runId;
+		},
+		'a run waiting for an approval': (s, ticketId, runId) => {
+			runs.startRun(s.db, user, runId);
+			runs.setRunState(s.db, user, runId, 'waiting_approval');
+			return runId;
+		},
+		'a run halted by the human': (s, ticketId, runId) => {
+			runs.startRun(s.db, user, runId);
+			pauseRun(s.db, user, runId);
+			return runId;
+		},
+		'a run paused on a question': (s, ticketId, runId) => {
+			runs.startRun(s.db, user, runId);
+			requestHuman(s.db, { kind: 'agent', runId }, ticketId, { question: 'Ja?' });
+			runs.finishRun(s.db, user, runId, { state: 'paused' });
+			return runId;
+		},
+		'a finished run': (s, ticketId, runId) => {
+			runs.startRun(s.db, user, runId);
+			runs.finishRun(s.db, user, runId, { state: 'succeeded' });
+			return null;
+		}
+	} satisfies Record<
+		string,
+		(s: ReturnType<typeof setup>, ticketId: number, runId: number) => number | null
+	>;
+
+	it.each(Object.entries(situations))(
+		'agrees with what the server does with a second start after %s',
+		(name, arrange) => {
+			const s = setup();
+			const profileId = s.profile('Lokal');
+			const id = s.ticket('implement');
+			const runId =
+				name === 'no run' ? 0 : runs.createRun(s.db, user, { ticketId: id, profileId }).id;
+			const expected = arrange(s, id, runId);
+
+			expect(inTheWay(s, id)).toBe(expected);
+			if (expected === null) {
+				expect(startTicket(s.db, user, id, profileId).runId).toBeGreaterThan(runId);
+				return;
+			}
+			expect(['run_pending', 'open_question']).toContain(
+				caught(() => startTicket(s.db, user, id, profileId)).code
+			);
+		}
+	);
+
+	it('is none for a halted run of a ticket back in the backlog, which a start leaves behind', () => {
+		const s = setup();
+		const profileId = s.profile('Lokal');
+		const id = s.ticket('implement');
+		const runId = runs.createRun(s.db, user, { ticketId: id, profileId }).id;
+		runs.startRun(s.db, user, runId);
+		pauseRun(s.db, user, runId);
+		board.moveTicket(s.db, user, id, s.columnOf('backlog'));
+
+		expect(inTheWay(s, id)).toBeNull();
+		expect(startTicket(s.db, user, id, profileId).runId).toBeGreaterThan(runId);
+	});
+});
+
 describe('startTicket („los“)', () => {
 	it.each([
 		['software', 'refine'],

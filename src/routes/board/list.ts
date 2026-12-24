@@ -38,6 +38,8 @@ export type BoardTicket = {
 	next: PlannedWorker[] | null;
 	/** The ticket's newest run. */
 	run: { state: RunTraceState; profile: string | null } | null;
+	/** The run in the way of a „Starten“: the server would refuse a second one. */
+	openRun: number | null;
 	updatedAt: string;
 };
 
@@ -135,14 +137,15 @@ export function sideJump(starts: number[], index: number, forward: boolean, coun
 	return target === groupStart ? index : target;
 }
 
-export const canStart = ({ column }: Pick<BoardTicket, 'column'>) =>
+type Startable = Pick<BoardTicket, 'column' | 'openRun'>;
+const inStartColumn = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'open' || column.phase === 'work';
+export const canStart = (ticket: Startable) => inStartColumn(ticket) && ticket.openRun === null;
+/** The run that stands where „Starten“ would, to be looked at instead. */
+export const runToView = (ticket: Startable) => (inStartColumn(ticket) ? ticket.openRun : null);
 /** Whether the row itself says who its start puts to work: it has a start button and somebody to name. */
-export const showsStartLine = ({ column, reason, run, next }: BoardTicket) =>
-	canStart({ column }) &&
-	reason.kind !== 'question' &&
-	!['queued', 'running', 'waiting_approval'].includes(run?.state ?? '') &&
-	Boolean(next?.length);
+export const showsStartLine = (ticket: BoardTicket) =>
+	canStart(ticket) && ticket.reason.kind !== 'question' && Boolean(ticket.next?.length);
 export const canAccept = ({ column }: BoardTicket) => column.phase === 'acceptance';
 export const canGiveBack = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'acceptance' || column.phase === 'done';

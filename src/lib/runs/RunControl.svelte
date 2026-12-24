@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { t } from '#lib/i18n/t.ts';
 	import { pauseRun, resumeRun } from '#lib/shell/halt.ts';
 	import { bindKeys, readKey } from '#lib/shell/router.svelte.ts';
@@ -9,6 +9,7 @@
 	import { showOutcome, startsHeld } from '#lib/start-hold.ts';
 	import { runStateOf } from '#lib/trace/RunTrace.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -23,6 +24,7 @@
 		isStoppable,
 		originText,
 		runCommands,
+		runViewHref,
 		stopTarget,
 		usageText,
 		type RunStart,
@@ -87,11 +89,17 @@
 
 	$effect(() =>
 		bindCommands([
-			...runCommands(start.profiles, profileId, startWith),
+			...runCommands(start.profiles, profileId, startWith, start.openRun),
 			...haltCommands(runs, selected, { pause: askToPause, resume: (tab) => resumeRun(tab.id) })
 		])
 	);
-	$effect(() => bindKeys({ stopRun: target ? () => (stopping = target) : undefined }));
+	$effect(() => {
+		const viewed = start.openRun;
+		return bindKeys({
+			stopRun: target ? () => (stopping = target) : undefined,
+			view: viewed ? () => void goto(runViewHref(viewed)) : undefined
+		});
+	});
 
 	// The router stays out of open dialogs, so each confirmation takes its y itself — with Alt when single keys are off.
 	function confirmWithY(event: KeyboardEvent) {
@@ -121,7 +129,11 @@
 {/snippet}
 
 <section class="runs" aria-label={t('runs.region')}>
-	{#if start.profiles.length}
+	{#if start.openRun}
+		<div class="rk-actions">
+			<a class="rk-btn" href={runViewHref(start.openRun)}>{t('runs.view')} <Kbd key="s" /></a>
+		</div>
+	{:else if start.profiles.length}
 		<form
 			class="start"
 			method="POST"

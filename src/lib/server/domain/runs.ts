@@ -792,6 +792,13 @@ const stillOpen = (alias: string) =>
 	`(${alias}.state IN ('queued', 'running', 'waiting_approval') OR (${awaitsResume(alias)})
 		OR (${alias}.state = 'paused' AND EXISTS (SELECT 1 FROM questions q WHERE q.run_id = ${alias}.id AND ${OPEN_QUESTION})))`;
 
+/**
+ * The newest run a „Starten“ would be refused for, as a column of a query over tickets `t` and their columns `c`.
+ * A start from the backlog drops halted runs, so those are not in its way there.
+ */
+export const RUN_IN_THE_WAY = `(SELECT r.id FROM runs r WHERE r.ticket_id = t.id AND ${stillOpen('r')}
+	AND NOT (r.state = 'paused' AND r.halted = 1 AND c.phase = 'open') ORDER BY r.id DESC LIMIT 1)`;
+
 export function openRunsOfProfile(db: DatabaseSync, profileId: number): number[] {
 	return db
 		.prepare(

@@ -168,6 +168,17 @@ describe('runCommands', () => {
 		}
 	);
 
+	it('offers the run in the way instead of a start, found by :starten too', () => {
+		const commands = runCommands(profiles, 2, vi.fn(), 7);
+		expect(commands).toHaveLength(1);
+		for (const typed of ['ansehen', 'starten', 'run'])
+			expect(suggest(':', typed, { commands, view: [], tickets: [] })[0]).toMatchObject({
+				label: ':ansehen',
+				detail: 'Durchlauf 7 ansehen',
+				href: '?run=7&facet=spur'
+			});
+	});
+
 	it('leads to the profile settings while there is no profile', () => {
 		expect(runCommands([], undefined, vi.fn())).toEqual([
 			{

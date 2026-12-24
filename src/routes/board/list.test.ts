@@ -11,7 +11,10 @@ import {
 	sideJump,
 	stepped,
 	type BoardColumn,
-	type BoardTicket
+	type BoardTicket,
+	canStart,
+	runToView,
+	showsStartLine
 } from './list';
 import { translate } from '#lib/i18n/index.ts';
 
@@ -52,6 +55,7 @@ const ticket = (
 	progress: { index: 1, total: 5 },
 	next: null,
 	run: null,
+	openRun: null,
 	updatedAt
 });
 
@@ -152,5 +156,28 @@ describe('h and l', () => {
 		expect(sideJump(starts, 6, false, 2)).toBe(0);
 		expect(sideJump(starts, 6, true, 1)).toBe(6);
 		expect(sideJump(starts, 1, false, 1)).toBe(1);
+	});
+});
+
+describe('„Starten“ or „ansehen“', () => {
+	const inColumn = (at: typeof plan, openRun: number | null) => ({
+		...ticket(studio, 1, at, 'open'),
+		next: [{ id: 1, name: 'Lokal', machine: null, local: true }],
+		openRun
+	});
+
+	it('offers the start and names who it puts to work while no run is in the way', () => {
+		const free = inColumn(plan, null);
+		expect([canStart(free), showsStartLine(free), runToView(free)]).toEqual([true, true, null]);
+	});
+
+	it('offers the run instead while one is in the way', () => {
+		const taken = inColumn(plan, 7);
+		expect([canStart(taken), showsStartLine(taken), runToView(taken)]).toEqual([false, false, 7]);
+	});
+
+	it('offers neither outside the columns a start works in', () => {
+		const done = inColumn({ ...plan, phase: 'done' }, 7);
+		expect([canStart(done), runToView(done)]).toEqual([false, null]);
 	});
 });

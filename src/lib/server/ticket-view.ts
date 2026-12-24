@@ -15,7 +15,8 @@ import {
 	listProfiles,
 	waitReasons,
 	type RunState,
-	type WaitReason
+	type WaitReason,
+	RUN_IN_THE_WAY
 } from './domain/runs';
 import { limits } from './runner';
 import { ticketLage, type TicketLage } from './lagen';
@@ -247,15 +248,15 @@ export function runTabs(db: DatabaseSync, ticketId: number): RunTab[] {
 
 /** The profiles to start a run with; preselected is the one staffed for the step „Starten“ works. */
 export function runStart(db: DatabaseSync, ticketId: number): RunStart {
-	const { projectId, step } = db
+	const { projectId, step, openRun } = db
 		.prepare(
-			`SELECT t.project_id AS projectId, c.step FROM tickets t
+			`SELECT t.project_id AS projectId, c.step, ${RUN_IN_THE_WAY} AS openRun FROM tickets t
 			JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
 		)
-		.get(ticketId) as { projectId: number; step: Step };
+		.get(ticketId) as { projectId: number; step: Step; openRun: number | null };
 	const profiles: StartProfile[] = listProfiles(db).map((p) => ({ id: p.id, ...workerOf(p) }));
 	const staff = projectStaff(db, projectId);
-	return { profiles, preselected: staff.worker(step)?.id, chain: staff.chain(step) };
+	return { profiles, preselected: staff.worker(step)?.id, chain: staff.chain(step), openRun };
 }
 
 export const isRunOf = (db: DatabaseSync, ticketId: number, runId: number): boolean =>

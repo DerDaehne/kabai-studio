@@ -35,6 +35,7 @@
 		canAccept,
 		canGiveBack,
 		canStart,
+		runToView,
 		showsStartLine,
 		groupJump,
 		sideJump,
@@ -239,6 +240,12 @@
 	const goSide = (count: number, forward: boolean) =>
 		select(sideJump(groupStarts, currentIndex, forward, count));
 
+	function viewRun(row: BoardTicket) {
+		const run = runToView(row);
+		if (run === null) return undefined;
+		return () => void goto(ticketHref(row.project.code, row.number, { run, facet: 'spur' }));
+	}
+
 	function rowKeys(row: BoardTicket): KeyHandlers {
 		return {
 			move: (count, key) =>
@@ -249,6 +256,7 @@
 			open: () => void goto(ticketHref(row.project.code, row.number)),
 			shiftColumn: flow ? (_count, key) => void shift(row, key === '>') : undefined,
 			start: canStart(row) ? () => void editor.start(row) : undefined,
+			view: viewRun(row),
 			accept: canAccept(row) ? () => void editor.accept(row) : undefined,
 			giveBack: canGiveBack(row) ? () => editor.startGivingBack(row) : undefined,
 			editText: () => editor.startRenaming(row),

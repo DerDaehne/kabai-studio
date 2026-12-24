@@ -33,7 +33,15 @@ export type StartProfile = PlannedWorker;
  * The profiles a run can start with; `preselected` is the one staffed for the ticket's next step, `chain` who the
  * staffing puts to work from that step on.
  */
-export type RunStart = { profiles: StartProfile[]; preselected?: number; chain: PlannedWorker[] };
+export type RunStart = {
+	profiles: StartProfile[];
+	preselected?: number;
+	chain: PlannedWorker[];
+	/** The run in the way of a „Starten“, to be looked at instead. */
+	openRun?: number | null;
+};
+
+export const runViewHref = (runId: number) => `?run=${runId}&facet=spur`;
 
 const ORIGINS: Record<NonNullable<RunTab['resumeReason']>, MessageKey> = {
 	context_budget: 'runs.origin.contextBudget',
@@ -115,6 +123,15 @@ export function haltCommands(
 // server texts name `:starten` in every language, so the English interface finds it too
 const START_ALIASES = [':run', ':starten'];
 
+/** Takes the place of the start commands, and `:starten` still finds it. */
+const viewCommand = (runId: number): Suggestion => ({
+	id: 'run',
+	label: t('runs.command.viewName'),
+	aliases: [t('runs.command.name'), ...START_ALIASES],
+	detail: t('runs.command.view', { id: runId }),
+	href: runViewHref(runId)
+});
+
 /**
  * The ticket's start commands: `:starten` (`:start`) starts with the chosen profile, `:starten <name>` with another
  * one; the older `:run` and the German `:starten` find them too. Without any profile it leads to where one is created instead.
@@ -122,8 +139,10 @@ const START_ALIASES = [':run', ':starten'];
 export function runCommands(
 	profiles: StartProfile[],
 	chosen: number | undefined,
-	startWith: (profileId: number) => void
+	startWith: (profileId: number) => void,
+	openRun?: number | null
 ): Suggestion[] {
+	if (openRun) return [viewCommand(openRun)];
 	const command = t('runs.command.name');
 	const profile = profiles.find((p) => p.id === chosen);
 	if (!profile)

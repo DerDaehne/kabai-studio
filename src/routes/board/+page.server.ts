@@ -1,6 +1,7 @@
 import { FLOW_COOKIE } from '#lib/board-view.ts';
 import { BOARD_DEPENDENCY, LIVE_DEPENDENCY } from '#lib/live.ts';
 import { db } from '#lib/server/db.ts';
+import { RUN_IN_THE_WAY } from '#lib/server/domain/runs.ts';
 import * as board from '#lib/server/domain/board.ts';
 import type { Actor } from '#lib/server/domain/core.ts';
 import type { DomainError } from '#lib/server/domain/error.ts';
@@ -47,6 +48,7 @@ type TicketRow = {
 	epic: string | null;
 	runState: RunTraceState | null;
 	profile: string | null;
+	openRun: number | null;
 	updatedAt: string;
 };
 
@@ -59,7 +61,7 @@ const TICKETS = `
 			JOIN tickets e ON e.id = r.from_ticket_id JOIN projects ep ON ep.id = e.project_id
 			WHERE r.to_ticket_id = t.id AND r.type = 'parent_of' AND e.type = 'epic'
 			ORDER BY e.id LIMIT 1) AS epic,
-		r.state AS runState, a.name AS profile, t.updated_at AS updatedAt
+		r.state AS runState, a.name AS profile, ${RUN_IN_THE_WAY} AS openRun, t.updated_at AS updatedAt
 	FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id
 	LEFT JOIN runs r ON r.id = (SELECT max(id) FROM runs WHERE ticket_id = t.id)
 	LEFT JOIN agent_profiles a ON a.id = r.agent_profile_id
@@ -103,6 +105,7 @@ function boardTicket(row: TicketRow, lage: TicketLage): Omit<BoardTicket, 'next'
 		step: lage.step,
 		progress: lage.progress,
 		run: row.runState ? { state: row.runState, profile: row.profile } : null,
+		openRun: row.openRun,
 		updatedAt: row.updatedAt
 	};
 }
