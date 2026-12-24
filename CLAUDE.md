@@ -170,7 +170,8 @@ Deviations only with a new ADR:
 - **Isolation:** one git worktree per ticket + permissions for shell/network, on the server
   and on runners. Until there is a sandbox, a coding agent in a workspace unlocked with
   `unattended: true` is not asked before shell or network; it works there with the owner's
-  rights, and studio refuses only the changes outside the worktree that the agent reports.
+  rights, and studio refuses only what reaches outside the worktree by a path the agent names,
+  whether a change, a read or a command.
 - **Tools = MCP servers.**
 - **Secrets:** entered in the UI, stored AES-256-GCM encrypted in the database (key
   `secret.key` in the data directory or `STUDIO_SECRET_KEY`); never sent back to the
