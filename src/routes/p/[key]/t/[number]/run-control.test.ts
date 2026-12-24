@@ -66,15 +66,22 @@ function shownFor(number: number, profileId: number) {
 	);
 }
 
-async function post(action: 'start' | 'stop', number: number, fields: Record<string, string>) {
+async function send(action: 'start' | 'stop', number: number, fields: Record<string, string>) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
-	if (action === 'start') body.set('shown', shownFor(number, Number(fields.profileId)));
 	const request = new Request(urlOf(number), { method: 'POST', body });
 	const locals = { locale: 'de' };
 	const event = { request, locals, params: params(number), url: urlOf(number) };
 	return actions[action](event as never);
 }
+
+/** Like `send`, with what the page shows for the pick sent along. */
+const post = (action: 'start' | 'stop', number: number, fields: Record<string, string>) =>
+	send(
+		action,
+		number,
+		action === 'start' ? { ...fields, shown: shownFor(number, Number(fields.profileId)) } : fields
+	);
 
 type Shown = { runs: RunTab[]; start: RunStart; trace?: RunTrace };
 /** What a tab of the Run-Akte loads, on its first visit and on every live reload. */
@@ -144,6 +151,18 @@ describe('start', () => {
 			data: { action: 'start', code: 'run_pending', hint: expect.stringContaining('(x)') }
 		});
 		expect(shown(number).runs).toHaveLength(1);
+	});
+
+	it('starts nothing for a request that does not say what its page showed', async () => {
+		const { id, number } = newTicket('backlog');
+		const profileId = String(newProfile());
+		const refused = { status: 400, data: { code: 'staffing_changed' } };
+
+		expect(await send('start', number, { profileId })).toMatchObject(refused);
+		expect(await send('start', number, {})).toMatchObject(refused);
+
+		expect(shown(number).runs).toEqual([]);
+		expect(board.ticket(db(), id).column_step).toBe('backlog');
 	});
 
 	it('refuses an unknown profile with message and hint at the start form, and queues nothing', async () => {

@@ -412,3 +412,20 @@ describe('the board view', () => {
 		expect(markup).not.toContain('Noch kein Projekt');
 	});
 });
+
+describe('a request that does not say what its page showed', () => {
+	it('starts nothing and moves nothing, on start and on give back', async () => {
+		const waiting = create(shop, 'Ohne Ansage', 'Planen');
+		const returned = create(shop, 'Ohne Ansage zurück', 'Freigabe');
+		const refused = { status: 409, data: { code: 'staffing_changed' } };
+
+		expect(await post('start', { ticketId: waiting.id })).toMatchObject(refused);
+		expect(await post('giveBack', { ticketId: returned.id, comment: 'Fehlt' })).toMatchObject(
+			refused
+		);
+
+		const runsOf = db().prepare('SELECT count(*) AS n FROM runs WHERE ticket_id IN (?, ?)');
+		expect(runsOf.get(waiting.id, returned.id)!.n).toBe(0);
+		expect(board.ticket(db(), returned.id).column_step).toBe('acceptance');
+	});
+});
