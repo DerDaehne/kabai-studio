@@ -7,12 +7,14 @@
 	let { result: ticket, ticketRef }: { result: TicketResult; ticketRef: string } = $props();
 	const latest = $derived(ticket.latest);
 	const result = $derived(latest?.result);
+	// a newer run left no result, so this one says nothing about the branch as it is now
+	const olderRun = $derived(ticket.missingRunId ? latest?.runId : undefined);
 	// built from the ticket, never from what the machine reports: safe to paste into any shell
 	const branch = $derived(`studio/${ticketRef}`);
 	// `heads/` keeps git from taking a tag of the same name
 	const command = $derived(`git merge heads/${branch}`);
-	const count = (key: 'result.commits' | 'result.uncommitted', n: number) =>
-		t(`${key}.${n === 1 ? 'one' : 'other'}`, { count: n });
+	type Counted = 'result.commits' | 'result.uncommitted' | 'result.older.uncommitted';
+	const count = (key: Counted, n: number) => t(`${key}.${n === 1 ? 'one' : 'other'}`, { count: n });
 
 	async function copy() {
 		try {
@@ -34,10 +36,15 @@
 			<p class="muted">
 				{t('result.origin', { branch: result.branch, machine: latest.machine, run: latest.runId })}
 			</p>
+			{#if olderRun}<p>{t('result.older', { run: olderRun })}</p>{/if}
 			{#if result.otherBranch}
-				<p>{t('result.otherBranch', { branch: result.otherBranch, expected: branch })}</p>
+				{@const key = olderRun ? 'result.older.otherBranch' : 'result.otherBranch'}
+				<p>{t(key, { branch: result.otherBranch, expected: branch })}</p>
 			{/if}
-			{#if result.uncommitted}<p>{count('result.uncommitted', result.uncommitted)}</p>{/if}
+			{#if result.uncommitted}
+				{@const key = olderRun ? 'result.older.uncommitted' : 'result.uncommitted'}
+				<p>{count(key, result.uncommitted)}</p>
+			{/if}
 			{#if result.commitTotal}
 				<p>{count('result.commits', result.commitTotal)}</p>
 				<ul class="commits">
@@ -64,7 +71,7 @@
 					<Button size="sm" onclick={copy}>{t('result.copy')}</Button>
 				</p>
 			{:else}
-				<p>{t('result.noCommits')}</p>
+				<p>{t(olderRun ? 'result.older.noCommits' : 'result.noCommits')}</p>
 			{/if}
 		{/if}
 	</section>

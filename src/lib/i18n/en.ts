@@ -961,6 +961,12 @@ export const en = {
 		'{count} changes are not committed. They are in the worktree on the machine; a new run picks up there.',
 	'result.noCommits':
 		'No commits on the branch, so there is nothing to merge. A new run can pick up in the worktree.',
+	'result.older': 'What follows is older: it shows the state after run {run}, not the current one.',
+	'result.older.noCommits': 'At that time the branch had no commits.',
+	'result.older.uncommitted.one': 'At that time {count} change was not committed.',
+	'result.older.uncommitted.other': 'At that time {count} changes were not committed.',
+	'result.older.otherBranch':
+		'At that time the worktree was on “{branch}”, not on “{expected}”. Commits there are not listed here and the command does not merge them.',
 	'result.otherBranch':
 		'The worktree is on “{branch}”, not on “{expected}”. Commits there are not listed here and the command does not merge them.',
 	'result.missing':

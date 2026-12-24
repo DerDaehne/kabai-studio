@@ -278,3 +278,88 @@ test('the ticket stays readable when a machine reports one commit hash twice', a
 	await expect(section).toContainText('the first of two');
 	await expect(section).toContainText('the second of two');
 });
+
+/** A run without commits and one uncommitted change, then a newer one that ended without a result. */
+function olderResult(db: DatabaseSync, ticket: { id: number; ref: string }) {
+	const human = { kind: 'user' } as const;
+	const system = { kind: 'system' } as const;
+	intoWorkStep(db, ticket.id);
+	const machine = pairRunner(db, { code: issuePairingCode().code, name: MACHINE });
+	setWorkspace(db, human, Number(process.env.STUDIO_BROWSER_PROJECT_ID), {
+		machine: MACHINE,
+		workspace: 'app'
+	});
+	const profile = createProfile(db, human, {
+		name: `Older coder ${performance.now()}`,
+		executor: 'acp',
+		agent: 'fake',
+		pool: `runner:${MACHINE}`
+	});
+	const run = (result?: Parameters<typeof resultPayload>[1]) => {
+		const { id } = createRun(db, human, { ticketId: ticket.id, profileId: profile.id });
+		startRun(db, system, id);
+		setRunBranch(db, id, `studio/${ticket.ref}`);
+		if (result)
+			appendEvent(db, system, id, {
+				type: 'log',
+				key: 'result',
+				payload: resultPayload(MACHINE, result)
+			});
+		finishRun(db, system, id, { state: 'succeeded' });
+		return id;
+	};
+	const older = run({
+		branch: `studio/${ticket.ref}`,
+		base: 'abc',
+		commits: [],
+		commitTotal: 0,
+		stat: [],
+		fileTotal: 0,
+		statSummary: '',
+		uncommitted: 1
+	});
+	run();
+	disconnectRunner(db, machine.id);
+	db.prepare('UPDATE projects SET machine = NULL, workspace = NULL').run();
+	return older;
+}
+
+for (const { locale, name, older, noCommits, uncommitted, today } of [
+	{
+		locale: 'de-DE',
+		name: 'Ergebnis',
+		older: (run: number) => `Stand nach Durchlauf ${run}, nicht den heutigen`,
+		noCommits: 'Damals hatte der Branch keine Commits',
+		uncommitted: 'Damals war 1 Änderung nicht committet',
+		today: 'Der Branch hat keine Commits'
+	},
+	{
+		locale: 'en-US',
+		name: 'Result',
+		older: (run: number) => `state after run ${run}, not the current one`,
+		noCommits: 'At that time the branch had no commits',
+		uncommitted: 'At that time 1 change was not committed',
+		today: 'No commits on the branch'
+	}
+]) {
+	test.describe(`an older result in ${locale}`, () => {
+		test.use({ locale });
+
+		test('is shown as older and claims nothing about the branch today', async ({
+			page,
+			db,
+			seedTicket
+		}) => {
+			const ticket = seedTicket(`Older result ${locale}`);
+			const run = olderResult(db, ticket);
+
+			await open(page, `${ticket.path}?facet=akte`);
+
+			const section = page.getByRole('region', { name });
+			await expect(section).toContainText(older(run));
+			await expect(section).toContainText(noCommits);
+			await expect(section).toContainText(uncommitted);
+			await expect(section).not.toContainText(today);
+		});
+	});
+}

@@ -988,6 +988,13 @@ export const de: Catalogue = {
 		'{count} Änderungen sind nicht committet. Sie liegen im Worktree auf dem Rechner, ein neuer Durchlauf setzt dort an.',
 	'result.noCommits':
 		'Der Branch hat keine Commits, es gibt also nichts zusammenzuführen. Ein neuer Durchlauf kann im Worktree weitermachen.',
+	'result.older':
+		'Das Folgende ist älter: Es zeigt den Stand nach Durchlauf {run}, nicht den heutigen.',
+	'result.older.noCommits': 'Damals hatte der Branch keine Commits.',
+	'result.older.uncommitted.one': 'Damals war {count} Änderung nicht committet.',
+	'result.older.uncommitted.other': 'Damals waren {count} Änderungen nicht committet.',
+	'result.older.otherBranch':
+		'Damals stand der Worktree auf „{branch}“, nicht auf „{expected}“. Commits dort stehen hier nicht, und der Befehl führt sie nicht zusammen.',
 	'result.otherBranch':
 		'Der Worktree steht auf „{branch}“, nicht auf „{expected}“. Commits dort fehlen in dieser Liste, und der Befehl holt sie nicht.',
 	'result.missing':

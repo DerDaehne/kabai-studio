@@ -62,7 +62,8 @@ describe('the result section of a ticket', () => {
 	it('warns about another branch and about a later run without a result', () => {
 		const body = show({ otherBranch: 'elsewhere' }, 9);
 
-		expect(body).toContain('The worktree is on “elsewhere”, not on “studio/STU-1”');
+		expect(body).toContain('At that time the worktree was on “elsewhere”, not on “studio/STU-1”');
 		expect(body).toContain('Run 9 ended without a result');
+		expect(body).toContain('state after run 7, not the current one');
 	});
 });

@@ -1336,6 +1336,23 @@ describe('the result of a coding agent in the prompt', () => {
 		expect(text).toMatch(/^… more files: 1$/m);
 	});
 
+	it('marks a result as older once a later run ended without one', () => {
+		const { w, ticketId, prompt } = withResult('Prüfen', { commitTotal: 0, commits: [] });
+		const earlier = w.db.prepare('SELECT max(id) AS id FROM runs').get()!.id as number;
+		runs.finishRun(w.db, system, earlier, { state: 'succeeded' });
+		const profileId = w.db.prepare('SELECT id FROM agent_profiles LIMIT 1').get()!.id as number;
+		const later = runs.createRun(w.db, user, { ticketId, profileId }).id;
+		runs.startRun(w.db, system, later);
+		runs.setRunBranch(w.db, later, 'studio/STU-1');
+		runs.finishRun(w.db, system, later, { state: 'succeeded' });
+
+		const text = resultBlockOf(prompt())!;
+
+		expect(text).toContain(`before run ${later}; the branch may have changed since`);
+		expect(text).toContain('then had commits: 0');
+		expect(text).not.toContain('Commits: 0');
+	});
+
 	it('is left out of every other step', () => {
 		expect(resultBlockOf(withResult('Umsetzen').prompt())).toBeUndefined();
 	});
