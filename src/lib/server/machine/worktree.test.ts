@@ -371,6 +371,15 @@ describe('worktree_conflict', () => {
 		await conflictsWith();
 	});
 
+	it('is reported for a symlink at the target that leads nowhere', async () => {
+		mkdirSync(join(root, 'shop'), { recursive: true });
+		symlinkSync(join(sandbox, 'nowhere'), target());
+
+		await conflictsWith();
+
+		expect(existsSync(join(sandbox, 'nowhere'))).toBe(false);
+	});
+
 	it('is reported when the worktree folder now belongs to another repository on the same branch', async () => {
 		await prepare();
 		const other = newRepository(join(sandbox, 'other'));
