@@ -344,6 +344,20 @@ describe('the permission policy of a coding agent', () => {
 		expect(outcome).toEqual(REJECTED);
 	});
 
+	it.each([
+		['implement', ALLOWED],
+		['critique', REJECTED]
+	] as const)(
+		'judges another tool that reports a diff as a change, in the step %s',
+		async (step, expected) => {
+			const content = [{ type: 'diff', path: 'a.ts', newText: '' }];
+
+			const { outcomes } = await askingRun([{ ...file('other', 'a.ts'), content }], { step });
+
+			expect(outcomes).toEqual([expected]);
+		}
+	);
+
 	it.each(['critique', 'refine'] as const)(
 		'allows a shell command in the step %s',
 		async (step) => {
@@ -1162,8 +1176,12 @@ describe('a silence limit', () => {
 		await atWork;
 
 		await vi.advanceTimersByTimeAsync(INACTIVITY_LIMIT_MS + 1000);
-
+		await turnOfEvents();
 		expect(world.run(id).state).toBe('running');
+		await vi.advanceTimersByTimeAsync(TOOL_SILENCE_LIMIT_MS);
+
+		await settled(id);
+		expect(failureOf(id).error).toMatch(/^\[agent_tool_inactive\] /);
 	});
 
 	it('leaves no timer after a normal end', async () => {
