@@ -17,7 +17,7 @@ async function confirmCommand(page: Page, line: string, dialog: string) {
 const chipOf = (view: Page) => view.locator('.rk-banner[data-status] .rk-banner-live');
 // the runner's state word in the app bar
 const runnerOf = (view: Page) =>
-	view.getByRole('contentinfo', { name: 'App-Leiste' }).locator('[data-tone]');
+	view.getByRole('contentinfo', { name: 'App-Leiste' }).locator('.rk-ab-status');
 
 /**
  * Expects exactly one new toast with `text` and marks it as seen, so a later toast with the same text counts on its
@@ -52,7 +52,7 @@ test('the stop chip appears after :stop at every width and disappears with a toa
 	await open(wide, '/');
 
 	await queueRun(db, page, ticket.id, fakeModel);
-	await expect(runnerOf(page)).toHaveText('arbeitet');
+	await expect(runnerOf(page)).toHaveText('1 arbeitet');
 
 	await confirmCommand(page, 'stop', 'Alles stoppen?');
 
@@ -90,7 +90,7 @@ test('the pause chip counts the runs :anhalten paused, and its Fortsetzen resume
 	fakeModel.reply('hang', 'hang');
 	await open(page, '/');
 	await queueRun(db, page, ticket.id, fakeModel);
-	await expect(runnerOf(page)).toHaveText('arbeitet');
+	await expect(runnerOf(page)).toHaveText('1 arbeitet');
 
 	await confirmCommand(page, 'anhalten', 'Alle Durchläufe anhalten?');
 
@@ -102,7 +102,7 @@ test('the pause chip counts the runs :anhalten paused, and its Fortsetzen resume
 
 	await expect(chipOf(page)).toBeHidden();
 	await expectToast(page, '1 Durchlauf wird fortgesetzt. Wartende Durchläufe starten wieder.');
-	await expect(runnerOf(page)).toHaveText('arbeitet');
+	await expect(runnerOf(page)).toHaveText('1 arbeitet');
 });
 
 test(':fortsetzen all reports a halted run whose profile is gone instead of leaving it or the halt stuck', async ({
@@ -115,7 +115,7 @@ test(':fortsetzen all reports a halted run whose profile is gone instead of leav
 	fakeModel.reply('hang');
 	await open(page, '/');
 	await queueRun(db, page, ticket.id, fakeModel);
-	await expect(runnerOf(page)).toHaveText('arbeitet');
+	await expect(runnerOf(page)).toHaveText('1 arbeitet');
 	const halted = runningRunOf(db, ticket.id);
 	expect((await page.request.post(`/api/runs/${halted}/pause`)).ok()).toBe(true);
 	// Simulates a profile deleted before the guard in deleteProfile existed: the run stays paused, forever waiting.
@@ -140,7 +140,7 @@ test(':fortsetzen alone names the way out and offers the halted runs; an unknown
 	fakeModel.reply('hang', 'hang');
 	await open(page, '/');
 	await queueRun(db, page, ticket.id, fakeModel);
-	await expect(runnerOf(page)).toHaveText('arbeitet');
+	await expect(runnerOf(page)).toHaveText('1 arbeitet');
 	const halted = runningRunOf(db, ticket.id);
 	expect((await page.request.post(`/api/runs/${halted}/pause`)).ok()).toBe(true);
 	await expect(runnerOf(page)).toHaveText('frei');
@@ -167,5 +167,5 @@ test(':fortsetzen alone names the way out and offers the halted runs; an unknown
 
 	await command(page, `fortsetzen ${halted}`);
 	await expectToast(page, '1 Durchlauf wird fortgesetzt.');
-	await expect(runnerOf(page)).toHaveText('arbeitet');
+	await expect(runnerOf(page)).toHaveText('1 arbeitet');
 });

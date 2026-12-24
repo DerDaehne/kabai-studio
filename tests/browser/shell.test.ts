@@ -13,7 +13,7 @@ const navOf = (page: Page) => page.getByRole('navigation', { name: 'Ansichten' }
 const titleOf = (page: Page, name: string) =>
 	navOf(page).getByRole('link', { name: new RegExp(`^${name}`, 'i') });
 const appBarOf = (page: Page) => page.getByRole('contentinfo', { name: 'App-Leiste' });
-const runnerOf = (page: Page) => appBarOf(page).locator('[data-tone]');
+const runnerOf = (page: Page) => appBarOf(page).locator('.rk-ab-status');
 
 type Box = {
 	left: number;

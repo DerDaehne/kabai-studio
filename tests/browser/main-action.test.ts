@@ -211,7 +211,7 @@ test('replacing a secret moves the fill into the one open row', async ({ page, d
 seeded('a ticket with a halted run fills no button', async ({ page, db, views: data }) => {
 	haltedRun(db, data.ready);
 	await open(page, data.ready.path);
-	await expect(page.getByRole('button', { name: /^Starten/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^ansehen/ })).toBeVisible();
 	await expectFilled(page);
 });
 

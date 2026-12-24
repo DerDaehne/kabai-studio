@@ -8,8 +8,11 @@ import {
 	createProfile,
 	createRun,
 	deleteProfile,
-	setWorkspace
+	setWorkspace,
+	finishRun,
+	startRun
 } from '../../src/lib/server/domain/runs.ts';
+import { requestHuman } from '../../src/lib/server/domain/questions.ts';
 import { expect, open, test, waitForTransitionsEnd } from './fixtures.ts';
 import { pageOverflowX } from './widths.ts';
 
@@ -331,6 +334,11 @@ test('a picked profile survives live events, until the run starts or the ticket 
 		await select.selectOption(String(project.model));
 		await page.getByRole('button', { name: /^Starten/ }).click();
 		await expect.poll(() => project.startedBy(planning)).toBe(project.model);
+		// while the run is there the form is gone; after its end it starts from the staffed profile again
+		await expect(select).toHaveCount(0);
+		await page.keyboard.press('x');
+		await expect(page.getByRole('dialog', { name: /abbrechen/ })).toBeVisible();
+		await page.keyboard.press('y');
 		await expect(select).toHaveValue(String(project.cloud));
 	} finally {
 		project.cleanUp();
@@ -494,12 +502,11 @@ test('a refusal for another reason does not hold the next start', async ({ page,
 	const project = staffedProject(db);
 	project.staff({ model: project.model });
 	const [, building] = project.tickets;
-	// a run that waits for next century keeps the ticket busy, so a start is refused
-	createRun(db, HUMAN, {
-		ticketId: building,
-		profileId: project.model,
-		notBefore: '2999-01-01T00:00:00Z'
-	});
+	// the question of a cancelled run stays open, so a start is refused while the button is still there
+	const asked = createRun(db, HUMAN, { ticketId: building, profileId: project.model }).id;
+	startRun(db, HUMAN, asked);
+	requestHuman(db, { kind: 'agent', runId: asked }, building, { question: 'Ja?' });
+	finishRun(db, HUMAN, asked, { state: 'cancelled' });
 	try {
 		await page.clock.install();
 		await open(page, `/p/${project.key}/t/2`);
@@ -508,7 +515,7 @@ test('a refusal for another reason does not hold the next start', async ({ page,
 		const start = page.getByRole('button', { name: /^Starten/ });
 
 		await start.click();
-		await expect(page.getByRole('alert').filter({ hasText: 'Durchlauf' })).toBeVisible();
+		await expect(page.getByRole('alert').filter({ hasText: 'offene Frage' })).toBeVisible();
 		await start.click();
 
 		await expect.poll(() => sent.length).toBe(2);

@@ -99,8 +99,9 @@ test('a run starts from the Run-Akte with the preselected profile, waits for its
 	await runCommand(page, `Starten mit „${lastUsed.name}“`);
 	await expect(tabsOf(page).first()).toContainText(`Pool „${pool}“ ist voll (1 von 1 aktiv).`);
 	await expect(tabsOf(phone).first()).toContainText('wartet');
-	await page.getByRole('button', { name: 'Starten (:starten)' }).click();
-	await expect(page.getByText(/hat schon Durchlauf \d+/)).toBeVisible(); // a second start is refused, not queued
+	// the server would refuse a second start, so the page offers the waiting run instead
+	await expect(page.getByRole('link', { name: /^ansehen/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Starten (:starten)' })).toHaveCount(0);
 
 	await stopWithConfirmation(page);
 	await expect(tabsOf(phone).first()).toContainText('abgebrochen');
@@ -185,7 +186,7 @@ test('a run halts in its Run-Akte while the run of another ticket keeps working,
 	await page.getByRole('tab', { name: /^verlauf/ }).click();
 	await expect(page.getByText('angehalten — :fortsetzen setzt ihn fort')).toBeVisible();
 	// the run of the other ticket is the one agent still at work
-	await expect(appBarOf(page).getByText('arbeitet', { exact: true })).toBeVisible();
+	await expect(appBarOf(page).getByText('1 arbeitet', { exact: true })).toBeVisible();
 	const phoneContext = await browser.newContext({ viewport: { width: 320, height: 640 } });
 	const phone = await phoneContext.newPage();
 	await open(phone, ticket.path);
