@@ -497,17 +497,21 @@ function resumeInfoOf(
 	db: DatabaseSync,
 	runId: number
 ): { previous: number | null; reason: ResumeReason | null } | undefined {
+	type Info = { previous: number | null; reason: ResumeReason | null; held: 0 | 1 };
+	const info = db.prepare(
+		`SELECT resumed_from_run_id AS previous, resume_reason AS reason,
+			EXISTS (SELECT 1 FROM run_events e
+				WHERE e.run_id = runs.id AND e.type = 'log' AND e.payload ->> '$.kind' = 'asked') AS held
+		FROM runs WHERE id = ?`
+	);
+	let run = info.get(runId) as Info | undefined;
 	// a run held back for a question never worked, so whoever continues it continues what it would have continued
-	return db
-		.prepare(
-			`SELECT CASE WHEN held.run_id IS NULL THEN r.resumed_from_run_id ELSE p.resumed_from_run_id END AS previous,
-				CASE WHEN held.run_id IS NULL THEN r.resume_reason ELSE p.resume_reason END AS reason
-			FROM runs r
-			LEFT JOIN runs p ON p.id = r.resumed_from_run_id
-			LEFT JOIN run_events held ON held.run_id = p.id AND held.type = 'log' AND held.payload ->> '$.kind' = 'asked'
-			WHERE r.id = ?`
-		)
-		.get(runId) as { previous: number | null; reason: ResumeReason | null } | undefined;
+	while (run?.previous) {
+		const previous = info.get(run.previous) as Info;
+		if (!previous.held) break;
+		run = previous;
+	}
+	return run;
 }
 
 /**
