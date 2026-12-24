@@ -10,7 +10,13 @@
 	let { runs }: { runs: FinishedRunWithWayOut[] } = $props();
 
 	const toneOf = (state: string) =>
-		state === 'failed' ? 'error' : state === 'succeeded' ? 'success' : 'neutral';
+		state === 'failed'
+			? 'error'
+			: state === 'succeeded'
+				? 'success'
+				: state === 'stalled'
+					? 'warning'
+					: 'neutral';
 	const duration = (run: FinishedRunWithWayOut) =>
 		run.startedAt
 			? clock(Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt)))

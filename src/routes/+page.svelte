@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { agentCounts, countsText, overviewSentence } from '#lib/agent-counts.ts';
@@ -10,7 +10,7 @@
 	import { failureOf, postAction } from '#lib/form-action.ts';
 	import type { MessageKey } from '#lib/i18n/index.ts';
 	import { t } from '#lib/i18n/t.ts';
-	import type { LiveEvent, ProjectRef, QueuedQuestion } from '#lib/live.ts';
+	import type { LiveEvent, ProjectRef, QueuedQuestion, WaitingTicket } from '#lib/live.ts';
 	import { inFocus } from '#lib/shell/focus.ts';
 	import {
 		deliveredSeq,
@@ -36,6 +36,7 @@
 		type TraceEvent,
 		type TraceStep
 	} from '#lib/trace/trace.ts';
+	import { showOutcome, startsHeld } from '#lib/start-hold.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import { glideScrollLeft, motionMode, tokenMs } from '#lib/ui/motion.ts';
@@ -46,8 +47,11 @@
 	import Tile from '#lib/ui/rekta/Tile.svelte';
 	import { SIDEWAYS_MIN_WIDTH, sideways } from '#lib/ui/sideways.ts';
 	import { dismiss, toast, toastMs } from '#lib/ui/toast.svelte.ts';
+	import { planText } from '#lib/worker-text.ts';
+	import { shownKey, type PlannedWorker } from '#lib/worker.ts';
 	import type { PageProps } from './$types';
-	import { ticketHref } from '#lib/links.ts';
+	import { refNumber, ticketHref } from '#lib/links.ts';
+	import { startedSentence } from './board/row-flows.svelte';
 	import { nowTiles, type NowTile } from './start';
 
 	let { data }: PageProps = $props();
@@ -65,7 +69,8 @@
 	const runs = $derived(data.live?.runs ?? []);
 	const answered = new SvelteSet<number>();
 	const questions = $derived(data.questions.filter((question) => !answered.has(question.id)));
-	const tiles = $derived(nowTiles(questions, runs, data.finished));
+	const waiting = $derived(data.live?.waiting ?? []);
+	const tiles = $derived(nowTiles(questions, runs, waiting));
 	const shownTiles = $derived(tiles.filter((tile) => inFocus(shell.focus, tile.project.id)));
 	const hiddenTiles = $derived(tiles.filter((tile) => !inFocus(shell.focus, tile.project.id)));
 
@@ -96,10 +101,9 @@
 		return t(key, { count: hiddenTiles.length, projects: others });
 	});
 
-	const strayQuestions = $derived(data.live?.strayQuestions ?? []);
-	const counts = $derived(agentCounts(runs, strayQuestions));
+	const counts = $derived(agentCounts(runs, waiting));
 	const countsOf = (projectId: number) =>
-		countsText(agentCounts(runs, strayQuestions, projectId), t('agents.quiet'));
+		countsText(agentCounts(runs, waiting, projectId), t('agents.quiet'));
 
 	const runnerLine = $derived.by(() => {
 		if (data.live?.halt === 'stop') return t('start.ops.runnerStop');
@@ -230,6 +234,23 @@
 			}
 		};
 		undoStack.perform(action);
+	}
+
+	/** Starts the ticket as its board row would, and keeps the focus on the tile that replaces this one. */
+	async function startTicket(ticket: WaitingTicket, button: HTMLElement) {
+		if (startsHeld()) return;
+		const hadFocus = button === document.activeElement;
+		const result = await postAction('/board?/start', {
+			ticketId: String(ticket.id),
+			shown: shownKey(ticket.next ?? [])
+		});
+		await showOutcome(result, invalidateLive);
+		if (result.type !== 'success') return void toast(failureOf(result)!, 'error');
+		const { plan, predecessors } = result.data as { plan: PlannedWorker[]; predecessors: string[] };
+		const done = startedSentence(ticket.ref, predecessors, plural);
+		toast([done, planText('board.worksWith', plan)].filter(Boolean).join('. '), 'success');
+		await tick();
+		if (hadFocus) panorama?.querySelector<HTMLElement>(`[data-ref="${ticket.ref}"]`)?.focus();
 	}
 
 	const sections = () => [...(panorama?.querySelectorAll<HTMLElement>(':scope > section') ?? [])];
@@ -419,7 +440,9 @@
 											? 'error'
 											: run.state === 'succeeded'
 												? 'success'
-												: 'neutral'}
+												: run.state === 'stalled'
+													? 'warning'
+													: 'neutral'}
 									>
 										{t(`start.state.${run.state}` as MessageKey)}
 									</Tag>
@@ -449,17 +472,21 @@
 				<h2 id="section-trace">{t('start.section.trace')}</h2>
 				{#if data.tracks.length}
 					{#each data.tracks as track (track.id)}
-						{@const tile = tiles.find((candidate) => candidate.runId === track.id)}
+						{@const run = runs.find((candidate) => candidate.id === track.id)}
 						{@const steps = lastSteps(track.id)}
 						<article
 							class="track"
 							data-item="track-{track.id}"
-							data-project={tile?.project.id}
+							data-project={run?.project.id}
 							tabindex="-1"
 						>
 							<h3>
-								{#if tile}<a href={tile.href}>{tile.ticket}</a>{/if}
-								<span class="muted">{tile?.run?.profile ?? tile?.question?.profile ?? ''}</span>
+								{#if run}
+									<a href={ticketHref(run.project.code, refNumber(run.ticket), { run: run.id })}>
+										{run.ticket}
+									</a>
+								{/if}
+								<span class="muted">{run?.profile ?? ''}</span>
 							</h3>
 							<p class="detail">
 								{phaseWord(track.id)} · {t('start.trace.runtime', {
@@ -526,12 +553,55 @@
 				</span>
 			</Tile>
 		</div>
+	{:else if tile.waiting}
+		{@const ticket = tile.waiting}
+		<div
+			class="tile-frame"
+			data-item={tile.key}
+			data-ref={tile.ticket}
+			data-project={tile.project.id}
+			tabindex="-1"
+		>
+			<Tile tone={tile.tone} size={tile.size}>
+				<span class="tile-head">
+					<a href={tile.href}>{tile.ticket}</a>
+					<Tag tone={tile.tone}>{stateWord(tile)}</Tag>
+				</span>
+				<span class="reason">{t(`lage.reason.${ticket.reason}` as MessageKey)}</span>
+				{#if ticket.next?.length}
+					<span class="muted plan" id="starts-{ticket.id}">
+						{planText('board.startsWith', ticket.next)}
+					</span>
+				{/if}
+				<span class="next-steps">
+					<a class="rk-btn" href={tile.href} aria-label="{t('runs.view')} {tile.ticket}">
+						{t('runs.view')}
+					</a>
+					{#if ticket.next}
+						<button
+							type="button"
+							class="rk-btn"
+							aria-describedby={ticket.next.length ? `starts-${ticket.id}` : undefined}
+							onclick={(event) => void startTicket(ticket, event.currentTarget)}
+						>
+							{t('board.intent.start')}
+						</button>
+					{/if}
+				</span>
+			</Tile>
+		</div>
 	{:else}
 		{@const track = tile.runId
 			? data.tracks.find((candidate) => candidate.id === tile.runId)
 			: undefined}
 		{@const points = track ? (series[track.id] ?? []) : []}
-		<div class="tile-frame" data-item={tile.key} data-project={tile.project.id} tabindex="-1">
+		<div
+			class="tile-frame"
+			data-item={tile.key}
+			data-ref={tile.ticket}
+			data-project={tile.project.id}
+			tabindex="-1"
+		>
 			<Tile tone={tile.tone} size={tile.size} href={tile.href}>
 				<span class="tile-head">
 					<span>{tile.ticket}</span>
@@ -540,7 +610,6 @@
 				{#if tile.run}<span class="muted">
 						{tile.run.profile} · {t(`start.location.${tile.run.location}` as MessageKey)}
 					</span>{/if}
-				{#if tile.failed?.summary}<span class="failure">{tile.failed.summary}</span>{/if}
 				{#if track}
 					{#if phaseWord(track.id) !== stateWord(tile)}
 						<span class="muted">{phaseWord(track.id)}</span>
@@ -726,6 +795,21 @@
 	}
 	.second-graph {
 		display: none;
+	}
+	.next-steps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-top: auto;
+	}
+	.reason,
+	.plan {
+		overflow-wrap: anywhere;
+	}
+	.plan {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.failure {
 		overflow-wrap: anywhere;

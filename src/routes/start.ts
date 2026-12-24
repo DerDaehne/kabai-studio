@@ -1,6 +1,5 @@
 import { refNumber, ticketHref } from '#lib/links.ts';
-import type { LiveRun, ProjectRef, QueuedQuestion } from '#lib/live.ts';
-import type { FinishedRunWithWayOut } from '#lib/server/start-view.ts';
+import type { LiveRun, ProjectRef, QueuedQuestion, WaitingTicket } from '#lib/live.ts';
 import type { Tone } from '#lib/ui/rekta/tone.ts';
 
 export type TileState = LiveRun['state'] | 'question' | 'failed';
@@ -15,11 +14,11 @@ export type NowTile = {
 	ticket: string;
 	/** The Run-Akte of exactly this run. */
 	href: string;
-	/** The run `x` would cancel; unset for a question without a run and a failed run. */
+	/** The run `x` would cancel; unset where no run can be cancelled. */
 	runId?: number;
 	question?: QueuedQuestion;
 	run?: LiveRun;
-	failed?: FinishedRunWithWayOut;
+	waiting?: WaitingTicket;
 };
 
 // ponytail: the tile states stand in for the derived states (waits for you, at work, open) of the coming per-ticket
@@ -60,29 +59,36 @@ function runTile(run: LiveRun): NowTile {
 	};
 }
 
-function failedTile(run: FinishedRunWithWayOut): NowTile {
+function waitingTile(ticket: WaitingTicket): NowTile {
+	const failed = ticket.reason === 'failure';
 	return {
-		key: `failed-${run.id}`,
-		state: 'failed',
+		key: `waiting-${ticket.id}`,
+		state: failed ? 'failed' : 'waiting',
 		size: '2x1',
-		tone: 'error',
-		project: run.project,
-		ticket: run.ticket,
-		href: ticketHref(run.project.code, run.number, { run: run.id }),
-		failed: run
+		tone: failed ? 'error' : 'warning',
+		project: ticket.project,
+		ticket: ticket.ref,
+		href: ticketHref(ticket.project.code, ticket.number, { run: ticket.runId }),
+		runId: ticket.reason === 'approval' ? (ticket.runId ?? undefined) : undefined,
+		waiting: ticket
 	};
 }
 
-/** Questions first, then the runs at work or waiting, then recent failures; a run that asks shows as its question. */
+/** Questions first, then the other tickets that wait for the human, then the runs; a ticket gets one tile. */
 export function nowTiles(
 	questions: QueuedQuestion[],
 	runs: LiveRun[],
-	finished: FinishedRunWithWayOut[]
+	waiting: WaitingTicket[]
 ): NowTile[] {
-	const asking = new Set(questions.map((question) => question.runId));
+	// a question has a tile of its own, which an answer removes before the reload
+	const others = waiting.filter((ticket) => ticket.reason !== 'question');
+	const listed = new Set([
+		...questions.map((question) => question.ticket.ref),
+		...others.map((ticket) => ticket.ref)
+	]);
 	return [
 		...questions.map(questionTile),
-		...runs.filter((run) => !asking.has(run.id)).map(runTile),
-		...finished.filter((run) => run.state === 'failed').map(failedTile)
+		...others.map(waitingTile),
+		...runs.filter((run) => !listed.has(run.ticket)).map(runTile)
 	];
 }

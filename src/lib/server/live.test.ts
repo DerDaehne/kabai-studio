@@ -6,6 +6,7 @@ import type { Actor } from './domain/core';
 import { haltRuns, pauseRun, pauseRuns, releaseHalt, resumeRun } from './domain/halt';
 import * as questions from './domain/questions';
 import * as runs from './domain/runs';
+import { ticketLagen } from './lagen';
 import { ACTIVE_RUNS, FINISHED_RUNS, liveState, projectRef, recentFinishedRuns } from './live';
 
 /** A DB migrated up to (excluding) the given migration, so a query plan test can show the state before an index lands. */
@@ -125,20 +126,50 @@ describe('liveState', () => {
 		]);
 		expect(state.projects.map((p) => p.code)).toEqual(['STU']);
 		expect(state.openQuestions).toBe(1);
-		expect(state.strayQuestions).toEqual([]); // the asking run stands for its own question
+		expect(state.waiting.map((t) => t.reason)).toEqual(['approval', 'question', 'stalled']);
 	});
 
-	it('names the project of an open question whose run does not count as waiting', () => {
+	it.each([
+		['an open question', 'question'],
+		['a failed run', 'failure'],
+		['a run that ended without finishing its step', 'stalled'],
+		['a run halted by hand', null]
+	] as const)('lists %s as waiting exactly as the board does', (state, reason) => {
 		const s = setup();
 		const stu = s.project('STU', 'Studio');
-		const asking = s.running(s.ticket(stu), s.profile('qwen', 'local'));
-		const ticketId = s.db.prepare('SELECT ticket_id FROM runs WHERE id = ?').get(asking)!
-			.ticket_id as number;
-		questions.requestHuman(s.db, { kind: 'agent', runId: asking }, ticketId, { question: 'Ja?' });
-		runs.finishRun(s.db, user, asking, { state: 'paused' });
-		s.db.prepare('UPDATE runs SET halted = 1 WHERE id = ?').run(asking);
+		const ticketId = s.ticket(stu);
+		const run = s.running(ticketId, s.profile('qwen', 'local'));
+		if (state === 'an open question') {
+			questions.requestHuman(s.db, { kind: 'agent', runId: run }, ticketId, { question: 'Ja?' });
+			runs.finishRun(s.db, user, run, { state: 'paused' });
+		} else if (state === 'a failed run')
+			runs.finishRun(s.db, user, run, { state: 'failed', error: 'broke' });
+		else if (state === 'a run halted by hand') pauseRun(s.db, user, run);
+		else runs.finishRun(s.db, user, run, { state: 'succeeded' });
 
-		expect(liveState(s.db).strayQuestions).toEqual([stu]);
+		const board = ticketLagen(s.db).filter((ticket) => ticket.lage === 'waiting');
+		const waiting = liveState(s.db).waiting;
+
+		expect(waiting.map((t) => [t.id, t.reason])).toEqual(
+			board.map((t) => [t.ticketId, t.reason.kind])
+		);
+		expect(waiting.map((t) => t.reason)).toEqual(reason ? [reason] : []);
+	});
+
+	it('offers a start for a failed ticket, and drops it once a newer run works', () => {
+		const s = setup();
+		const stu = s.project('STU', 'Studio');
+		const ticketId = s.ticket(stu);
+		const profile = s.profile('qwen', 'local');
+		const failed = s.running(ticketId, profile);
+		runs.finishRun(s.db, user, failed, { state: 'failed', error: 'broke' });
+		expect(liveState(s.db).waiting).toEqual([
+			expect.objectContaining({ ref: 'STU-1', runId: failed, next: expect.any(Array) })
+		]);
+
+		s.running(ticketId, profile);
+
+		expect(liveState(s.db).waiting).toEqual([]);
 	});
 
 	it('counts the runs the kill switch would cancel, in archived projects too, and tells whether a stop is set', () => {
@@ -197,7 +228,8 @@ describe('recentFinishedRuns', () => {
 
 		const list = recentFinishedRuns(s.db);
 		expect(list.map((r) => r.id)).toEqual([cancelled, failed, succeeded]);
-		expect(list.map((r) => r.state)).toEqual(['cancelled', 'failed', 'succeeded']);
+		// none of them called finish_step
+		expect(list.map((r) => r.state)).toEqual(['cancelled', 'failed', 'stalled']);
 		const failedNumber = (
 			s.db.prepare('SELECT number FROM tickets WHERE id = ?').get(failedTicket) as {
 				number: number;
@@ -225,6 +257,16 @@ describe('recentFinishedRuns', () => {
 		const list = recentFinishedRuns(s.db);
 		expect(list.find((r) => r.id === failed)?.summary).toBe('Connection reset');
 		expect(list.find((r) => r.id === succeeded)?.summary).toBeNull();
+	});
+
+	it('calls a succeeded run finished only when it finished its step', () => {
+		const s = setup();
+		const stu = s.project('STU', 'Studio');
+		const run = s.running(s.ticket(stu), s.profile('qwen', 'local'));
+		runs.finishRun(s.db, user, run, { state: 'succeeded' });
+		s.db.prepare("UPDATE runs SET step_result = 'done' WHERE id = ?").run(run);
+
+		expect(recentFinishedRuns(s.db).map((r) => r.state)).toEqual(['succeeded']);
 	});
 
 	it('caps the list at the 5 newest and drops a finished run from an archived project', () => {

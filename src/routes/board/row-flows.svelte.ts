@@ -22,6 +22,16 @@ type StartResult = { plan: PlannedWorker[]; predecessors: string[] };
 /** What the row showed goes with the intent, so that the server starts nobody else. */
 const shownBy = (row: BoardTicket) => ({ shown: shownKey(row.next ?? []) });
 
+/** What a start says it did, naming what still has to be finished first. */
+export function startedSentence(ref: string, waitingFor: string[], plural: Intl.PluralRules) {
+	if (!waitingFor.length) return t('board.started', { ref });
+	const one = plural.select(waitingFor.length) === 'one';
+	return t(one ? 'board.startedBlocked.one' : 'board.startedBlocked.other', {
+		ref,
+		refs: waitingFor.join(', ')
+	});
+}
+
 /** The inline editors of a row and the human's intents on it. */
 export class RowEditor {
 	/** A refusal the domain gave for a row, shown at that row with its way out. */
@@ -71,20 +81,11 @@ export class RowEditor {
 		if (!result) return;
 		if (result.type !== 'success') return;
 		const { predecessors, plan } = result.data as StartResult;
-		this.#announce(this.#startedSentence(row.ref, predecessors), plan);
+		this.#announce(startedSentence(row.ref, predecessors, this.#deps.plural()), plan);
 	}
 
 	#announce(done: string, plan: PlannedWorker[]) {
 		toast([done, planText('board.worksWith', plan)].filter(Boolean).join('. '), 'success');
-	}
-
-	#startedSentence(ref: string, waitingFor: string[]) {
-		if (!waitingFor.length) return t('board.started', { ref });
-		const one = this.#deps.plural().select(waitingFor.length) === 'one';
-		return t(one ? 'board.startedBlocked.one' : 'board.startedBlocked.other', {
-			ref,
-			refs: waitingFor.join(', ')
-		});
 	}
 
 	async accept(row: BoardTicket) {

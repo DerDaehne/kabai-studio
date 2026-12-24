@@ -211,6 +211,7 @@
 			name: 'Claude',
 			location: 'online',
 			project: { id: 2, code: 'WEB', palette: 2, name: 'Webseite' },
+			ticket: 'WEB-1',
 			state: 'running'
 		},
 		{
@@ -218,6 +219,7 @@
 			name: 'qwen3-coder',
 			location: 'lokal',
 			project: { id: 1, code: 'STU', palette: 1, name: 'kabai studio' },
+			ticket: 'STU-1',
 			state: 'waiting'
 		},
 		{
@@ -225,6 +227,7 @@
 			name: 'gpt-oss',
 			location: 'lokal',
 			project: { id: 3, code: 'API', palette: 3, name: 'Schnittstelle' },
+			ticket: 'API-1',
 			state: 'running'
 		}
 	];

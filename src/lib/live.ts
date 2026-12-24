@@ -1,4 +1,6 @@
+import type { LageReason } from '#lib/lage.ts';
 import type { ProjectPalette } from '#lib/ui/ProjectTag.svelte';
+import type { PlannedWorker } from '#lib/worker.ts';
 
 /**
  * How often the event stream sends a heartbeat. The client takes a stream as lost when nothing, not even a
@@ -37,6 +39,20 @@ export type LiveRun = {
 	state: 'queued' | 'running' | 'waiting' | 'paused';
 };
 
+/** A ticket the board lists under „Wartet auf dich“. */
+export type WaitingTicket = {
+	id: number;
+	/** e.g. `STU-12` */
+	ref: string;
+	number: number;
+	project: ProjectRef;
+	reason: LageReason['kind'];
+	/** The ticket's newest run. */
+	runId: number | null;
+	/** Who „Starten“ would put to work, first worker first; null where the board offers no start. */
+	next: PlannedWorker[] | null;
+};
+
 /** `stop` cancelled the active runs, `pause` paused them; either holds the queue until `:fortsetzen all`. */
 export type HaltKind = 'stop' | 'pause';
 
@@ -44,8 +60,7 @@ export type LiveState = {
 	projects: ProjectRef[];
 	runs: LiveRun[];
 	openQuestions: number;
-	/** The project of each open question whose run does not itself count as waiting. */
-	strayQuestions: number[];
+	waiting: WaitingTicket[];
 	/** While set, no run starts until the human resumes all (`:fortsetzen all`). */
 	halt: HaltKind | null;
 	/** Running or waiting for an approval, in every project: what the kill switch would cancel. */

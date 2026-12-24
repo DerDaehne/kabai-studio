@@ -93,7 +93,7 @@ export const live: LiveState = $state({
 	projects: [],
 	runs: [],
 	openQuestions: 0,
-	strayQuestions: [],
+	waiting: [],
 	halt: null,
 	activeRuns: 0
 });
@@ -111,9 +111,9 @@ export function showLive(state: LiveState) {
 
 /** One chip per run an agent works on or holds in; a queued or halted run has no agent at work. */
 export const agentChips = (runs: LiveRun[]): AgentChip[] =>
-	runs.flatMap(({ id, profile, location, project, state }) =>
+	runs.flatMap(({ id, profile, location, project, ticket, state }) =>
 		state === 'running' || state === 'waiting'
-			? [{ id, name: profile, location, project, state }]
+			? [{ id, name: profile, location, project, ticket, state }]
 			: []
 	);
 
@@ -123,7 +123,7 @@ export const openQuestionsLabel = (count: number) => tCount('takt.open', count);
 
 /**
  * The runner in the one word the app bar shows, in the banner's order of severity: a stop, a lost session, a pause,
- * a lost connection, then an agent holding for the human, then one at work. The word never leaves the colour alone.
+ * a lost connection, then an open question, then another ticket that waits for the human, then an agent at work. The word never leaves the colour alone.
  */
 export function runnerState(
 	halt: HaltKind | null,
@@ -134,8 +134,10 @@ export function runnerState(
 	if (lost === 'expired') return { word: t('shell.runner.expired'), tone: 'error' };
 	if (halt === 'pause') return { word: t('shell.runner.paused'), tone: 'warning' };
 	if (lost === 'offline') return { word: t('shell.runner.offline'), tone: 'warning' };
+	if (counts.questions)
+		return { word: tCount('shell.runner.holding', counts.questions), tone: 'warning' };
 	if (counts.waiting)
-		return { word: tCount('shell.runner.holding', counts.waiting), tone: 'warning' };
+		return { word: tCount('shell.runner.needsYou', counts.waiting), tone: 'warning' };
 	if (counts.working) return { word: tCount('shell.runner.working', counts.working), tone: 'info' };
 	return { word: t('shell.runner.idle'), tone: 'neutral' };
 }

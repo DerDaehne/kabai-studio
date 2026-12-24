@@ -71,3 +71,7 @@ export function progressOf(steps: readonly string[], step: string): Progress {
 	if (step === 'done') return { index: counted.length, total: counted.length };
 	return { index: counted.indexOf(step) + 1, total: counted.length };
 }
+
+/** Whether „Starten“ applies: the ticket stands in an open or work step and no run is in its way. */
+export const canStart = (ticket: { column: { phase: LagePhase }; openRun: number | null }) =>
+	(ticket.column.phase === 'open' || ticket.column.phase === 'work') && ticket.openRun === null;

@@ -18,7 +18,7 @@
 		openKeys
 	}: { openCommandLine: (mode: string) => void; openKeys: () => void } = $props();
 
-	const counts = $derived(agentCounts(shell.agents, live.strayQuestions));
+	const counts = $derived(agentCounts(shell.agents, live.waiting));
 	const runner = $derived(runnerState(live.halt, counts, connection.lost));
 	const pending = $derived(splitPending(shell.pendingKeys));
 	const banner = $derived(standingBanner());

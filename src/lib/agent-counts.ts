@@ -1,27 +1,37 @@
 import type { HaltKind } from './live.ts';
 import { t, tCount } from './i18n/t.ts';
 
-export type AgentCounts = { working: number; waiting: number };
+export type AgentCounts = { working: number; waiting: number; questions: number };
 
-type CountedRun = { state: string; project: { id: number } };
+type CountedRun = { state: string; ticket: string; project: { id: number } };
+type CountedTicket = { ref: string; reason: string; project: { id: number } };
 
-/** Queued and halted runs count as neither: no agent works on them and nothing asks the human. */
+/**
+ * Counts tickets: a waiting one is not also working, and queued and halted runs count as neither.
+ * `questions` are the waiting tickets that wait on an open question.
+ */
 export function agentCounts(
 	runs: CountedRun[],
-	strayQuestions: number[],
+	waiting: CountedTicket[],
 	projectId?: number
 ): AgentCounts {
 	const here = (id: number) => projectId === undefined || id === projectId;
-	const inState = (state: string) =>
-		runs.filter((run) => run.state === state && here(run.project.id)).length;
+	const held = new Set(waiting.map((ticket) => ticket.ref));
+	const mine = waiting.filter((ticket) => here(ticket.project.id));
 	return {
-		working: inState('running'),
-		waiting: inState('waiting') + strayQuestions.filter(here).length
+		working: runs.filter(
+			(run) => run.state === 'running' && here(run.project.id) && !held.has(run.ticket)
+		).length,
+		waiting: mine.length,
+		questions: mine.filter((ticket) => ticket.reason === 'question').length
 	};
 }
 
 /** "2 working, 1 waiting"; `idle` when there is neither. */
-export function countsText({ working, waiting }: AgentCounts, idle: string): string {
+export function countsText(
+	{ working, waiting }: Omit<AgentCounts, 'questions'>,
+	idle: string
+): string {
 	const parts = [
 		working && tCount('agents.working', working),
 		waiting && tCount('agents.waiting', waiting)
@@ -36,7 +46,10 @@ function noneWorking(halt: HaltKind | null, waiting: number): string {
 }
 
 /** The overview's one sentence about what is going on. */
-export function overviewSentence({ working, waiting }: AgentCounts, halt: HaltKind | null): string {
+export function overviewSentence(
+	{ working, waiting }: Omit<AgentCounts, 'questions'>,
+	halt: HaltKind | null
+): string {
 	const parts = [
 		working ? tCount('agents.working', working) : noneWorking(halt, waiting),
 		waiting ? tCount('agents.waitingForYou', waiting) : t('agents.nothingWaits')

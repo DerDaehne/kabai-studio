@@ -94,7 +94,7 @@ describe('agent chips restored by an effect teardown', () => {
 						projects: [],
 						runs,
 						openQuestions: 0,
-						strayQuestions: [],
+						waiting: [],
 						halt: null,
 						activeRuns: 0
 					})

@@ -9,6 +9,7 @@ export type AgentChip = {
 	name: string;
 	location: 'lokal' | 'online';
 	project: ProjectRef;
+	ticket: string;
 	state: 'running' | 'waiting';
 };
 

@@ -1,10 +1,11 @@
-import type { Lage, LageReason, Progress } from '#lib/lage.ts';
+import { canStart, type Lage, type LageReason, type Progress } from '#lib/lage.ts';
 import type { Step, Variant } from '#lib/variant.ts';
 import type { ProjectRef } from '#lib/shell/shell.svelte.ts';
 import type { RunTraceState } from '#lib/trace/trace.ts';
 import type { PlannedWorker } from '#lib/worker.ts';
 
 export { BOARD_DEPENDENCY } from '#lib/live.ts';
+export { canStart };
 
 export type ColumnPhase = 'open' | 'work' | 'acceptance' | 'done';
 
@@ -140,7 +141,6 @@ export function sideJump(starts: number[], index: number, forward: boolean, coun
 type Startable = Pick<BoardTicket, 'column' | 'openRun'>;
 const inStartColumn = ({ column }: Pick<BoardTicket, 'column'>) =>
 	column.phase === 'open' || column.phase === 'work';
-export const canStart = (ticket: Startable) => inStartColumn(ticket) && ticket.openRun === null;
 /** The run that stands where „Starten“ would, to be looked at instead. */
 export const runToView = (ticket: Startable) => (inStartColumn(ticket) ? ticket.openRun : null);
 /** Whether the row itself says who its start puts to work: it has a start button and somebody to name. */

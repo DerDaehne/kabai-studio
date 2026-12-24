@@ -6,7 +6,7 @@
 	import { leadText, plainText, splitLead } from '#lib/markdown.ts';
 	import { failureOf, postAction } from '#lib/form-action.ts';
 	import type { MessageKey } from '#lib/i18n/index.ts';
-	import { t } from '#lib/i18n/t.ts';
+	import { t, tCount } from '#lib/i18n/t.ts';
 	import { focusSummary, inFocus } from '#lib/shell/focus.ts';
 	import { resumeAll, resumeRun } from '#lib/shell/halt.ts';
 	import { invalidateLive } from '#lib/shell/live.svelte.ts';
@@ -45,6 +45,18 @@
 	let mirrored = $state(false);
 	/** Set by the first real advance, so the card does not animate when the page opens or arrives. */
 	let advanced = $state(false);
+
+	/** What waits without a question card: the page must not say that nothing waits while the board lists it. */
+	const waitingElsewhere = $derived(
+		(data.live?.waiting ?? []).filter(
+			(ticket) => ticket.reason !== 'question' && inFocus(shell.focus, ticket.project.id)
+		)
+	);
+	const idleTitle = $derived(
+		waitingElsewhere.length
+			? tCount('agents.waitingForYou', waitingElsewhere.length)
+			: t('takt.nothing')
+	);
 
 	const liveRuns = $derived(
 		(data.live?.runs ?? []).filter((run) => inFocus(shell.focus, run.project.id))
@@ -230,7 +242,7 @@
 {#snippet questions()}
 	<div class="questions">
 		<p class="visually-hidden" aria-live="polite">
-			{card ? `${card.ticket.ref}: ${leadText(card.question)}` : t('takt.nothing')}
+			{card ? `${card.ticket.ref}: ${leadText(card.question)}` : idleTitle}
 		</p>
 		{#if card}
 			{#key card.id}
@@ -339,6 +351,22 @@
 					{/each}
 				</ol>
 			{/if}
+		{:else if waitingElsewhere.length}
+			<h2 class="next">{idleTitle}</h2>
+			<ul class="upcoming" aria-label={idleTitle}>
+				{#each waitingElsewhere as ticket (ticket.id)}
+					<li>
+						<ProjectTag code={ticket.project.code} palette={ticket.project.palette} />
+						<a
+							class="ref"
+							href={ticketHref(ticket.project.code, ticket.number, { run: ticket.runId })}
+						>
+							{ticket.ref}
+						</a>
+						<span class="text">{t(`lage.reason.${ticket.reason}` as MessageKey)}</span>
+					</li>
+				{/each}
+			</ul>
 		{:else}
 			<EmptyState title={t('takt.nothing')}>
 				{t('takt.nothingHint')}

@@ -11,7 +11,7 @@ const live = (projects: LiveState['projects']): LiveState => ({
 	projects,
 	runs: [],
 	openQuestions: 0,
-	strayQuestions: [],
+	waiting: [],
 	halt: null,
 	activeRuns: 0
 });

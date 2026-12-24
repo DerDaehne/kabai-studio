@@ -141,7 +141,7 @@ test('the whole product works keyboard-only end to end: a new project and ticket
 
 async function enterAndCreateProject(page: Page): Promise<string> {
 	await open(page, '/');
-	await expect(page.getByText('ruhig, keine Frage offen')).toBeVisible();
+	await expect(page.getByText('ruhig, nichts wartet auf dich')).toBeVisible();
 	await command(page, 'projekte');
 	const key = uniqueKey();
 	await page.getByLabel('Name', { exact: true }).fill(`Walkthrough ${key}`);
@@ -298,7 +298,7 @@ test.describe('on a phone', () => {
 		fakeModel
 	}) => {
 		await open(page, '/');
-		await expect(page.getByText('ruhig, keine Frage offen')).toBeVisible();
+		await expect(page.getByText('ruhig, nichts wartet auf dich')).toBeVisible();
 		expect(await sidewaysScrollers(page)).toEqual([]);
 
 		const key = await createProjectByTap(page);

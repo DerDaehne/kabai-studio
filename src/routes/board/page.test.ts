@@ -85,7 +85,7 @@ const live = (
 	projects,
 	runs,
 	openQuestions: 0,
-	strayQuestions: [],
+	waiting: [],
 	halt: null,
 	activeRuns: 0
 });

@@ -5,7 +5,7 @@ import { requestHuman } from '../../src/lib/server/domain/questions.ts';
 import { createProfile, createRun, finishRun, startRun } from '../../src/lib/server/domain/runs.ts';
 import { createTicket, deleteTicket } from '../../src/lib/server/domain/board.ts';
 import { haltRuns, releaseHalt } from '../../src/lib/server/domain/halt.ts';
-import { expect, intoWorkStep, open, secondProject, test } from './fixtures.ts';
+import { expect, intoWorkStep, open, queueRun, secondProject, test } from './fixtures.ts';
 
 const HUMAN: Actor = { kind: 'user' };
 
@@ -157,27 +157,96 @@ test('a ticket with a run offers to view it on the board, by s, and on its page'
 	await expect(page).toHaveURL(target);
 });
 
-for (const [ending, state] of [
-	['a failed run', 'failed'],
-	['a run that ended without finishing its step', 'succeeded']
+/** Every place that says what waits for the human, on the overview that is open. */
+async function expectOneWaitingRun(page: Page) {
+	await expect(sentence(page)).toHaveText('1 wartet auf dich');
+	await expect(bar(page).locator('.rk-ab-status')).toHaveText('1 Durchlauf braucht dich');
+	await expect(bar(page)).toHaveAttribute('data-rk-state', 'paused');
+	expect((await pulse(page)).animationName).toBe('none');
+	const projects = page.getByRole('region', { name: 'projekte' });
+	await expect(
+		projects.getByRole('link', { name: /Browser-Suite/ }).locator('[data-counts]')
+	).toHaveText('1 wartet');
+	await expect(page.getByRole('region', { name: 'status' }).locator('.runner')).toHaveText(
+		'Runner 1 wartet'
+	);
+}
+
+const tileOf = (page: Page, ref: string) =>
+	page.getByRole('region', { name: 'jetzt' }).locator('.slot').filter({ hasText: ref });
+const finishedRow = (page: Page, ref: string) =>
+	page.getByRole('list', { name: 'zuletzt beendet' }).getByRole('listitem').filter({
+		hasText: ref
+	});
+
+for (const [ending, state, reason, finished] of [
+	['a failed run', 'failed', 'Durchlauf fehlgeschlagen', 'fehlgeschlagen'],
+	[
+		'a run that ended without finishing its step',
+		'succeeded',
+		'Durchlauf endete ohne Abschluss des Schritts, neu starten',
+		'ohne Abschluss'
+	]
 ] as const)
-	test(`after ${ending} the overview does not claim that nothing waits for you`, async ({
+	test(`after ${ending} the overview, the bar and the activity view say what the board says`, async ({
 		page,
 		db,
 		seedTicket
 	}) => {
 		const ticket = seedTicket(`Left over after ${state}`);
-		finishRun(db, HUMAN, runningRun(db, ticket.id), { state, error: 'broke' });
+		const run = runningRun(db, ticket.id);
+		finishRun(db, HUMAN, run, { state, error: 'broke' });
 		await open(page, '/board');
 		await expect(page.getByRole('main')).toContainText('Wartet auf dich');
 
 		await open(page, '/');
 
-		await expect(sentence(page)).toHaveText('ruhig, keine Frage offen');
-		await expect(page.getByRole('main')).not.toContainText(/nichts wartet|wartet nichts/i);
-		if (state === 'succeeded')
-			await expect(page.getByRole('main')).toContainText('Gerade ist nichts los.');
+		await expectOneWaitingRun(page);
+		await expect(page.getByRole('main')).not.toContainText(/nichts wartet/i);
+		const tile = tileOf(page, ticket.ref);
+		await expect(tile).toHaveCount(1);
+		await expect(tile).toContainText(reason);
+		await expect(tile.getByRole('link', { name: `ansehen ${ticket.ref}` })).toHaveAttribute(
+			'href',
+			`${ticket.path}?run=${run}`
+		);
+		await expect(tile.getByRole('button', { name: 'Starten' })).toBeVisible();
+		await expect(finishedRow(page, ticket.ref)).toContainText(finished);
+		await expect(finishedRow(page, ticket.ref)).not.toContainText('fertig');
+
+		await open(page, '/activity');
+		await expect(page.getByRole('main')).not.toContainText('Nichts wartet auf dich');
+		await expect(page.getByRole('list', { name: '1 wartet auf dich' })).toContainText(ticket.ref);
 	});
+
+test('a run that ends without finishing its step reaches all places live, and „Starten“ on its tile clears them', async ({
+	page,
+	db,
+	seedTicket,
+	fakeModel
+}) => {
+	const ticket = seedTicket('Ends while watched');
+	await open(page, '/');
+	await expect(sentence(page)).toHaveText('ruhig, nichts wartet auf dich');
+
+	fakeModel.reply({ text: 'That was it.' });
+	await queueRun(db, page, ticket.id, fakeModel);
+
+	await expectOneWaitingRun(page);
+	await whileRunsAreHeld(db, async () => {
+		await page.reload();
+		const start = tileOf(page, ticket.ref).getByRole('button', { name: 'Starten' });
+		await start.focus();
+		await page.keyboard.press('Enter');
+
+		await expect(sentence(page)).toHaveText('alles gestoppt, nichts wartet auf dich');
+		await expect(tileOf(page, ticket.ref)).toContainText('wartet');
+		await expect(page.locator(`[data-ref="${ticket.ref}"]`)).toBeFocused();
+		await expect(
+			page.getByRole('region', { name: 'projekte' }).locator('[data-counts]').first()
+		).toHaveText('ruhig');
+	});
+});
 
 test('the queue is headed as what is up next, not with the word for waiting on you', async ({
 	page

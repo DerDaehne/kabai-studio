@@ -1,10 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { LiveRun, LiveState, ProjectRef, QueuedQuestion } from '#lib/live.ts';
+import { canStart, type LagePhase } from '#lib/lage.ts';
+import type { LiveRun, LiveState, ProjectRef, QueuedQuestion, WaitingTicket } from '#lib/live.ts';
 import type { ProjectPalette } from '#lib/ui/ProjectTag.svelte';
 import { OPEN_QUESTION } from './domain/core';
 import { haltKind } from './domain/halt';
 import { worksLocally } from './domain/locality';
-import { awaitsResume, type RunState } from './domain/runs';
+import { awaitsResume, RUN_IN_THE_WAY, type RunState } from './domain/runs';
+import { projectStaffs } from './domain/staffing';
+import { ticketLagen, type TicketLage } from './lagen';
 
 type ProjectRow = { id: number; key: string; name: string };
 type RunRow = ProjectRow & {
@@ -46,8 +49,8 @@ export const ACTIVE_RUNS = `
 	WHERE state IN ('queued', 'running', 'waiting_approval') OR (state = 'paused' AND (asking OR halted))
 	ORDER BY runId`;
 
-const OPEN_QUESTIONS = `
-	SELECT q.run_id AS runId, p.id AS projectId FROM questions q
+const OPEN_QUESTION_COUNT = `
+	SELECT count(*) AS count FROM questions q
 	JOIN tickets t ON t.id = q.ticket_id
 	JOIN projects p ON p.id = t.project_id
 	WHERE p.archived = 0 AND ${OPEN_QUESTION}`;
@@ -56,22 +59,52 @@ const OPEN_QUESTIONS = `
 const ACTIVE_RUN_COUNT =
 	"SELECT count(*) AS count FROM runs WHERE state IN ('running', 'waiting_approval')";
 
+const WAITING_DETAILS = `
+	SELECT t.number, p.id, p.key, p.name, c.phase, ${RUN_IN_THE_WAY} AS openRun,
+		(SELECT max(id) FROM runs WHERE ticket_id = t.id) AS runId
+	FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id
+	WHERE t.id = ?`;
+
+type WaitingRow = ProjectRow & {
+	number: number;
+	phase: LagePhase;
+	openRun: number | null;
+	runId: number | null;
+};
+
+/** The tickets under the board's „Wartet auf dich“, by the board's own rule. */
+function waitingTickets(db: DatabaseSync): WaitingTicket[] {
+	const waiting = ticketLagen(db).filter((ticket) => ticket.lage === 'waiting');
+	if (!waiting.length) return [];
+	const details = db.prepare(WAITING_DETAILS);
+	const staffs = projectStaffs(db);
+	const nextPlan = (row: WaitingRow, { step }: TicketLage) =>
+		canStart({ column: row, openRun: row.openRun }) ? staffs.get(row.id)!.chain(step) : null;
+	return waiting.map((ticket) => {
+		const row = details.get(ticket.ticketId) as WaitingRow;
+		return {
+			id: ticket.ticketId,
+			ref: `${row.key}-${row.number}`,
+			number: row.number,
+			project: projectRef(row),
+			reason: ticket.reason.kind,
+			runId: row.runId,
+			next: nextPlan(row, ticket)
+		};
+	});
+}
+
 /** What every view shows live across all projects: projects, active, holding and halted runs, open questions, the halt. */
 export function liveState(db: DatabaseSync): LiveState {
 	const projects = db
 		.prepare('SELECT id, key, name FROM projects WHERE archived = 0 ORDER BY key')
 		.all() as ProjectRow[];
 	const runs = db.prepare(ACTIVE_RUNS).all() as RunRow[];
-	const open = db.prepare(OPEN_QUESTIONS).all() as { runId: number | null; projectId: number }[];
-	const live = runs.map(liveRun);
-	const waitingRuns = new Set(live.filter((run) => run.state === 'waiting').map((run) => run.id));
 	return {
 		projects: projects.map(projectRef),
-		runs: live,
-		openQuestions: open.length,
-		strayQuestions: open
-			.filter((question) => !waitingRuns.has(question.runId!))
-			.map((question) => question.projectId),
+		runs: runs.map(liveRun),
+		openQuestions: (db.prepare(OPEN_QUESTION_COUNT).get() as { count: number }).count,
+		waiting: waitingTickets(db),
 		halt: haltKind(db),
 		activeRuns: (db.prepare(ACTIVE_RUN_COUNT).get() as { count: number }).count
 	};
@@ -95,7 +128,8 @@ function displayState({ state, asking, halted }: RunRow): LiveRun['state'] {
 	return 'waiting';
 }
 
-export type FinishedRunState = 'succeeded' | 'failed' | 'cancelled';
+/** `stalled`: the run ended without finishing its step. */
+export type FinishedRunState = 'succeeded' | 'stalled' | 'failed' | 'cancelled';
 
 export type FinishedRun = {
 	id: number;
@@ -115,7 +149,8 @@ export type FinishedRun = {
 
 type FinishedRunRow = ProjectRow & {
 	runId: number;
-	state: FinishedRunState;
+	state: 'succeeded' | 'failed' | 'cancelled';
+	stepResult: string | null;
 	number: number;
 	error: string | null;
 	cost: number;
@@ -127,7 +162,7 @@ type FinishedRunRow = ProjectRow & {
 // INDEXED BY pins the plan to runs_by_finished_at: without ANALYZE statistics SQLite sometimes prefers the broader
 // runs_by_state index here and re-sorts the result instead.
 export const FINISHED_RUNS = `
-	SELECT r.id AS runId, r.state, r.error, r.cost, p.id, p.key, p.name, t.number,
+	SELECT r.id AS runId, r.state, r.step_result AS stepResult, r.error, r.cost, p.id, p.key, p.name, t.number,
 		strftime('%Y-%m-%dT%H:%M:%SZ', r.started_at) AS startedAt, strftime('%Y-%m-%dT%H:%M:%SZ', r.finished_at) AS finishedAt
 	FROM runs r INDEXED BY runs_by_finished_at
 	JOIN tickets t ON t.id = r.ticket_id
@@ -147,7 +182,7 @@ function finishedRun(row: FinishedRunRow): FinishedRun {
 		project: projectRef(row),
 		ticket: `${row.key}-${row.number}`,
 		number: row.number,
-		state: row.state,
+		state: row.state === 'succeeded' && row.stepResult === null ? 'stalled' : row.state,
 		startedAt: row.startedAt,
 		finishedAt: row.finishedAt,
 		cost: row.cost,

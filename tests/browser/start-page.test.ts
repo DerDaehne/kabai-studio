@@ -102,7 +102,7 @@ test('without an active run the sentence says it is quiet and no question is ope
 }) => {
 	await open(page, '/');
 	await expect(
-		page.getByRole('status').filter({ hasText: 'ruhig, keine Frage offen' })
+		page.getByRole('status').filter({ hasText: 'ruhig, nichts wartet auf dich' })
 	).toBeVisible();
 });
 
@@ -162,7 +162,7 @@ test.describe('at 1440 px', () => {
 		await tile.getByRole('button', { name: 'Antwort 2: Später' }).click();
 		await expect(tileOf(second, ticket.ref).filter({ hasText: question })).toBeHidden();
 		const finished = section(page, 'status').getByRole('listitem').filter({ hasText: ticket.ref });
-		await expect(finished.filter({ hasText: 'fertig' })).toBeVisible({ timeout: 15_000 });
+		await expect(finished.filter({ hasText: 'ohne Abschluss' })).toBeVisible({ timeout: 15_000 });
 		await second.close();
 	});
 
@@ -257,11 +257,12 @@ test.describe('at 1440 px', () => {
 		await expect
 			.poll(() =>
 				page.evaluate(
-					() =>
+					(ref) =>
 						[...document.querySelectorAll('.slot')]
-							.find((el) => el.textContent?.includes('boom'))!
+							.find((el) => el.textContent?.includes(ref))!
 							.getAnimations()
-							.filter((animation) => animation.playState !== 'finished').length
+							.filter((animation) => animation.playState !== 'finished').length,
+					behind.ref
 				)
 			)
 			.toBe(0); // the slide-in has ended, so only the glide can move the slot
@@ -269,9 +270,9 @@ test.describe('at 1440 px', () => {
 		const restingPlace = await tileOf(page, asking.ref).evaluate(
 			(el) => el.getBoundingClientRect().left
 		);
-		await page.evaluate(() => {
+		await page.evaluate((ref) => {
 			const slot = [...document.querySelectorAll('.slot')].find((el) =>
-				el.textContent?.includes('boom')
+				el.textContent?.includes(ref)
 			);
 			const seen: number[] = [];
 			(window as unknown as { seen: number[] }).seen = seen;
@@ -280,7 +281,7 @@ test.describe('at 1440 px', () => {
 				if (seen.length < 120) requestAnimationFrame(sample);
 			};
 			sample();
-		});
+		}, behind.ref);
 
 		// at full speed one late frame covers most of the glide and leaves nothing in between to see
 		const devtools = await page.context().newCDPSession(page);
