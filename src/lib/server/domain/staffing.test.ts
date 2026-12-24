@@ -10,6 +10,7 @@ import {
 	announceRun,
 	profileForStep,
 	projectStaff,
+	projectStaffs,
 	setStaffing,
 	STAFF_ROLES,
 	type Staffing
@@ -235,6 +236,24 @@ describe('who works which step', () => {
 	});
 });
 
+describe('the staff of all projects at once', () => {
+	it('keeps the profile each project used last apart', () => {
+		const s = setup();
+		const alpha = s.model('Alpha');
+		const zeta = s.model('Zeta');
+		const other = board.createProject(s.db, user, { key: 'OTH', name: 'Other' }).id;
+		const column = board.columns(s.db, other).find((c) => c.step === 'implement')!.id;
+		const theirs = board.createTicket(s.db, user, other, { title: 'T', column_id: column }).id;
+		runs.createRun(s.db, user, { ticketId: s.ticket('implement'), profileId: alpha });
+		runs.createRun(s.db, user, { ticketId: theirs, profileId: zeta });
+
+		const staffs = projectStaffs(s.db);
+
+		expect(staffs.get(s.projectId)!.worker('refine')!.id).toBe(alpha);
+		expect(staffs.get(other)!.worker('refine')!.id).toBe(zeta);
+	});
+});
+
 describe('a profile picked for one run', () => {
 	it('works this run only; the next step and the next start follow the staffing', () => {
 		const s = setup();
@@ -337,11 +356,14 @@ describe('the review handoff', () => {
 		expect(s.lastComment(id)).not.toContain(NOTE);
 	});
 
-	it('is not added to the handoff of the work itself', () => {
+	it('is not added to the handoff of the work itself, not even after a review sent it back', () => {
 		const s = setup();
 		s.model('Lokal');
 		const id = s.ticket('implement');
 		startTicket(s.db, user, id);
+		s.work(id);
+		expect(s.lastComment(id)).toBe('Handoff');
+		s.work(id, 'back');
 
 		s.work(id);
 

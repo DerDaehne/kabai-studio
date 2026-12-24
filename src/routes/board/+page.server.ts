@@ -10,7 +10,7 @@ import { attempt } from '#lib/server/domain-failure.ts';
 import { projectRef } from '#lib/server/live.ts';
 import { ticketLagen, type TicketLage } from '#lib/server/lagen.ts';
 import { STEP_ORDER, VARIANTS, type Variant } from '#lib/server/domain/variants.ts';
-import { announceRun, projectStaffs, stepToStart, workerOf } from '#lib/server/domain/staffing.ts';
+import { announceRun, projectStaffs, workerOf } from '#lib/server/domain/staffing.ts';
 import type { Worker } from '#lib/worker.ts';
 import { canStart, type BoardColumn, type BoardTicket, type ColumnPhase } from './list';
 import type { RunTraceState } from '#lib/trace/trace.ts';
@@ -33,7 +33,6 @@ type TicketRow = {
 	projectId: number;
 	key: string;
 	name: string;
-	variant: Variant;
 	columnId: number;
 	columnPhase: ColumnPhase;
 	columnPosition: number;
@@ -46,7 +45,7 @@ type TicketRow = {
 };
 
 const TICKETS = `
-	SELECT t.id, t.number, t.title, p.id AS projectId, p.key, p.name, p.variant,
+	SELECT t.id, t.number, t.title, p.id AS projectId, p.key, p.name,
 		c.id AS columnId, c.phase AS columnPhase, c.position AS columnPosition,
 		(SELECT count(*) FROM tasks k WHERE k.ticket_id = t.id AND k.done_at IS NOT NULL) AS tasksDone,
 		(SELECT count(*) FROM tasks k WHERE k.ticket_id = t.id) AS tasksTotal,
@@ -73,7 +72,7 @@ const variantIndex = (column: BoardColumn) => VARIANT_ORDER.indexOf(column.varia
 function nextWorkers() {
 	const staffs = projectStaffs(db());
 	return (row: TicketRow, step: TicketLage['step']): Worker | null => {
-		const profile = staffs.get(row.projectId)!.worker(stepToStart(row.variant, step));
+		const profile = staffs.get(row.projectId)!.worker(step);
 		return profile ? workerOf(profile) : null;
 	};
 }

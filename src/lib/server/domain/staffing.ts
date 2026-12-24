@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Worker } from '#lib/worker.ts';
 import { DomainError, tx, type Actor } from './core';
 import { getProfile, listProfiles, RUNNER_POOL_PREFIX, type Profile } from './runs';
-import { VARIANTS, type Step, type Variant } from './variants';
+import type { Step, Variant } from './variants';
 
 /** The three places a project can fill by hand: thinking steps, implementing and reviewing. */
 export const STAFF_ROLES = ['model', 'coding', 'critique'] as const;
@@ -116,10 +116,6 @@ export function projectStaff(db: DatabaseSync, projectId: number): ProjectStaff 
 /** The profile that works a step of the project unless the human picks another one for a single run. */
 export const profileForStep = (db: DatabaseSync, projectId: number, step: Step) =>
 	projectStaff(db, projectId).worker(step)?.id;
-
-/** The step „Starten“ works: a backlog ticket moves into the first work step of its variant first. */
-export const stepToStart = (variant: Variant, step: Step): Step =>
-	step === 'backlog' ? VARIANTS[variant][1] : step;
 
 export function noProfile(db: DatabaseSync, projectId: number): DomainError {
 	const { key, variant } = projectStaff(db, projectId);

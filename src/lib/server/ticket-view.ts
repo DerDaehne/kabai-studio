@@ -4,7 +4,7 @@ import type { RunStart, RunTab, StartProfile } from '#lib/runs/run-control.ts';
 import type { RunTrace, TraceEvent } from '#lib/trace/trace.ts';
 import type { Step } from '../variant';
 import * as board from './domain/board';
-import { profileForStep, stepToStart, workerOf } from './domain/staffing';
+import { profileForStep, workerOf } from './domain/staffing';
 import type { Actor } from './domain/core';
 import type { Phase, Variant } from './domain/variants';
 import { latestOpenQuestion, type LatestQuestion } from './domain/questions';
@@ -247,14 +247,14 @@ export function runTabs(db: DatabaseSync, ticketId: number): RunTab[] {
 
 /** The profiles to start a run with; preselected is the one staffed for the step „Starten“ works. */
 export function runStart(db: DatabaseSync, ticketId: number): RunStart {
-	const { projectId, variant, step } = db
+	const { projectId, step } = db
 		.prepare(
-			`SELECT t.project_id AS projectId, p.variant, c.step FROM tickets t
-			JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
+			`SELECT t.project_id AS projectId, c.step FROM tickets t
+			JOIN columns c ON c.id = t.column_id WHERE t.id = ?`
 		)
-		.get(ticketId) as { projectId: number; variant: Variant; step: Step };
+		.get(ticketId) as { projectId: number; step: Step };
 	const profiles: StartProfile[] = listProfiles(db).map((p) => ({ id: p.id, ...workerOf(p) }));
-	return { profiles, preselected: profileForStep(db, projectId, stepToStart(variant, step)) };
+	return { profiles, preselected: profileForStep(db, projectId, step) };
 }
 
 export const isRunOf = (db: DatabaseSync, ticketId: number, runId: number): boolean =>
