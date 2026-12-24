@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resumeHistoryOf } from '../agents/prompt';
+import { assemblePrompt, resumeHistoryOf } from '../agents/prompt';
 import { migrate, openDb } from '../db';
 import { subscribe, type StudioEvent } from '../events';
 import { holdsUnannounced } from './announced';
@@ -138,7 +138,7 @@ describe('a running chain and who was announced at its start', () => {
 		s.expectHeld(id, 'Wolke · online');
 	});
 
-	it('asks after an answer too, keeps that answer in the history and the conversation in reach', () => {
+	it('asks after an answer too, keeps the answer in the history and what the run before left in reach', () => {
 		const s = setup();
 		const local = s.model('Lokal');
 		const id = s.ticket();
@@ -152,6 +152,11 @@ describe('a running chain and who was announced at its start', () => {
 					(?1, 3, 'log', '{"step":1,"kind":"step"}', 'b')`
 			)
 			.run(first);
+		runs.appendEvent(s.db, system, first, {
+			type: 'message',
+			key: 'handoff',
+			payload: { text: 'halb fertig' }
+		});
 		finishStep(s.db, agent, id, { result: 'blocked', summary: 'CSV oder JSON?' });
 		runs.finishRun(s.db, system, first, { state: 'paused' });
 		runs.updateProfile(s.db, user, local, { provider: 'anthropic', pool: 'cloud' });
@@ -163,6 +168,9 @@ describe('a running chain and who was announced at its start', () => {
 		s.answer(id, 1);
 		const resumed = s.claim()!.id;
 		expect(JSON.stringify(resumeHistoryOf(s.db, resumed, 10_000))).toContain('erster Schritt');
+		const profile = runs.getProfile(s.db, local);
+		const { user: prompt } = assemblePrompt(s.db, { id: resumed, ticketId: id, profile });
+		expect(prompt).toContain('halb fertig');
 	});
 
 	it('asks when a review sends the ticket back to someone new', () => {
@@ -219,7 +227,7 @@ describe('a running chain and who was announced at its start', () => {
 		startTicket(s.db, user, id);
 		const other = s.model('Zweitmodell');
 		setStaffing(s.db, user, s.projectId, { ...NOBODY, model: other });
-		s.work(id, 'done', 'done');
+		s.work(id, 'done', 'done', 'done');
 
 		expect(s.asked(id)).toBeUndefined();
 		const named = s.comments(id).filter((body) => body.includes('Zweitmodell · local'));
@@ -229,15 +237,41 @@ describe('a running chain and who was announced at its start', () => {
 
 	it.each([
 		['moved online', { pool: 'cloud' }],
-		['given another provider', { provider: 'anthropic', pool: 'cloud' }]
-	])('asks about a profile %s under the same name', (_, patch) => {
+		['given another provider', { provider: 'anthropic' }]
+	])('asks about a profile %s under the same name', (_, patch: Partial<runs.Profile>) => {
 		const s = setup();
 		const local = s.model('Lokal');
 		const id = s.ticket();
 		startTicket(s.db, user, id);
 		runs.updateProfile(s.db, user, local, patch);
 
+		s.expectHeld(id, 'Lokal · ');
+	});
+
+	it('names a local model that was given another address under the same name', () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { base_url: 'http://127.0.0.1:2' });
+		s.work(id, 'done');
+
+		expect(s.comments(id).join()).toContain('Lokal · local works on this ticket from now on');
+	});
+
+	it("asks again after an answer in the human's own words", () => {
+		const s = setup();
+		const local = s.model('Lokal');
+		const id = s.ticket();
+		startTicket(s.db, user, id);
+		runs.updateProfile(s.db, user, local, { pool: 'cloud' });
 		s.expectHeld(id, 'Lokal · online');
+		const first = s.asked(id)!.id;
+
+		answerQuestion(s.db, user, first, { text: 'lieber nicht' });
+
+		s.expectHeld(id, 'Lokal · online');
+		expect(s.asked(id)!.id).not.toBe(first);
 	});
 
 	it('takes a renamed profile for the same one', () => {
