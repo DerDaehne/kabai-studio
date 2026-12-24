@@ -103,7 +103,18 @@ german_in_messages() {
 
 # Content for the privacy scan without the generic network address (see the header); line numbers stay.
 without_generic_network() {
-	LC_ALL=C sed -E 's/(^|[^0-9.])192\.168\.0\.0([^0-9.]|$)/\1\2/g'
+	LC_ALL=C sed -E 's/(^|[^0-9.])192\.168\.0\.0([^0-9.]|$)/\1 \2/g'
+}
+
+# lines_matching <pattern> <command that prints the content> — "<line>:<content>" of every match.
+# Returns 0 for matches, 1 for none, 3 if the content could not be read: that must not pass as clean.
+lines_matching() {
+	local pattern="$1" results
+	shift
+	"$@" | without_generic_network | grep -nEai -- "$pattern" 2>/dev/null | tr -d '\0'
+	results=("${PIPESTATUS[@]}")
+	[ "${results[0]}" -eq 0 ] && [ "${results[1]}" -eq 0 ] || return 3
+	return "${results[2]}"
 }
 
 report() {
@@ -216,7 +227,12 @@ else
 				hit=1
 			fi
 			[ -f "$file" ] || continue
-			if grep_out=$(without_generic_network <"$file" | grep -nEai -- "$pattern" 2>/dev/null | tr -d '\0'); then
+			found=0
+			grep_out=$(lines_matching "$pattern" cat -- "$file") || found=$?
+			if [ "$found" -gt 1 ]; then
+				echo "Not checked, because it cannot be read: $file" >&2
+				hit=1
+			elif [ "$found" -eq 0 ]; then
 				while IFS= read -r hitline; do
 					echo "Match for pattern #$pattern_index in $file:${hitline%%:*} — $CONTENT_HINT" >&2
 					hit=1
@@ -234,7 +250,12 @@ else
 					echo "Match for pattern #$pattern_index in file name $file (commit ${sha:0:7}) — $PATH_HINT" >&2
 					hit=1
 				fi
-				if grep_out=$(git show "$sha:$file" 2>/dev/null | without_generic_network | grep -nEai -- "$pattern" 2>/dev/null | tr -d '\0'); then
+				found=0
+				grep_out=$(lines_matching "$pattern" git show "$sha:$file") || found=$?
+				if [ "$found" -gt 1 ]; then
+					echo "Not checked, because it cannot be read: $file (commit ${sha:0:7})" >&2
+					hit=1
+				elif [ "$found" -eq 0 ]; then
 					while IFS= read -r hitline; do
 						echo "Match for pattern #$pattern_index in commit ${sha:0:7}, $file:${hitline%%:*} — $CONTENT_HINT" >&2
 						hit=1

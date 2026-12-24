@@ -217,6 +217,20 @@ check "a longer last part is not the generic address" 1 "host.txt:2"
 commit_as probe probe@example.invalid "add a host"
 check "a host of the range is still found in a commit" 1 ", host.txt:2"
 
+reset_work
+printf '(^|[^a-z])probename\n' >"$work/.privacy-patterns"
+echo "x192.168.0.0probename" >"$work/glued.txt"
+git -C "$work" add glued.txt
+check "text around the generic address is not glued together" 1 "glued.txt:1"
+
+reset_work
+printf 'ProbeUnreadable\n' >"$work/.privacy-patterns"
+echo x >"$work/unreadable.txt"
+git -C "$work" add unreadable.txt
+chmod 000 "$work/unreadable.txt"
+check "a file that cannot be read fails the scan" 1 "Not checked"
+chmod 600 "$work/unreadable.txt"
+
 # --- worktree: the main checkout's pattern file is used in place, never copied or symlinked ---
 
 reset_work
