@@ -26,6 +26,14 @@ const FRESH_RUN_REASON_TEXT = {
 };
 type FreshRunReason = keyof typeof FRESH_RUN_REASON_TEXT;
 
+// `failRun` stores `[code] message` as the error and adds the way out only to its failure comment.
+const ERROR_FORMAT = /^\[([^\]]+)\] ([\s\S]*)$/;
+
+export function splitError(error: string): { code: string; message: string } {
+	const [, code = '', message = error] = ERROR_FORMAT.exec(error) ?? [];
+	return { code, message };
+}
+
 /** Ends the run as failed with the error's code and way out, and leaves that as a comment on the ticket. */
 export function failRun(
 	db: DatabaseSync,

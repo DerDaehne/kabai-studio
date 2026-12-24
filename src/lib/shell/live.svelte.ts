@@ -121,9 +121,15 @@ export const currentAgentChips = (): AgentChip[] => agentChips(latestRuns);
 
 export const openQuestionsLabel = (count: number) => tCount('takt.open', count);
 
+/** Names the reason only when all share it, so the number is always the total. */
+function waitingWord({ waiting, questions }: AgentCounts): string {
+	if (questions === waiting) return tCount('shell.runner.holding', waiting);
+	return tCount(questions ? 'agents.waitingForYou' : 'shell.runner.needsYou', waiting);
+}
+
 /**
  * The runner in the one word the app bar shows, in the banner's order of severity: a stop, a lost session, a pause,
- * a lost connection, then an open question, then another ticket that waits for the human, then an agent at work. The word never leaves the colour alone.
+ * a lost connection, then what waits for the human, then an agent at work. The word never leaves the colour alone.
  */
 export function runnerState(
 	halt: HaltKind | null,
@@ -134,10 +140,7 @@ export function runnerState(
 	if (lost === 'expired') return { word: t('shell.runner.expired'), tone: 'error' };
 	if (halt === 'pause') return { word: t('shell.runner.paused'), tone: 'warning' };
 	if (lost === 'offline') return { word: t('shell.runner.offline'), tone: 'warning' };
-	if (counts.questions)
-		return { word: tCount('shell.runner.holding', counts.questions), tone: 'warning' };
-	if (counts.waiting)
-		return { word: tCount('shell.runner.needsYou', counts.waiting), tone: 'warning' };
+	if (counts.waiting) return { word: waitingWord(counts), tone: 'warning' };
 	if (counts.working) return { word: tCount('shell.runner.working', counts.working), tone: 'info' };
 	return { word: t('shell.runner.idle'), tone: 'neutral' };
 }

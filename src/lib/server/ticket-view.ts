@@ -4,6 +4,7 @@ import type { RunStart, RunTab, StartProfile } from '#lib/runs/run-control.ts';
 import type { RunTrace, TraceEvent } from '#lib/trace/trace.ts';
 import type { Step } from '../variant';
 import * as board from './domain/board';
+import { splitError } from './domain/run-end';
 import { projectStaff, workerOf } from './domain/staffing';
 import type { Actor } from './domain/core';
 import type { Phase, Variant } from './domain/variants';
@@ -194,14 +195,7 @@ function continuingRun(db: DatabaseSync, runId: number): number | undefined {
 	return row?.id;
 }
 
-// The runner stores `[code] message` as the error and adds the way out only to its failure comment.
-const ERROR_FORMAT = /^\[([^\]]+)\] ([\s\S]*)$/;
 const WAY_OUT = '\nAusweg: ';
-
-export function splitError(error: string): { code: string; message: string } {
-	const [, code = '', message = error] = ERROR_FORMAT.exec(error) ?? [];
-	return { code, message };
-}
 
 /** The way out of each run's newest failure comment; a run without one is absent. */
 export function wayOutsOf(db: DatabaseSync, runIds: number[]): Map<number, string> {

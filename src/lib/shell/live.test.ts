@@ -241,13 +241,13 @@ it('shows a pause with the number of paused runs and no agent at work in every o
 	}
 });
 
-it('names the runner in the bar: a halt, then a question, then another waiting ticket, then work', async () => {
+it('names the runner in the bar: a halt, then what waits for the human, then work', async () => {
 	const { runnerState } = await import('./live.svelte');
 	const count = (working: number, waiting = 0, questions = 0) => ({ working, waiting, questions });
 	const asked = count(1, 2, 1);
 	expect(runnerState('stop', asked)).toEqual({ word: 'gestoppt', tone: 'error' });
 	expect(runnerState('pause', asked)).toEqual({ word: 'angehalten', tone: 'warning' });
-	expect(runnerState(null, asked)).toEqual({ word: '1 Frage wartet', tone: 'warning' });
+	expect(runnerState(null, asked)).toEqual({ word: '2 warten auf dich', tone: 'warning' });
 	expect(runnerState(null, count(0, 2, 2)).word).toBe('2 Fragen warten');
 	expect(runnerState(null, count(1, 1))).toEqual({
 		word: '1 Durchlauf braucht dich',

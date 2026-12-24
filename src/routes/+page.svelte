@@ -567,7 +567,9 @@
 					<a href={tile.href}>{tile.ticket}</a>
 					<Tag tone={tile.tone}>{stateWord(tile)}</Tag>
 				</span>
-				<span class="reason">{t(`lage.reason.${ticket.reason}` as MessageKey)}</span>
+				<span class="reason">
+					{ticket.cause || t(`lage.reason.${ticket.reason}` as MessageKey)}
+				</span>
 				{#if ticket.next?.length}
 					<span class="muted plan" id="starts-{ticket.id}">
 						{planText('board.startsWith', ticket.next)}
@@ -805,6 +807,13 @@
 	.reason,
 	.plan {
 		overflow-wrap: anywhere;
+	}
+	.reason {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
 	}
 	.plan {
 		overflow: hidden;

@@ -2,11 +2,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ProjectRef } from '#lib/live.ts';
 import type { SeriesPoint } from '#lib/trace/step-series.ts';
 import type { TraceEvent } from '#lib/trace/trace.ts';
+import { splitError } from './domain/run-end';
 import { rank, waitReason } from './domain/runs';
 import { projectRef, recentFinishedRuns, type FinishedRun } from './live';
 import { limits } from './runner';
 import { stepSeries } from './step-series';
-import { splitError, wayOutsOf } from './ticket-view';
+import { wayOutsOf } from './ticket-view';
 
 /** A queued run as the operations section lists it, in the order the runner will claim it. */
 export type QueuedRun = {

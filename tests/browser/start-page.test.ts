@@ -97,7 +97,7 @@ const runIdOf = (db: DatabaseSync, ticketId: number) =>
 	(db.prepare('SELECT max(id) AS id FROM runs WHERE ticket_id = ?').get(ticketId) as { id: number })
 		.id;
 
-test('without an active run the sentence says it is quiet and no question is open', async ({
+test('without an active run the sentence says it is quiet and nothing waits for you', async ({
 	page
 }) => {
 	await open(page, '/');

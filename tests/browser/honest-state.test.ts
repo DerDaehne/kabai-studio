@@ -106,6 +106,29 @@ test('one working and one asking run are counted the same by the sentence, proje
 	}
 });
 
+test('with mixed reasons the bar gives the number of the sentence, readable on a phone, and the failed tile names the cause', async ({
+	page,
+	db,
+	seedTicket
+}) => {
+	askingRun(db, seedTicket('Asks').id);
+	const broken = seedTicket('Breaks');
+	const error = '[provider_unreachable] Endpunkt nicht erreichbar.';
+	finishRun(db, HUMAN, runningRun(db, broken.id), { state: 'failed', error });
+	await page.setViewportSize({ width: 390, height: 844 });
+
+	await open(page, '/');
+
+	await expect(sentence(page)).toHaveText('2 warten auf dich');
+	const status = bar(page).locator('.rk-ab-k');
+	await expect(status).toHaveText('2 warten auf dich');
+	expect(await status.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+	const tile = tileOf(page, broken.ref);
+	await expect(tile).toContainText('Endpunkt nicht erreichbar.');
+	await expect(tile).not.toContainText('provider_unreachable');
+	expect((await tile.innerText()).match(/fehlgeschlagen/gi)).toHaveLength(1);
+});
+
 test('the square pulses only while something works and is gone while nothing does', async ({
 	page,
 	db,
@@ -179,8 +202,8 @@ const finishedRow = (page: Page, ref: string) =>
 		hasText: ref
 	});
 
-for (const [ending, state, reason, finished] of [
-	['a failed run', 'failed', 'Durchlauf fehlgeschlagen', 'fehlgeschlagen'],
+for (const [ending, state, tileSays, finished] of [
+	['a failed run', 'failed', 'broke', 'fehlgeschlagen'],
 	[
 		'a run that ended without finishing its step',
 		'succeeded',
@@ -205,7 +228,7 @@ for (const [ending, state, reason, finished] of [
 		await expect(page.getByRole('main')).not.toContainText(/nichts wartet/i);
 		const tile = tileOf(page, ticket.ref);
 		await expect(tile).toHaveCount(1);
-		await expect(tile).toContainText(reason);
+		await expect(tile).toContainText(tileSays);
 		await expect(tile.getByRole('link', { name: `ansehen ${ticket.ref}` })).toHaveAttribute(
 			'href',
 			`${ticket.path}?run=${run}`

@@ -4,6 +4,7 @@ import type { LiveRun, LiveState, ProjectRef, QueuedQuestion, WaitingTicket } fr
 import type { ProjectPalette } from '#lib/ui/ProjectTag.svelte';
 import { OPEN_QUESTION } from './domain/core';
 import { haltKind } from './domain/halt';
+import { splitError } from './domain/run-end';
 import { worksLocally } from './domain/locality';
 import { awaitsResume, RUN_IN_THE_WAY, type RunState } from './domain/runs';
 import { projectStaffs } from './domain/staffing';
@@ -61,8 +62,9 @@ const ACTIVE_RUN_COUNT =
 
 const WAITING_DETAILS = `
 	SELECT t.number, p.id, p.key, p.name, c.phase, ${RUN_IN_THE_WAY} AS openRun,
-		(SELECT max(id) FROM runs WHERE ticket_id = t.id) AS runId
+		r.id AS runId, r.error
 	FROM tickets t JOIN projects p ON p.id = t.project_id JOIN columns c ON c.id = t.column_id
+	LEFT JOIN runs r ON r.id = (SELECT max(id) FROM runs WHERE ticket_id = t.id)
 	WHERE t.id = ?`;
 
 type WaitingRow = ProjectRow & {
@@ -70,7 +72,10 @@ type WaitingRow = ProjectRow & {
 	phase: LagePhase;
 	openRun: number | null;
 	runId: number | null;
+	error: string | null;
 };
+
+const causeOf = (error: string | null) => splitError(error ?? '').message.split('\n')[0];
 
 /** The tickets under the board's „Wartet auf dich“, by the board's own rule. */
 function waitingTickets(db: DatabaseSync): WaitingTicket[] {
@@ -88,6 +93,7 @@ function waitingTickets(db: DatabaseSync): WaitingTicket[] {
 			number: row.number,
 			project: projectRef(row),
 			reason: ticket.reason.kind,
+			cause: ticket.reason.kind === 'failure' ? causeOf(row.error) : null,
 			runId: row.runId,
 			next: nextPlan(row, ticket)
 		};

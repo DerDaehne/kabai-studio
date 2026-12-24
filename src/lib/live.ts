@@ -47,6 +47,8 @@ export type WaitingTicket = {
 	number: number;
 	project: ProjectRef;
 	reason: LageReason['kind'];
+	/** One line without the error code; only set for a failed run. */
+	cause: string | null;
 	/** The ticket's newest run. */
 	runId: number | null;
 	/** Who „Starten“ would put to work, first worker first; null where the board offers no start. */

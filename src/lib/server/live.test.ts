@@ -156,6 +156,17 @@ describe('liveState', () => {
 		expect(waiting.map((t) => t.reason)).toEqual(reason ? [reason] : []);
 	});
 
+	it('names the cause of a failed run without its error code, in one line', () => {
+		const s = setup();
+		const ticketId = s.ticket(s.project('STU', 'Studio'));
+		const run = s.running(ticketId, s.profile('qwen', 'local'));
+		const error = '[provider_unreachable] Endpoint not reachable.\nstack';
+
+		runs.finishRun(s.db, user, run, { state: 'failed', error });
+
+		expect(liveState(s.db).waiting[0].cause).toBe('Endpoint not reachable.');
+	});
+
 	it('offers a start for a failed ticket, and drops it once a newer run works', () => {
 		const s = setup();
 		const stu = s.project('STU', 'Studio');
