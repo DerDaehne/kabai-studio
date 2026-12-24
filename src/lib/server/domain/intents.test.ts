@@ -129,6 +129,20 @@ describe('the run in the way of a start', () => {
 		expect(inTheWay(s, id)).toBeNull();
 		expect(startTicket(s.db, user, id, profileId).runId).toBeGreaterThan(runId);
 	});
+
+	it('stays a run paused on a question when its ticket is back in the backlog', () => {
+		const s = setup();
+		const profileId = s.profile('Lokal');
+		const id = s.ticket('implement');
+		const runId = runs.createRun(s.db, user, { ticketId: id, profileId }).id;
+		runs.startRun(s.db, user, runId);
+		requestHuman(s.db, { kind: 'agent', runId }, id, { question: 'Ja?' });
+		runs.finishRun(s.db, user, runId, { state: 'paused' });
+		board.moveTicket(s.db, user, id, s.columnOf('backlog'));
+
+		expect(inTheWay(s, id)).toBe(runId);
+		expect(caught(() => startTicket(s.db, user, id, profileId)).code).toBe('open_question');
+	});
 });
 
 describe('startTicket („los“)', () => {
