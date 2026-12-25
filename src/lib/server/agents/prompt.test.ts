@@ -557,6 +557,7 @@ describe('coding agent', () => {
 		};
 		const forms = [...BASE_PROMPT.coding.matchAll(/^- `(\w+)` (\{.*\})/gm)];
 		expect(forms.map(([, name]) => name)).toEqual([
+			'add_tasks',
 			'complete_tasks',
 			'add_comment',
 			'finish_step',

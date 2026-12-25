@@ -83,6 +83,7 @@ exports[`coding agent > is told in critique to read the repository, to change fi
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
 Call these studio tools with exactly these argument names:
+- \`add_tasks\` {"titles": ["…"]}
 - \`complete_tasks\` {"task_ids": [1, 2]}
 - \`add_comment\` {"text": "…"}
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
@@ -134,6 +135,7 @@ exports[`coding agent > is told in implement to read the repository, to change f
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
 Call these studio tools with exactly these argument names:
+- \`add_tasks\` {"titles": ["…"]}
 - \`complete_tasks\` {"task_ids": [1, 2]}
 - \`add_comment\` {"text": "…"}
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
@@ -185,6 +187,7 @@ exports[`coding agent > is told in plan to read the repository, to change files 
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
 Call these studio tools with exactly these argument names:
+- \`add_tasks\` {"titles": ["…"]}
 - \`complete_tasks\` {"task_ids": [1, 2]}
 - \`add_comment\` {"text": "…"}
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
@@ -236,6 +239,7 @@ exports[`coding agent > is told in refine to read the repository, to change file
 ## What you can and cannot do
 Your studio tools act on this board: \`get_ticket\`, \`update_ticket\`, \`add_tasks\`, \`complete_tasks\`, \`add_comment\`, \`finish_step\`, \`request_human\`, \`link_tickets\`, \`create_child_tickets\`, \`notes_search\`, \`notes_get\`, \`notes_create\`, \`notes_update\`, \`notes_link\`, \`link_note_to_ticket\`.
 Call these studio tools with exactly these argument names:
+- \`add_tasks\` {"titles": ["…"]}
 - \`complete_tasks\` {"task_ids": [1, 2]}
 - \`add_comment\` {"text": "…"}
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"

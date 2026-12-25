@@ -18,6 +18,7 @@ const STUDIO_TOOLS =
 
 // a coding agent may get these tools without their descriptions, so it has to be told how to call them
 const CALL_FORMS = `Call these studio tools with exactly these argument names:
+- \`add_tasks\` {"titles": ["…"]}
 - \`complete_tasks\` {"task_ids": [1, 2]}
 - \`add_comment\` {"text": "…"}
 - \`finish_step\` {"result": "done", "summary": "…"}; result is "done", "back" or "blocked"
