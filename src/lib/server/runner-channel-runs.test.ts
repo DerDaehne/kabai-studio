@@ -57,6 +57,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 	stop.abort();
 	await Promise.all(running);
@@ -606,8 +607,6 @@ describe('a run whose connection is lost', () => {
 });
 
 describe('a machine that does not report the end', () => {
-	afterEach(() => vi.useRealTimers());
-
 	it.each([
 		['end() is called', (run: ReturnType<typeof open>) => run.end()],
 		['studio aborts the run', (run: ReturnType<typeof open>) => run.abort()]
@@ -631,8 +630,6 @@ describe('a machine that does not report the end', () => {
 });
 
 describe('the timer and abort listener of a run', () => {
-	afterEach(() => vi.useRealTimers());
-
 	function openAlone() {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		const runs = new ConnectionRuns('workstation', () => {});
